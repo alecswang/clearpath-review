@@ -1,0 +1,158 @@
+import { ArrowLeft } from "lucide-react";
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import type { ReactNode } from "react";
+import { Badge, StatusBadge } from "@/components/ui/badge";
+import { LivePage, WatchPage } from "@/features/affiliates/live-pages";
+import { HistoryList } from "@/features/audit/history-list";
+import { NextVersionForm } from "@/features/intake/next-version-form";
+import { RiskScore } from "@/features/queue/risk-score";
+import { AddFinding } from "@/features/review/add-finding";
+import { Comments } from "@/features/review/comments";
+import { DecisionBar } from "@/features/review/decision-bar";
+import { draftFeedback } from "@/features/review/feedback";
+import { ClaimButton, SendBack } from "@/features/review/header-actions";
+import { PrecheckStatus } from "@/features/review/precheck-status";
+import { getAssetDetail } from "@/features/review/queries";
+import { ReviewWorkspace } from "@/features/review/review-workspace";
+import { approvalBlockers } from "@/features/review/rules-of-review";
+import { VersionCompare } from "@/features/review/version-compare";
+import { approvedWording } from "@/features/rules/queries";
+import { addDays, daysUntil, describeAge, describeDue, formatDate, toDateString, today } from "@/lib/dates";
+import { requirePageUser } from "@/lib/session";
+import { AUDIENCE_LABEL, CHANNEL_LABEL, PRODUCT_LABEL } from "@/lib/types";
+import { cn } from "@/lib/utils";
+
+export const metadata: Metadata = { title: "Asset" };
+export const maxDuration = 300;
+
+const Fact = ({ label, children }: { label: string; children: ReactNode }) => (
+  <div><dt className="text-xs text-muted">{label}</dt><dd className="flex min-h-7 items-center text-sm font-semibold">{children}</dd></div>
+);
+
+export default async function AssetPage({ params }: PageProps<"/assets/[id]">) {
+  const user = await requirePageUser();
+  const detail = await getAssetDetail((await params).id, user);
+  if (!detail) notFound();
+  const { asset, reviewing, versions, findings, precheck } = detail;
+  const version = versions.find((v) => v.number === asset.currentVersion)!;
+  const previous = versions.find((v) => v.number === asset.currentVersion - 1);
+  const underReview = asset.status === "in_review";
+  const canAnswer = reviewing && underReview;
+  const lastDecision = detail.decisions.at(-1);
+  const overdue = underReview && asset.dueAt !== null && asset.dueAt < new Date();
+  const now = new Date();
+
+  const unread = detail.comments.filter((c) => c.needsReview).length;
+  const confirmed = findings.filter((f) => f.status === "confirmed");
+  const blockers = canAnswer
+    ? approvalBlockers({ status: asset.status, submitterId: asset.submitterId, findings, repliesToRead: unread, mode: precheck.mode }, user.id)
+    : [];
+  const mayRevise = !reviewing && asset.status === "changes_requested";
+  const wording = mayRevise ? await approvedWording() : [];
+
+  const pages = asset.affiliateId && asset.approvedVersion && (
+    <div>
+      <p className="mb-4 text-sm text-muted">Where this ad is live. Each page is compared with approved version {asset.approvedVersion}.</p>
+      {detail.placements.length === 0 && <p className="mb-4 text-sm">No live pages added yet.</p>}
+      <div className="divide-y divide-line">
+        {detail.placements.map(({ placement, issue }) => (
+          <LivePage key={placement.id} canAct={reviewing} page={{ id: placement.id, url: placement.url, status: placement.lastStatus, scanned: placement.lastScannedAt && describeAge(placement.lastScannedAt), issue: issue && { id: issue.id, summary: issue.summary, missing: issue.missing, violations: issue.violations } }} />
+        ))}
+      </div>
+      {asset.status === "approved" && <div className="mt-4 border-t border-line pt-4"><WatchPage assets={[{ id: asset.id, title: asset.title }]} /></div>}
+    </div>
+  );
+  const changes = previous && <VersionCompare from={previous} to={version} />;
+  const commentViews = detail.comments.map((c) => ({ id: c.id, author: c.author, body: c.body, internal: c.internal, needsReview: c.needsReview, age: describeAge(c.createdAt) }));
+
+  return (
+    <>
+      <Link href={reviewing ? "/queue" : "/assets"} className="mb-3 inline-flex items-center gap-1 text-sm font-semibold text-accent hover:underline"><ArrowLeft className="size-4" aria-hidden /> {reviewing ? "Queue" : "My assets"}</Link>
+      <header className="mb-5">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <h1 className="text-2xl font-bold tracking-tight">{asset.title}</h1>
+            <StatusBadge status={asset.status} />
+            {asset.currentVersion > 1 && <Badge>Version {asset.currentVersion}</Badge>}
+          </div>
+          {reviewing && asset.status === "approved" && <SendBack assetId={asset.id} />}
+        </div>
+        <dl className="mt-3 grid grid-cols-2 gap-x-6 gap-y-2 sm:flex sm:flex-wrap sm:gap-x-8">
+          {canAnswer && <Fact label="Risk"><RiskScore score={asset.riskScore} reasons={asset.riskReasons} pending={precheck.mode === "running"} /></Fact>}
+          {underReview && asset.dueAt && <Fact label="Decision due"><span className={cn(overdue && "text-high")}>{describeDue(asset.dueAt, now)}</span></Fact>}
+          {asset.launchDate && <Fact label="Launch">{formatDate(asset.launchDate)}</Fact>}
+          <Fact label="Product">{PRODUCT_LABEL[asset.product]}</Fact>
+          <Fact label="Where it runs">{CHANNEL_LABEL[asset.channel]}</Fact>
+          <Fact label="Who sees it">{AUDIENCE_LABEL[asset.audience]}</Fact>
+          <Fact label="Submitted by">{detail.submitterName}{detail.affiliateName && ` (${detail.affiliateName})`}</Fact>
+          {canAnswer ? <Fact label="Reviewer"><ClaimButton assetId={asset.id} reviewerName={detail.reviewerName} mine={asset.reviewerId === user.id} /></Fact> : detail.reviewerName && <Fact label="Reviewer">{detail.reviewerName}</Fact>}
+          {asset.status === "approved" && asset.expiresAt && <Fact label="Approval ends"><span className={cn(daysUntil(asset.expiresAt) <= 14 && "text-medium")}>{formatDate(asset.expiresAt)}</span></Fact>}
+        </dl>
+        {asset.reopenedReason && <p className="mt-3 rounded-md bg-medium-soft px-4 py-2.5 text-sm"><strong>Back in the queue.</strong> {asset.reopenedReason}</p>}
+        {version.changeNote && underReview && <p className="mt-3 rounded-md bg-accent-soft px-4 py-2.5 text-sm"><strong>What changed:</strong> {version.changeNote}</p>}
+        {!underReview && lastDecision?.note && (
+          <div className="mt-3 rounded-md border border-line bg-surface px-4 py-3 text-sm"><strong>{detail.reviewerName ?? "The reviewer"} wrote:</strong><p className="mt-1 whitespace-pre-wrap">{lastDecision.note}</p></div>
+        )}
+        {!reviewing && underReview && <p className="mt-3 rounded-md bg-accent-soft px-4 py-2.5 text-sm">A reviewer has your ad. You&apos;ll get a notification when there&apos;s a decision or a question.</p>}
+        {!reviewing && asset.status === "approved" && lastDecision?.reviewerEdited && <p className="mt-3 rounded-md bg-good-soft px-4 py-2.5 text-sm"><strong>Approved with edits.</strong> Use this version. Open &ldquo;What changed&rdquo; to see the edits.</p>}
+      </header>
+
+      {mayRevise && (
+        <div className="mb-8">
+          <NextVersionForm
+            assetId={asset.id}
+            rev={asset.rev}
+            nextNumber={asset.currentVersion + 1}
+            // The pre-check asks for a launch date that hasn't passed. The asset keeps its own date.
+            details={{ title: asset.title, product: asset.product, channel: asset.channel, audience: asset.audience, launchDate: asset.launchDate && daysUntil(asset.launchDate) >= 0 ? asset.launchDate : today() }}
+            toFix={findings.map((f) => ({ id: f.id, title: f.ruleTitle, severity: f.severity, explanation: f.explanation, suggestion: f.suggestion }))}
+            copy={{ body: version.body, sourceUrl: version.sourceUrl, uploadId: version.uploadId, fileName: version.file?.name ?? null }}
+            disclosures={wording.flatMap((d) => (d.text[asset.product] ? [{ id: d.id, title: d.title, useWhen: d.useWhen, body: d.text[asset.product]! }] : []))}
+          />
+          <h2 className="mt-8 mb-3 text-lg font-bold">The version that was reviewed</h2>
+        </div>
+      )}
+
+      <ReviewWorkspace
+        key={`${asset.id}-${asset.currentVersion}`}
+        body={version.body}
+        file={version.file}
+        findings={findings}
+        fixed={detail.fixed}
+        canAnswer={canAnswer}
+        listFindings={!mayRevise}
+        multipleVersions={asset.currentVersion > 1}
+        findingsTitle={reviewing ? "Findings" : "Marked by the reviewer"}
+        findingsEmpty={reviewing ? (underReview ? "" : "No findings on this version") : ""}
+        status={canAnswer && <PrecheckStatus assetId={asset.id} mode={precheck.mode} reason={precheck.reason} outdated={precheck.outdated} count={findings.length} canRun />}
+        addFinding={canAnswer && <AddFinding assetId={asset.id} rules={detail.rules} />}
+        changes={changes}
+        pages={pages}
+        history={<HistoryList events={detail.events} />}
+        below={<Comments assetId={asset.id} comments={commentViews} reviewing={reviewing} />}
+      />
+
+      {canAnswer && (
+        <DecisionBar
+          key={`${asset.id}-${asset.rev}-${confirmed.length}`}
+          assetId={asset.id}
+          rev={asset.rev}
+          version={asset.currentVersion}
+          body={version.body}
+          isFile={version.file !== null}
+          blockers={blockers}
+          openOther={findings.filter((f) => f.status === "open" && f.severity !== "high").length}
+          hasReplies={unread > 0}
+          confirmedCount={confirmed.length}
+          feedback={draftFeedback(confirmed)}
+          defaultExpiry={toDateString(addDays(now, 180))}
+          minExpiry={toDateString(addDays(now, 1))}
+          maxExpiry={toDateString(addDays(now, 365))}
+          ownWork={asset.submitterId === user.id}
+        />
+      )}
+    </>
+  );
+}

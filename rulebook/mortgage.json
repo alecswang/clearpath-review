@@ -1,0 +1,206 @@
+[
+  {
+    "id": "MTG-APR-LABEL",
+    "title": "Rates are stated as an APR",
+    "problem": "Rate isn't called an APR",
+    "description": "A stated borrowing rate must be called an annual percentage rate. ClearPath accepts the abbreviation \"APR\".",
+    "products": [
+      "mortgage"
+    ],
+    "scope": "all",
+    "kind": "code",
+    "checkName": "apr_label",
+    "params": {},
+    "severity": "high",
+    "basis": "law",
+    "citation": "12 CFR 1026.24(c)",
+    "citationUrl": "https://www.law.cornell.edu/cfr/text/12/1026.24",
+    "suggestion": "Add the APR next to the rate, at least as prominently.",
+    "wordingId": null,
+    "enabled": true
+  },
+  {
+    "id": "MTG-TRIGGER-TERMS",
+    "title": "Payment details come with full terms",
+    "problem": "Payment details without full terms",
+    "description": "A down payment, payment amount, number of payments, repayment period or finance charge amount means the ad must also state the repayment terms and the APR.",
+    "products": [
+      "mortgage"
+    ],
+    "scope": "all",
+    "kind": "code",
+    "checkName": "trigger_terms_closed_end",
+    "params": {},
+    "severity": "high",
+    "basis": "law",
+    "citation": "12 CFR 1026.24(d)",
+    "citationUrl": "https://www.law.cornell.edu/cfr/text/12/1026.24",
+    "suggestion": "Add the approved wording:",
+    "wordingId": "mortgage-example",
+    "enabled": true
+  },
+  {
+    "id": "MTG-FIXED",
+    "title": "\"Fixed\" isn't used for an adjustable loan",
+    "problem": "Calls an adjustable loan fixed",
+    "description": "An ad that offers an adjustable rate can't call it fixed without the time limits the rule requires.",
+    "products": [
+      "mortgage"
+    ],
+    "scope": "all",
+    "kind": "code",
+    "checkName": "fixed_with_adjustable",
+    "params": {},
+    "severity": "high",
+    "basis": "law",
+    "citation": "12 CFR 1026.24(i)(1)",
+    "citationUrl": "https://www.law.cornell.edu/cfr/text/12/1026.24",
+    "suggestion": "Say \"adjustable-rate mortgage\" first, and state how long the rate stays fixed.",
+    "wordingId": null,
+    "enabled": true
+  },
+  {
+    "id": "MTG-GOVERNMENT",
+    "title": "No false link to the government",
+    "problem": "Suggests a government link",
+    "description": "An ad can't call the product a government program or suggest an official tie, unless it's a real FHA, VA or similar loan.",
+    "products": [
+      "mortgage"
+    ],
+    "scope": "all",
+    "kind": "code",
+    "checkName": "phrase_forbidden",
+    "params": {
+      "phrases": [
+        "government loan program",
+        "government program",
+        "government approved",
+        "government-approved",
+        "government backed",
+        "government-backed",
+        "federal relief program",
+        "federally approved",
+        "endorsed by the government",
+        "stimulus program"
+      ]
+    },
+    "severity": "high",
+    "basis": "law",
+    "citation": "12 CFR 1026.24(i)(3) and 1014.3(n)",
+    "citationUrl": "https://www.law.cornell.edu/cfr/text/12/1014.3",
+    "suggestion": "Remove the government reference. Name the program only if the loan is part of it.",
+    "wordingId": null,
+    "enabled": true
+  },
+  {
+    "id": "MTG-DEBT-ELIMINATION",
+    "title": "No claim that a mortgage wipes out debt",
+    "problem": "Says a mortgage wipes out debt",
+    "description": "A new loan replaces debt. It doesn't remove it.",
+    "products": [
+      "mortgage"
+    ],
+    "scope": "all",
+    "kind": "code",
+    "checkName": "phrase_forbidden",
+    "params": {
+      "phrases": [
+        "eliminate your debt",
+        "eliminate all your debt",
+        "wipe out your debt",
+        "erase your debt",
+        "become debt free",
+        "get out of debt for good"
+      ]
+    },
+    "severity": "high",
+    "basis": "law",
+    "citation": "12 CFR 1026.24(i)(5)",
+    "citationUrl": "https://www.law.cornell.edu/cfr/text/12/1026.24",
+    "suggestion": "Say \"combine your debts into one payment\", and mention the possible total cost.",
+    "wordingId": null,
+    "enabled": true
+  },
+  {
+    "id": "MTG-COUNSELOR",
+    "title": "A lender's staff aren't \"counselors\"",
+    "problem": "Calls lender staff counselors",
+    "description": "A for-profit lender can't call itself or its staff counselors in a mortgage ad.",
+    "products": [
+      "mortgage"
+    ],
+    "scope": "all",
+    "kind": "code",
+    "checkName": "phrase_forbidden",
+    "params": {
+      "phrases": [
+        "counselor",
+        "counselors",
+        "mortgage counselor",
+        "credit counselor"
+      ]
+    },
+    "severity": "medium",
+    "basis": "law",
+    "citation": "12 CFR 1026.24(i)(6)",
+    "citationUrl": "https://www.law.cornell.edu/cfr/text/12/1026.24",
+    "suggestion": "Use \"loan officer\" or \"mortgage specialist\".",
+    "wordingId": null,
+    "enabled": true
+  },
+  {
+    "id": "MTG-PREAPPROVAL",
+    "title": "Prequalification isn't called preapproval",
+    "problem": "Says the reader is preapproved",
+    "description": "ClearPath offers prequalification. An ad can't say the reader has been preapproved or is guaranteed a loan.",
+    "products": [
+      "mortgage"
+    ],
+    "scope": "all",
+    "kind": "code",
+    "checkName": "phrase_forbidden",
+    "params": {
+      "phrases": [
+        "pre-approved",
+        "preapproved",
+        "pre approved",
+        "preapproval",
+        "pre-approval",
+        "guaranteed loan",
+        "guaranteed mortgage"
+      ]
+    },
+    "severity": "high",
+    "basis": "law",
+    "citation": "12 CFR 1014.3(q)",
+    "citationUrl": "https://www.law.cornell.edu/cfr/text/12/1014.3",
+    "suggestion": "Say \"prequalify\", and explain it isn't a commitment to lend.",
+    "wordingId": null,
+    "enabled": true
+  },
+  {
+    "id": "MTG-IDENTIFIERS",
+    "title": "NMLS number and Equal Housing statement appear",
+    "problem": "Missing the NMLS or Equal Housing line",
+    "description": "Every ClearPath mortgage ad shows the company NMLS number and \"Equal Housing Lender\".",
+    "products": [
+      "mortgage"
+    ],
+    "scope": "all",
+    "kind": "code",
+    "checkName": "phrases_required",
+    "params": {
+      "phrases": [
+        "NMLS",
+        "Equal Housing"
+      ]
+    },
+    "severity": "medium",
+    "basis": "policy",
+    "citation": "ClearPath policy",
+    "citationUrl": null,
+    "suggestion": "Add this line:",
+    "wordingId": "mortgage-identifiers",
+    "enabled": true
+  }
+]

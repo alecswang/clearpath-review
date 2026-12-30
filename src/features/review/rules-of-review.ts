@@ -1,0 +1,64 @@
+import type { AssetStatus, DecisionType, FindingSource, FindingStatus, PrecheckMode, Severity } from "@/lib/types";
+import { plural } from "@/lib/utils";
+import { LOW_RISK_MAX } from "@/features/precheck/risk";
+
+/** Every move an asset can make. Anything not listed is refused. */
+const MOVES: Record<AssetStatus, AssetStatus[]> = {
+  in_review: ["approved", "changes_requested", "rejected"],
+  changes_requested: ["in_review"],
+  approved: ["in_review"],
+  rejected: [],
+};
+export const canMove = (from: AssetStatus, to: AssetStatus) => MOVES[from].includes(to);
+
+export const DECISION_STATUS: Record<DecisionType, AssetStatus> = {
+  approve: "approved",
+  request_changes: "changes_requested",
+  reject: "rejected",
+};
+
+export interface ReviewState {
+  status: AssetStatus;
+  submitterId: string;
+  findings: { severity: Severity; status: FindingStatus }[];
+  repliesToRead: number;
+  mode: PrecheckMode;
+}
+
+/** Why this person can't approve yet. An empty list means they can. */
+export function approvalBlockers(state: ReviewState, reviewerId: string): string[] {
+  const blockers: string[] = [];
+  if (state.status !== "in_review") blockers.push("This asset isn't waiting for a decision.");
+  if (state.submitterId === reviewerId) blockers.push("You submitted this asset, so someone else has to decide.");
+  if (state.mode === "running") blockers.push("The pre-check is still running.");
+  const high = state.findings.filter((f) => f.severity === "high");
+  const open = high.filter((f) => f.status === "open").length;
+  const confirmed = high.filter((f) => f.status === "confirmed").length;
+  if (open) blockers.push(`${plural(open, "high-severity finding")} still ${open === 1 ? "needs" : "need"} your answer.`);
+  if (confirmed) blockers.push(`You confirmed ${plural(confirmed, "high-severity finding")}, so the copy has to change first.`);
+  if (state.repliesToRead) blockers.push(`${plural(state.repliesToRead, "reply", "replies")} from the submitter ${state.repliesToRead === 1 ? "is" : "are"} unread.`);
+  return blockers;
+}
+
+/** The fast lane is only for assets with nothing left to answer and a finished pre-check. A person still approves them. */
+export function isFastLane(state: ReviewState & { riskScore: number; outdated: boolean; reopened: boolean }): boolean {
+  return (
+    state.status === "in_review" &&
+    state.mode === "full" &&
+    !state.outdated &&
+    !state.reopened &&
+    state.riskScore <= LOW_RISK_MAX &&
+    state.repliesToRead === 0 &&
+    state.findings.every((f) => f.status === "dismissed")
+  );
+}
+
+/** After a reviewer edits the copy: which earlier findings still stand in the way. */
+export function stillBlocksAfterEdit(finding: { source: FindingSource; severity: Severity; status: FindingStatus; quote: string | null; stillInCopy: boolean }): boolean {
+  if (finding.severity !== "high" || finding.status === "dismissed") return false;
+  // Code checks run again on the new copy, so only judgment findings are carried here.
+  if (finding.source === "code") return false;
+  if (finding.quote) return finding.stillInCopy;
+  // Nothing to look for in the copy. Accepting the finding and then editing is the reviewer saying it's fixed.
+  return finding.status === "open";
+}

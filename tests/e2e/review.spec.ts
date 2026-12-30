@@ -1,0 +1,113 @@
+import { expect, test } from "@playwright/test";
+import { as, fillWhenReady, finding, precheckDone, submitAd } from "./helpers";
+
+test("an ad goes from draft to approval over two versions", async ({ browser }) => {
+  const maya = await as(browser, "Maya Chen");
+  await maya.goto("/submit");
+  await maya.getByRole("button", { name: "Fill in an example" }).click();
+  await maya.getByRole("button", { name: "Check it now" }).click();
+  await expect(maya.getByText("Promises approval")).toBeVisible();
+  await expect(maya.getByText("Doesn't match the rate sheet")).toBeVisible();
+
+  const path = await submitAd(maya, "Two round ad", "Guaranteed approval on personal loans.");
+
+  const dana = await as(browser, "Dana Brooks");
+  await dana.goto(path);
+  await precheckDone(dana);
+  await expect(dana.getByRole("button", { name: "Approve", exact: true })).toBeDisabled();
+  await finding(dana, "Promises approval").getByRole("button", { name: "Confirm" }).click();
+  await expect(finding(dana, "Promises approval").getByText("Confirmed")).toBeVisible();
+  await dana.getByRole("button", { name: "Request changes" }).click();
+  await expect(dana.getByLabel("Message to the submitter")).toHaveValue(/Guaranteed approval/);
+  await dana.getByRole("button", { name: "Send", exact: true }).click();
+  await expect(dana.getByText("Changes requested. Here's the next asset.")).toBeVisible();
+
+  await maya.goto(path);
+  await expect(maya.getByText("Dana Brooks wrote:")).toBeVisible();
+  await expect(maya.getByRole("button", { name: "Send version 2" })).toBeDisabled();
+  await fillWhenReady(maya, "Check your personal loan rate today. Not all applicants will be approved.");
+  await maya.getByRole("button", { name: "Send version 2" }).click();
+  await expect(maya.getByText("A reviewer has your ad.")).toBeVisible();
+
+  await dana.goto(path);
+  await precheckDone(dana);
+  await expect(dana.getByText("1 fixed since the last version")).toBeVisible();
+  await dana.getByRole("button", { name: "What changed" }).click();
+  await expect(dana.locator("del").filter({ hasText: "Guaranteed" })).toBeVisible();
+  await dana.getByRole("button", { name: "Approve", exact: true }).click();
+  await dana.getByRole("dialog").getByRole("button", { name: "Approve" }).click();
+  await expect(dana.getByText("Approved. Here's the next asset.")).toBeVisible();
+
+  await dana.goto(path);
+  await dana.getByRole("button", { name: "History" }).click();
+  for (const step of ["Submitted version 1", "Requested changes to version 1", "Submitted version 2", "Approved version 2"]) {
+    await expect(dana.getByText(step)).toBeVisible();
+  }
+});
+
+test("a reviewer can fix small problems and approve, but not leave a violation in", async ({ browser }) => {
+  const maya = await as(browser, "Maya Chen");
+  const path = await submitAd(maya, "Quick fix ad", "Personal loans up to $50,000. No credit check.");
+  const dana = await as(browser, "Dana Brooks");
+  await dana.goto(path);
+  await precheckDone(dana);
+  await dana.getByRole("button", { name: "Edit and approve" }).click();
+  await dana.getByLabel("Ad text", { exact: true }).fill("Personal loans up to $50,000. Guaranteed approval.");
+  await dana.getByRole("button", { name: "Save and approve" }).click();
+  await expect(dana.getByText("Your edit isn't saved yet.")).toBeVisible();
+  await dana.getByLabel("Ad text", { exact: true }).fill("Personal loans up to $50,000. Not all applicants will be approved.");
+  await dana.getByRole("button", { name: "Save and approve" }).click();
+  await expect(dana.getByText("Edited and approved.")).toBeVisible();
+  await maya.goto(path);
+  await expect(maya.getByText("Approved with edits.")).toBeVisible();
+});
+
+test("the second of two reviewers to decide is stopped", async ({ browser }) => {
+  const maya = await as(browser, "Maya Chen");
+  const path = await submitAd(maya, "Contested ad", "Check your personal loan rate today.");
+  const [dana, luis] = [await as(browser, "Dana Brooks"), await as(browser, "Luis Romero")];
+  await dana.goto(path);
+  await precheckDone(dana);
+  await luis.goto(path);
+  for (const page of [dana, luis]) await page.getByRole("button", { name: "Approve", exact: true }).click();
+  await dana.getByRole("dialog").getByRole("button", { name: "Approve" }).click();
+  await expect(dana.getByText("Approved.", { exact: false }).first()).toBeVisible();
+  await luis.getByRole("dialog").getByRole("button", { name: "Approve" }).click();
+  await expect(luis.getByText("Someone changed this asset while you had it open.")).toBeVisible();
+});
+
+test("submitters and other affiliates see only what they should", async ({ browser, request }) => {
+  const dana = await as(browser, "Dana Brooks");
+  await dana.goto("/assets/CP-1013");
+  await dana.getByLabel("Comment", { exact: true }).fill("Secret internal remark");
+  await dana.getByLabel("Internal note").check();
+  await dana.getByRole("button", { name: "Save note" }).click();
+  await expect(dana.getByText("Secret internal remark")).toBeVisible();
+
+  const nina = await as(browser, "Nina Patel");
+  const own = await nina.goto("/assets/CP-1013");
+  await expect(nina.getByRole("heading", { name: "Side-by-side loan table" })).toBeVisible();
+  expect(await own!.text()).not.toContain("Secret internal remark");
+
+  const omar = await as(browser, "Omar Haddad");
+  await omar.goto("/assets/CP-1013");
+  await expect(omar.getByRole("heading", { name: "This page isn't here" })).toBeVisible();
+  await omar.goto("/queue");
+  await expect(omar).toHaveURL(/\/submit$/);
+
+  for (const path of ["/api/audit", "/api/cron/daily", "/files/5b0f3a52-8f0e-4c7e-9a55-1f3c5d1e0a01"]) expect((await request.get(path)).status(), path).toBe(404);
+});
+
+test("uploads are checked by content, and the words can be typed in without Claude", async ({ browser }) => {
+  const maya = await as(browser, "Maya Chen");
+  await maya.goto("/submit");
+  await maya.getByRole("button", { name: "Upload" }).click();
+  const input = maya.locator('input[accept*="application/pdf"]');
+  await input.setInputFiles({ name: "ad.png", mimeType: "image/png", buffer: Buffer.from("<script>alert(1)</script>") });
+  await expect(maya.getByText("Use a PNG, JPG, WebP or PDF file.")).toBeVisible();
+  await input.setInputFiles({ name: "big.png", mimeType: "image/png", buffer: Buffer.alloc(4 * 1024 * 1024 + 1) });
+  await expect(maya.getByText("That file is over 4 MB.")).toBeVisible();
+  await input.setInputFiles("src/db/sample/spring-card-banner.png");
+  await expect(maya.getByText("spring-card-banner.png")).toBeVisible();
+  await expect(maya.getByText("Claude isn't connected, so type the ad's words below.")).toBeVisible();
+});

@@ -1,0 +1,72 @@
+"use client";
+
+import { CircleAlert, CircleCheck, ShieldCheck } from "lucide-react";
+import { SeverityBadge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/layout";
+import { plural } from "@/lib/utils";
+import type { DraftCheck } from "./actions";
+
+export function PrecheckPanel({ result, stale, busy, disclosures, onInsert }: {
+  result: DraftCheck | null;
+  /** The ad changed after this result. */
+  stale: boolean;
+  busy: boolean;
+  disclosures: { id: string; title: string; useWhen: string; body: string }[];
+  onInsert: (text: string) => void;
+}) {
+  return (
+    <div className="space-y-5 lg:sticky lg:top-20">
+      <Card>
+        <h2 className="border-b border-line px-4 py-3 font-bold">Pre-check</h2>
+        <div aria-live="polite">
+          {busy ? (
+            <p className="p-4 text-sm text-muted">Checking the rules and today&apos;s rates, then Claude reads it like a reviewer would. This takes up to 30 seconds.</p>
+          ) : !result ? (
+            <p className="flex gap-3 p-4 text-sm text-muted"><ShieldCheck className="size-5 shrink-0 text-accent" aria-hidden /> <span>Select <strong>Check it now</strong> and problems show up here, before a reviewer sees them. Nothing is sent until you submit.</span></p>
+          ) : (
+            <>
+              {stale && <p className="border-b border-line bg-medium-soft px-4 py-2 text-sm">You changed something since this check.</p>}
+              {result.problem && <p className="flex gap-2 border-b border-line bg-medium-soft px-4 py-2 text-sm"><CircleAlert className="mt-0.5 size-4 shrink-0 text-medium" aria-hidden /><span><strong>Code checks only.</strong> {result.problem} You can still submit.</span></p>}
+              {result.findings.length === 0 ? (
+                <p className="flex gap-2 p-4 text-sm"><CircleCheck className="size-5 shrink-0 text-good" aria-hidden /> {result.problem ? "The code checks found nothing." : "Nothing found. A reviewer still makes the decision."}</p>
+              ) : (
+                <>
+                  <p className="border-b border-line px-4 py-2.5 text-sm text-muted">{plural(result.findings.length, "thing")} to look at. Fixing them now saves a round of review.</p>
+                  <ul className="divide-y divide-line">
+                    {result.findings.map((f, i) => (
+                      <li key={i} className="px-4 py-3 text-sm">
+                        <p className="flex flex-wrap items-center gap-2"><strong>{f.ruleTitle}</strong> <SeverityBadge severity={f.severity} /></p>
+                        {f.quote && <p className="mt-1 font-copy text-base">&ldquo;{f.quote}&rdquo;</p>}
+                        <p className="mt-1">{f.explanation}</p>
+                        {f.suggestion && <p className="mt-2 border-l-2 border-accent pl-3"><strong>Fix: </strong>{f.suggestion}</p>}
+                      </li>
+                    ))}
+                  </ul>
+                </>
+              )}
+            </>
+          )}
+        </div>
+      </Card>
+      {disclosures.length > 0 && (
+        <Card>
+          <details>
+            <summary className="px-4 py-3 font-bold">Approved wording</summary>
+            <ul className="divide-y divide-line border-t border-line">
+              {disclosures.map((d) => (
+                <li key={d.id} className="px-4 py-3 text-sm">
+                  <div className="flex items-start justify-between gap-3">
+                    <div><p className="font-semibold">{d.title}</p><p className="text-[0.8125rem] text-muted">{d.useWhen}</p></div>
+                    <Button size="small" onClick={() => onInsert(d.body)}>Add to copy</Button>
+                  </div>
+                  <p className="mt-1.5 font-copy">{d.body}</p>
+                </li>
+              ))}
+            </ul>
+          </details>
+        </Card>
+      )}
+    </div>
+  );
+}

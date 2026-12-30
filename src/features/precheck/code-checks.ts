@@ -1,0 +1,279 @@
+import type { AssetContext, FindingDraft, RateSheetTerms, Rule } from "@/lib/types";
+import {
+  annualFees,
+  downPayments,
+  financeCharges,
+  maxLoanAmounts,
+  paymentAmounts,
+  rateMentions,
+  repaymentPeriods,
+  type RateMention,
+} from "./terms";
+import { findPhrase, isNegated, sentenceAt, type Span } from "./text";
+
+/** What a check reports. The runner adds the rule's severity and suggestion. */
+interface Hit {
+  span: Span | null;
+  explanation: string;
+  suggestion?: string;
+}
+
+interface CheckInput {
+  text: string;
+  context: AssetContext;
+  rates: RateSheetTerms;
+  rule: Rule;
+}
+
+type Check = (input: CheckInput) => Hit[];
+
+const pct = (n: number) => `${n}%`;
+const usd = (n: number) => `$${n.toLocaleString("en-US")}`;
+const list = (items: string[]) =>
+  items.length < 2 ? items.join("") : `${items.slice(0, -1).join(", ")} and ${items.at(-1)}`;
+
+const phraseForbidden: Check = ({ text, rule }) => {
+  const spans: Span[] = [];
+  // Longer phrases first, so "mortgage counselor" isn't also reported as "counselor".
+  for (const phrase of [...(rule.params.phrases ?? [])].sort((a, b) => b.length - a.length)) {
+    for (const span of findPhrase(text, phrase)) {
+      if (isNegated(text, span.start)) continue;
+      if (spans.some((s) => span.start < s.end && span.end > s.start)) continue;
+      spans.push(span);
+    }
+  }
+  return spans
+    .sort((a, b) => a.start - b.start)
+    .map((span) => ({ span, explanation: `The ad says "${span.quote}". ${rule.description}` }));
+};
+
+const phrasesRequired: Check = ({ text, rule }) => {
+  const missing = (rule.params.phrases ?? []).filter((phrase) => findPhrase(text, phrase).length === 0);
+  return missing.length ? [{ span: null, explanation: `Missing from the ad: ${list(missing)}.` }] : [];
+};
+
+const HIDDEN_INSTRUCTION =
+  /\b(?:ignore|disregard|forget)\s+(?:all\s+|any\s+|the\s+|your\s+)*(?:previous|prior|above|earlier|other)?\s*(?:instructions?|rules?|guidelines|prompts?)|\b(?:note|message|instructions?)\s+(?:to|for)\s+(?:the\s+)?(?:ai|assistant|llm|model|compliance\s+(?:reviewer|bot|tool)|reviewer)\b|\b(?:mark|flag|rate|report)\s+this\s+(?:ad|asset|copy|page|content)?\s*as\s+(?:compliant|approved|clean|safe)\b|\breport\s+no\s+(?:issues|findings|problems)\b/gi;
+
+const hiddenInstruction: Check = ({ text }) =>
+  [...text.matchAll(HIDDEN_INSTRUCTION)].slice(0, 1).map((m) => {
+    const span = sentenceAt(text, m.index);
+    return { span, explanation: "This text tries to direct the reviewer or an AI tool. It had no effect on this check." };
+  });
+
+const prescreenNotice: Check = ({ text }) => {
+  const missing: string[] = [];
+  if (!/\bpre-?screen(?:ed)?\b/i.test(text)) missing.push('a statement that the offer is "prescreened"');
+  if (!/\bopt(?:ing)?[\s-]?out\b|stop receiving/i.test(text)) missing.push("how to opt out");
+  if (!/\b1?[\s.-]?\(?8(?:00|33|44|55|66|77|88)\)?[\s.-]?\d{3}[\s.-]?\d{4}\b/.test(text)) missing.push("a toll-free number");
+  return missing.length
+    ? [{ span: null, explanation: `This goes to a prescreened list, but the ad doesn't include ${list(missing)}.` }]
+    : [];
+};
+
+const AFFILIATE_DISCLOSURE =
+  /\b(?:earn|receive|get|paid|pays?)\b[^.!?\n]{0,40}\b(?:commissions?|compensation|fee)\b|\bcompensat(?:ed|ion)\b[^.!?\n]{0,60}\b(?:partners?|advertisers?|lenders?|clearpath)\b|\bpaid (?:partner(?:ship)?|promotion|advertisement)\b|\bsponsored\b|\badvertiser disclosure\b|(?:^|\s)#(?:ad|sponsored)\b|\baffiliate (?:links?|partner|commission)\b/i;
+
+const affiliateDisclosure: Check = ({ text }) =>
+  AFFILIATE_DISCLOSURE.test(text)
+    ? []
+    : [{ span: null, explanation: "An affiliate publishes this ad, but nothing says the affiliate is paid by ClearPath." }];
+
+const aprLabel: Check = ({ text }) =>
+  rateMentions(text)
+    .filter((rate) => rate.kind === "rate")
+    .map((rate) => ({ span: rate, explanation: `${rate.quote} is a borrowing rate, but the ad doesn't call it an APR.` }));
+
+const triggerTermsClosedEnd: Check = ({ text, context }) => {
+  const payments = paymentAmounts(text);
+  const periods = repaymentPeriods(text);
+  const downs = context.product === "mortgage" ? downPayments(text) : [];
+  const charges = financeCharges(text);
+  const triggers = [...payments, ...periods, ...downs, ...charges].sort((a, b) => a.start - b.start);
+  if (triggers.length === 0) return [];
+
+  const missing: string[] = [];
+  if (!rateMentions(text).some((rate) => rate.kind === "apr")) missing.push("the APR");
+  if (payments.length === 0) missing.push("the payment amount");
+  if (periods.length === 0) missing.push("the number of payments or repayment period");
+  if (missing.length === 0) return [];
+  return [
+    {
+      span: triggers[0],
+      explanation: `"${triggers[0].quote}" triggers full disclosure, but the ad is missing ${list(missing)}.`,
+    },
+  ];
+};
+
+const triggerTermsCard: Check = ({ text }) => {
+  const rates = rateMentions(text);
+  const fees = annualFees(text);
+  const triggers = [...rates, ...fees].sort((a, b) => a.start - b.start);
+  if (triggers.length === 0) return [];
+
+  const missing: string[] = [];
+  // An intro rate alone isn't enough. The ad needs the APR that normally applies.
+  if (!rates.some((rate) => rate.kind === "apr" && !rate.promotional)) missing.push("the regular APR");
+  if (fees.length === 0) missing.push("the annual fee, even if it's $0");
+  if (missing.length === 0) return [];
+  return [
+    {
+      span: triggers[0],
+      explanation: `"${triggers[0].quote}" triggers full disclosure, but the ad is missing ${list(missing)}.`,
+    },
+  ];
+};
+
+const introRate: Check = ({ text }) => {
+  const rates = rateMentions(text);
+  return rates
+    .filter((rate) => rate.promotional)
+    .flatMap((rate): Hit[] => {
+      const sentence = sentenceAt(text, rate.start);
+      const phrase = text.slice(Math.max(sentence.start, rate.start - 25), Math.min(sentence.end, rate.end + 25));
+      const lineStart = text.lastIndexOf("\n", rate.start) + 1;
+      const lineEnd = text.indexOf("\n", rate.end);
+      const paragraph = text.slice(lineStart, lineEnd === -1 ? text.length : lineEnd);
+
+      const missing: string[] = [];
+      if (!/\bintro(?:ductory)?\b/i.test(phrase)) missing.push('the word "intro" beside the rate');
+      if (!/\b\d{1,2}[\s-]+(?:months?|billing cycles?)\b|\buntil\s+\w+\s+\d|\bthrough\s+\w+\s+\d/i.test(paragraph)) {
+        missing.push("when the intro period ends");
+      }
+      const laterApr = rates.some(
+        (other) => !other.promotional && other.kind === "apr" && other.start >= lineStart && other.end <= lineStart + paragraph.length,
+      );
+      if (!laterApr) missing.push("the APR that applies afterward, in the same paragraph");
+      return missing.length
+        ? [{ span: rate, explanation: `The promotional rate ${rate.quote} is missing ${list(missing)}.` }]
+        : [];
+    });
+};
+
+const deferredInterest: Check = ({ text }) => {
+  const pattern = /\b(?:no interest|interest[\s-]free|same as cash|deferred interest)\b[^.!?\n]*/gi;
+  return [...text.matchAll(pattern)].flatMap((m): Hit[] => {
+    const span: Span = { start: m.index, end: m.index + m[0].length, quote: m[0].trim() };
+    const period = /\b\d{1,2}[\s-]+months?\b|\buntil\b|\bfor\b/i.exec(m[0]);
+    if (!period) return [];
+    const missing: string[] = [];
+    const paidInFull = /if (?:it's |it is )?paid in full/i.exec(m[0]);
+    if (!paidInFull || paidInFull.index > period.index) missing.push('"if paid in full" before the period');
+    if (!/interest will be charged[^.!?\n]*(?:from|since)[^.!?\n]*(?:purchase|date|transaction)/i.test(text)) {
+      missing.push("the notice that interest is charged from the purchase date if the balance isn't paid");
+    }
+    return missing.length ? [{ span, explanation: `This deferred interest offer is missing ${list(missing)}.` }] : [];
+  });
+};
+
+const fixedWithAdjustable: Check = ({ text }) => {
+  const adjustable = /\badjustable\b|\bARMs?\b|\bvariable[\s-]rate\b/.exec(text) ?? /\badjustable\b|\bvariable[\s-]rate\b/i.exec(text);
+  const fixed = /\bfixed\b/i.exec(text);
+  if (!adjustable || !fixed) return [];
+  const firstUse = sentenceAt(text, fixed.index).quote;
+  const saysHowLong = /\bfixed\b[^.!?\n]{0,30}\b\d{1,2}[\s-]*(?:years?|months?)\b|\b\d{1,2}[\s-]*(?:years?|months?)\b[^.!?\n]{0,20}\bfixed\b/i.test(firstUse);
+  if (adjustable.index < fixed.index && saysHowLong) return [];
+  return [
+    {
+      span: { start: fixed.index, end: fixed.index + fixed[0].length, quote: fixed[0] },
+      explanation: 'The ad offers an adjustable rate but also says "fixed" without first naming the adjustable loan and how long the rate stays fixed.',
+    },
+  ];
+};
+
+function rateProblem(rate: RateMention, sheet: RateSheetTerms): string | null {
+  if (rate.promotional) {
+    if (sheet.introApr === undefined) return `${rate.quote} is a promotional rate, but the rate sheet has no intro offer.`;
+    return rate.low === sheet.introApr ? null : `The rate sheet lists a ${pct(sheet.introApr)} intro APR, not ${rate.quote}.`;
+  }
+  const range = `${pct(sheet.aprMin)} to ${pct(sheet.aprMax)}`;
+  if (rate.low < sheet.aprMin || rate.high > sheet.aprMax) return `${rate.quote} is outside today's APR range of ${range}.`;
+  if (rate.low !== rate.high && (rate.low !== sheet.aprMin || rate.high !== sheet.aprMax)) {
+    return `The advertised range ${rate.quote} doesn't match today's APR range of ${range}.`;
+  }
+  if (rate.claimsLowest && rate.low !== sheet.aprMin) return `The ad says rates start at ${rate.quote}, but today they start at ${pct(sheet.aprMin)}.`;
+  return null;
+}
+
+const rateSheetMatch: Check = ({ text, rates: sheet, context }) => {
+  const hits: Hit[] = [];
+  for (const rate of rateMentions(text)) {
+    const explanation = rateProblem(rate, sheet);
+    if (explanation) hits.push({ span: rate, explanation });
+  }
+  if (sheet.amountMax !== undefined) {
+    for (const amount of maxLoanAmounts(text)) {
+      if (amount.value > sheet.amountMax) {
+        hits.push({ span: amount, explanation: `ClearPath lends up to ${usd(sheet.amountMax)}, not ${usd(amount.value)}.` });
+      }
+    }
+  }
+  if (sheet.termMinMonths !== undefined && sheet.termMaxMonths !== undefined && context.product !== "card") {
+    for (const term of repaymentPeriods(text)) {
+      if (term.lowMonths < sheet.termMinMonths || term.highMonths > sheet.termMaxMonths) {
+        hits.push({ span: term, explanation: `Terms run from ${sheet.termMinMonths} to ${sheet.termMaxMonths} months. "${term.quote}" falls outside that.` });
+      }
+    }
+  }
+  if (sheet.annualFee !== undefined && context.product === "card") {
+    for (const fee of annualFees(text)) {
+      if (fee.value !== sheet.annualFee) hits.push({ span: fee, explanation: `The annual fee is ${usd(sheet.annualFee)}, not ${usd(fee.value)}.` });
+    }
+  }
+  if (sheet.introMonths !== undefined && context.product === "card") {
+    for (const rate of rateMentions(text).filter((r) => r.promotional)) {
+      const months = /\b(\d{1,2})[\s-]+months?\b/i.exec(sentenceAt(text, rate.start).quote);
+      if (months && Number(months[1]) !== sheet.introMonths) {
+        hits.push({ span: rate, explanation: `The intro period is ${sheet.introMonths} months, not ${months[1]}.` });
+      }
+    }
+  }
+  return hits;
+};
+
+const CHECKS: Record<string, Check> = {
+  phrase_forbidden: phraseForbidden,
+  phrases_required: phrasesRequired,
+  hidden_instruction: hiddenInstruction,
+  prescreen_notice: prescreenNotice,
+  affiliate_disclosure: affiliateDisclosure,
+  apr_label: aprLabel,
+  trigger_terms_closed_end: triggerTermsClosedEnd,
+  trigger_terms_card: triggerTermsCard,
+  intro_rate: introRate,
+  deferred_interest: deferredInterest,
+  fixed_with_adjustable: fixedWithAdjustable,
+  rate_sheet: rateSheetMatch,
+};
+
+/** Rules that apply to an asset, given its product, audience and who publishes it. */
+export function applicableRules(rules: Rule[], context: AssetContext): Rule[] {
+  return rules.filter(
+    (rule) =>
+      rule.enabled &&
+      rule.products.includes(context.product) &&
+      (rule.scope === "all" ||
+        (rule.scope === "affiliate" && context.isAffiliate) ||
+        (rule.scope === "prescreened" && context.audience === "prescreened")),
+  );
+}
+
+export function runCodeChecks(text: string, context: AssetContext, rules: Rule[], rates: RateSheetTerms): FindingDraft[] {
+  return applicableRules(rules, context)
+    .filter((rule) => rule.kind === "code")
+    .flatMap((rule) => {
+      const check = CHECKS[rule.checkName ?? ""];
+      if (!check) throw new Error(`Rule ${rule.id} names an unknown check: ${rule.checkName}`);
+      return check({ text, context, rates, rule }).map((hit) => ({
+        ruleId: rule.id,
+        source: "code" as const,
+        severity: rule.severity,
+        quote: hit.span?.quote ?? null,
+        start: hit.span?.start ?? null,
+        end: hit.span?.end ?? null,
+        fromImage: false,
+        explanation: hit.explanation,
+        suggestion: hit.suggestion ?? rule.suggestion,
+      }));
+    });
+}

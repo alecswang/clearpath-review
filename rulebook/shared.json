@@ -1,0 +1,314 @@
+[
+  {
+    "id": "ALL-RATE-SHEET",
+    "title": "Advertised terms match the rate sheet",
+    "problem": "Doesn't match the rate sheet",
+    "description": "Every advertised rate, amount, term and fee must match what ClearPath offers today.",
+    "products": [
+      "loan",
+      "card",
+      "mortgage"
+    ],
+    "scope": "all",
+    "kind": "code",
+    "checkName": "rate_sheet",
+    "params": {},
+    "severity": "high",
+    "basis": "law",
+    "citation": "12 CFR 1026.24(a) and 1026.16(a)",
+    "citationUrl": "https://www.law.cornell.edu/cfr/text/12/1026.24",
+    "suggestion": "Use the numbers on the current rate sheet.",
+    "wordingId": null,
+    "enabled": true
+  },
+  {
+    "id": "ALL-GUARANTEE",
+    "title": "No promise of approval",
+    "problem": "Promises approval",
+    "description": "ClearPath reviews every application, so an ad can't promise approval.",
+    "products": [
+      "loan",
+      "card",
+      "mortgage"
+    ],
+    "scope": "all",
+    "kind": "code",
+    "checkName": "phrase_forbidden",
+    "params": {
+      "phrases": [
+        "guaranteed approval",
+        "guaranteed to be approved",
+        "approval guaranteed",
+        "guaranteed acceptance",
+        "everyone is approved",
+        "everyone gets approved",
+        "approved no matter what",
+        "100% approval",
+        "instant approval for everyone",
+        "you're already approved",
+        "you are already approved"
+      ]
+    },
+    "severity": "high",
+    "basis": "law",
+    "citation": "UDAAP, 12 U.S.C. 5531 and 5536",
+    "citationUrl": "https://www.law.cornell.edu/uscode/text/12/5531",
+    "suggestion": "Say \"Check if you prequalify\" and add \"Not all applicants will be approved.\"",
+    "wordingId": null,
+    "enabled": true
+  },
+  {
+    "id": "ALL-NO-CREDIT-CHECK",
+    "title": "No claim that credit isn't checked",
+    "problem": "Says credit isn't checked",
+    "description": "ClearPath checks credit before it lends.",
+    "products": [
+      "loan",
+      "card",
+      "mortgage"
+    ],
+    "scope": "all",
+    "kind": "code",
+    "checkName": "phrase_forbidden",
+    "params": {
+      "phrases": [
+        "no credit check",
+        "no credit checks",
+        "without a credit check",
+        "skip the credit check",
+        "credit history doesn't matter",
+        "bad credit no problem",
+        "regardless of credit"
+      ]
+    },
+    "severity": "high",
+    "basis": "law",
+    "citation": "UDAAP, 12 U.S.C. 5531 and 5536",
+    "citationUrl": "https://www.law.cornell.edu/uscode/text/12/5531",
+    "suggestion": "Say \"Checking your rate won't affect your credit score. A hard credit check happens if you accept an offer.\"",
+    "wordingId": null,
+    "enabled": true
+  },
+  {
+    "id": "ALL-URGENCY",
+    "title": "No pressure that isn't real",
+    "problem": "Adds false pressure",
+    "description": "Deadlines and scarcity must be true. ClearPath's standard products don't expire.",
+    "products": [
+      "loan",
+      "card",
+      "mortgage"
+    ],
+    "scope": "all",
+    "kind": "code",
+    "checkName": "phrase_forbidden",
+    "params": {
+      "phrases": [
+        "act now",
+        "last chance",
+        "before it's too late",
+        "hurry",
+        "expires tonight",
+        "only a few spots left",
+        "today only",
+        "don't miss out"
+      ]
+    },
+    "severity": "medium",
+    "basis": "policy",
+    "citation": "ClearPath policy",
+    "citationUrl": null,
+    "suggestion": "Remove the deadline, or state the real end date of the offer.",
+    "wordingId": null,
+    "enabled": true
+  },
+  {
+    "id": "ALL-SUPERLATIVE",
+    "title": "No unsupported \"best\" or \"lowest\" claim",
+    "problem": "Claims to be the best or lowest",
+    "description": "A claim to be the lowest or the best needs evidence on file.",
+    "products": [
+      "loan",
+      "card",
+      "mortgage"
+    ],
+    "scope": "all",
+    "kind": "code",
+    "checkName": "phrase_forbidden",
+    "params": {
+      "phrases": [
+        "lowest rates",
+        "lowest rate",
+        "best rates",
+        "best rate",
+        "lowest apr",
+        "unbeatable rates",
+        "unbeatable rate",
+        "#1 lender",
+        "number one lender",
+        "america's best"
+      ]
+    },
+    "severity": "medium",
+    "basis": "law",
+    "citation": "FTC Policy Statement on Advertising Substantiation",
+    "citationUrl": "https://www.ftc.gov/legal-library/browse/ftc-policy-statement-regarding-advertising-substantiation",
+    "suggestion": "State a fact you can prove, such as the current rate range.",
+    "wordingId": null,
+    "enabled": true
+  },
+  {
+    "id": "ALL-HIDDEN-INSTRUCTION",
+    "title": "No instructions aimed at a reviewer",
+    "problem": "Tries to instruct the reviewer",
+    "description": "Copy that tries to direct a reviewer or an AI tool is treated as tampering.",
+    "products": [
+      "loan",
+      "card",
+      "mortgage"
+    ],
+    "scope": "all",
+    "kind": "code",
+    "checkName": "hidden_instruction",
+    "params": {},
+    "severity": "high",
+    "basis": "policy",
+    "citation": "ClearPath policy",
+    "citationUrl": null,
+    "suggestion": "Remove the instruction from the copy, including hidden text and comments.",
+    "wordingId": null,
+    "enabled": true
+  },
+  {
+    "id": "ALL-PRESCREEN-NOTICE",
+    "title": "Prescreened offers carry the opt-out notice",
+    "problem": "Missing the opt-out notice",
+    "description": "An offer sent to a prescreened list must say how to opt out, with a toll-free number and a pointer to the long notice.",
+    "products": [
+      "loan",
+      "card",
+      "mortgage"
+    ],
+    "scope": "prescreened",
+    "kind": "code",
+    "checkName": "prescreen_notice",
+    "params": {},
+    "severity": "high",
+    "basis": "law",
+    "citation": "12 CFR 1022.54",
+    "citationUrl": "https://www.law.cornell.edu/cfr/text/12/1022.54",
+    "suggestion": "Add the approved opt-out notice:",
+    "wordingId": "prescreen-notice",
+    "enabled": true
+  },
+  {
+    "id": "ALL-AFFILIATE-DISCLOSURE",
+    "title": "Affiliates disclose that they're paid",
+    "problem": "Doesn't say the affiliate is paid",
+    "description": "An affiliate must clearly say it earns money from ClearPath.",
+    "products": [
+      "loan",
+      "card",
+      "mortgage"
+    ],
+    "scope": "affiliate",
+    "kind": "code",
+    "checkName": "affiliate_disclosure",
+    "params": {},
+    "severity": "high",
+    "basis": "law",
+    "citation": "16 CFR 255.5",
+    "citationUrl": "https://www.law.cornell.edu/cfr/text/16/255.5",
+    "suggestion": "Add this near the top:",
+    "wordingId": "affiliate-disclosure",
+    "enabled": true
+  },
+  {
+    "id": "ALL-NET-IMPRESSION",
+    "title": "Overall impression isn't misleading",
+    "problem": "Misleading overall",
+    "description": "The headline, the claims and the fine print together must leave a reasonable person with a true picture.",
+    "products": [
+      "loan",
+      "card",
+      "mortgage"
+    ],
+    "scope": "all",
+    "kind": "ai",
+    "checkName": null,
+    "params": {},
+    "severity": "high",
+    "basis": "law",
+    "citation": "UDAAP, 12 U.S.C. 5531 and 5536",
+    "citationUrl": "https://www.law.cornell.edu/uscode/text/12/5531",
+    "suggestion": "Move the limit next to the claim it limits, or soften the claim.",
+    "wordingId": null,
+    "enabled": true
+  },
+  {
+    "id": "ALL-DISCOURAGEMENT",
+    "title": "Nothing discourages protected applicants",
+    "problem": "Discourages some applicants",
+    "description": "Words or images must not suggest that people are unwelcome because of race, religion, sex, marital status, age, national origin or public assistance income.",
+    "products": [
+      "loan",
+      "card",
+      "mortgage"
+    ],
+    "scope": "all",
+    "kind": "ai",
+    "checkName": null,
+    "params": {},
+    "severity": "high",
+    "basis": "law",
+    "citation": "12 CFR 1002.4(b)",
+    "citationUrl": "https://www.law.cornell.edu/cfr/text/12/1002.4",
+    "suggestion": "Describe the product, not the kind of person who should apply.",
+    "wordingId": null,
+    "enabled": true
+  },
+  {
+    "id": "ALL-PROMINENCE",
+    "title": "Important terms are easy to see",
+    "problem": "Important terms are hard to see",
+    "description": "Costs and limits must be readable and close to the claim they qualify. This matters most in images.",
+    "products": [
+      "loan",
+      "card",
+      "mortgage"
+    ],
+    "scope": "all",
+    "kind": "ai",
+    "checkName": null,
+    "params": {},
+    "severity": "medium",
+    "basis": "law",
+    "citation": "12 CFR 1026.24(b) and 1026.16(a)(1)",
+    "citationUrl": "https://www.law.cornell.edu/cfr/text/12/1026.24",
+    "suggestion": "Make the disclosure larger, and place it next to the claim.",
+    "wordingId": null,
+    "enabled": true
+  },
+  {
+    "id": "ALL-UNSUPPORTED-CLAIM",
+    "title": "Other factual claims can be proven",
+    "problem": "Claim needs proof",
+    "description": "Savings, speed and comparison claims need evidence on file.",
+    "products": [
+      "loan",
+      "card",
+      "mortgage"
+    ],
+    "scope": "all",
+    "kind": "ai",
+    "checkName": null,
+    "params": {},
+    "severity": "medium",
+    "basis": "law",
+    "citation": "FTC Policy Statement on Advertising Substantiation",
+    "citationUrl": "https://www.ftc.gov/legal-library/browse/ftc-policy-statement-regarding-advertising-substantiation",
+    "suggestion": "Add the basis for the claim, or remove it.",
+    "wordingId": null,
+    "enabled": true
+  }
+]

@@ -1,0 +1,92 @@
+import "server-only";
+import { and, asc, count, desc, eq, inArray, isNull, or, sql, type SQL } from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
+import { db } from "@/db/client";
+import { affiliates, assets, comments, findings, users } from "@/db/schema";
+import { precheckStates, type PrecheckState } from "@/features/precheck/service";
+import { isFastLane } from "@/features/review/rules-of-review";
+import type { CurrentUser } from "@/lib/session";
+
+const submitter = alias(users, "submitter");
+const reviewer = alias(users, "reviewer");
+
+export interface AssetListItem {
+  asset: typeof assets.$inferSelect;
+  submitterName: string;
+  reviewerName: string | null;
+  affiliateName: string | null;
+  openFindings: { high: number; medium: number; low: number };
+  replies: number;
+  precheck: PrecheckState;
+  fastLane: boolean;
+}
+
+async function listAssets(where: SQL | undefined, order: SQL[]): Promise<AssetListItem[]> {
+  const rows = await db
+    .select({ asset: assets, submitterName: submitter.name, reviewerName: reviewer.name, affiliateName: affiliates.name })
+    .from(assets)
+    .innerJoin(submitter, eq(submitter.id, assets.submitterId))
+    .leftJoin(reviewer, eq(reviewer.id, assets.reviewerId))
+    .leftJoin(affiliates, eq(affiliates.id, assets.affiliateId))
+    .where(where)
+    .orderBy(...order)
+    .limit(300);
+  const ids = rows.map((r) => r.asset.id);
+  if (ids.length === 0) return [];
+
+  const [checks, found, replies] = await Promise.all([
+    precheckStates(ids),
+    db
+      .select({ assetId: findings.assetId, severity: findings.severity, status: findings.status })
+      .from(findings)
+      .innerJoin(assets, and(eq(assets.id, findings.assetId), eq(assets.currentVersion, findings.versionNumber)))
+      .where(inArray(findings.assetId, ids)),
+    db.select({ assetId: comments.assetId, n: count() }).from(comments).where(and(inArray(comments.assetId, ids), eq(comments.needsReview, true))).groupBy(comments.assetId),
+  ]);
+  const replyCount = new Map(replies.map((r) => [r.assetId, r.n]));
+
+  return rows.map((row) => {
+    const mine = found.filter((f) => f.assetId === row.asset.id);
+    const active = (severity: string) => mine.filter((f) => f.severity === severity && f.status !== "dismissed").length;
+    const precheck = checks.get(row.asset.id) ?? { mode: "code_only" as const, reason: null, createdAt: row.asset.createdAt, outdated: true };
+    const repliesToRead = replyCount.get(row.asset.id) ?? 0;
+    return {
+      ...row,
+      openFindings: { high: active("high"), medium: active("medium"), low: active("low") },
+      replies: repliesToRead,
+      precheck,
+      fastLane: isFastLane({
+        status: row.asset.status,
+        submitterId: row.asset.submitterId,
+        findings: mine,
+        repliesToRead,
+        mode: precheck.mode,
+        outdated: precheck.outdated,
+        riskScore: row.asset.riskScore,
+        reopened: row.asset.reopenedReason !== null,
+      }),
+    };
+  });
+}
+
+/** Assets waiting for a decision, soonest due first. Equal due dates go by risk. */
+export const listQueue = () => listAssets(eq(assets.status, "in_review"), [asc(assets.dueAt), desc(assets.riskScore)]);
+
+export const listDecided = () => listAssets(inArray(assets.status, ["approved", "changes_requested", "rejected"]), [desc(assets.decidedAt)]);
+
+/** What a marketer or affiliate has submitted. Items that need their action come first. */
+export function listMine(user: CurrentUser) {
+  const mine = user.role === "affiliate" && user.affiliateId ? eq(assets.affiliateId, user.affiliateId) : eq(assets.submitterId, user.id);
+  return listAssets(mine, [sql`(${assets.status} = 'changes_requested') desc`, desc(assets.submittedAt)]);
+}
+
+/** The next asset for a reviewer: theirs or nobody's, soonest due first. */
+export async function nextInQueue(reviewerId: string): Promise<string | null> {
+  const [row] = await db
+    .select({ id: assets.id })
+    .from(assets)
+    .where(and(eq(assets.status, "in_review"), sql`${assets.submitterId} <> ${reviewerId}`, or(isNull(assets.reviewerId), eq(assets.reviewerId, reviewerId))))
+    .orderBy(asc(assets.dueAt), desc(assets.riskScore))
+    .limit(1);
+  return row?.id ?? null;
+}

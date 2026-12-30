@@ -1,0 +1,83 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { and, eq } from "drizzle-orm";
+import { z } from "zod";
+import { db } from "@/db/client";
+import { issues, placements, samplePages } from "@/db/schema";
+import { record } from "@/features/audit/record";
+import { lockAsset, reopenAsset } from "@/features/review/workflow";
+import { canView } from "@/lib/access";
+import { runAction, type ActionResult } from "@/lib/action-result";
+import { parsePublicUrl } from "@/lib/safe-fetch";
+import { UserError } from "@/lib/errors";
+import { requireActor } from "@/lib/session";
+import { SAMPLE_PREFIX, scanAll, scanPlacement, type ScanResult } from "./scan";
+
+const refresh = () => revalidatePath("/", "layout");
+
+export async function addPlacement(assetId: string, address: string): Promise<ActionResult<{ result: ScanResult }>> {
+  return runAction(async () => {
+    const user = await requireActor(["affiliate", "reviewer", "lead"]);
+    const url = parsePublicUrl(z.string().max(2000).parse(address)).toString();
+    const id = await db.transaction(async (tx) => {
+      const asset = await lockAsset(tx, assetId);
+      if (!canView(user, asset)) throw new UserError("That asset doesn't exist.");
+      if (!asset.affiliateId) throw new UserError("Only affiliate assets have live pages to watch.");
+      if (asset.status !== "approved") throw new UserError("The asset has to be approved before it goes live.");
+      const [added] = await tx.insert(placements).values({ assetId, affiliateId: asset.affiliateId, url }).onConflictDoNothing().returning({ id: placements.id });
+      if (!added) throw new UserError("That page is already being watched.");
+      await record(tx, { actor: user, assetId, type: "placement_added", summary: `Started watching ${url}` });
+      return added.id;
+    });
+    const result = await scanPlacement(id, user);
+    refresh();
+    return { result };
+  });
+}
+
+export async function scanOne(placementId: string): Promise<ActionResult<{ result: ScanResult }>> {
+  return runAction(async () => {
+    const user = await requireActor(["reviewer", "lead"]);
+    const result = await scanPlacement(z.uuid().parse(placementId), user);
+    refresh();
+    return { result };
+  });
+}
+
+export async function scanEverything(): Promise<ActionResult<Record<ScanResult, number>>> {
+  return runAction(async () => {
+    const user = await requireActor(["reviewer", "lead"]);
+    const totals = await scanAll(user);
+    refresh();
+    return totals;
+  });
+}
+
+export async function closeIssue(issueId: string, choice: "not_a_problem" | "back_to_queue", reason: string): Promise<ActionResult> {
+  return runAction(async () => {
+    const user = await requireActor(["reviewer", "lead"]);
+    const why = reason.trim();
+    if (why.length < 5) throw new UserError("Add a short reason. It goes in the history.");
+    await db.transaction(async (tx) => {
+      const [issue] = await tx.select().from(issues).where(and(eq(issues.id, z.uuid().parse(issueId)), eq(issues.status, "open"))).for("update");
+      if (!issue) throw new UserError("This issue is already closed.");
+      await tx.update(issues).set({ status: "resolved", resolution: why, resolvedById: user.id, resolvedAt: new Date() }).where(eq(issues.id, issue.id));
+      await record(tx, { actor: user, assetId: issue.assetId, type: "issue_resolved", summary: `Closed a live page issue: ${why}` });
+      if (choice === "back_to_queue") await reopenAsset(tx, await lockAsset(tx, issue.assetId), user, `Live page issue: ${why}`);
+    });
+    refresh();
+    return undefined;
+  });
+}
+
+/** Swaps the wording on a sample affiliate site, to show what a scan catches. */
+export async function toggleSamplePage(slug: string): Promise<ActionResult> {
+  return runAction(async () => {
+    const [page] = await db.select().from(samplePages).where(eq(samplePages.slug, slug));
+    if (!page) throw new UserError("That sample page doesn't exist.");
+    await db.update(samplePages).set({ showChanged: !page.showChanged }).where(eq(samplePages.slug, slug));
+    revalidatePath(`${SAMPLE_PREFIX}${slug}`);
+    return undefined;
+  });
+}

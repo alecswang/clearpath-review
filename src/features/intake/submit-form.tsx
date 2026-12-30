@@ -1,0 +1,118 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useState } from "react";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import { Field, Input, invalid, Select } from "@/components/ui/field";
+import { Card } from "@/components/ui/layout";
+import { useAction } from "@/components/use-action";
+import { addDays, toDateString } from "@/lib/dates";
+import { AUDIENCE_LABEL, CHANNEL_LABEL, PRODUCT_LABEL, type Product } from "@/lib/types";
+import { submitAsset } from "./actions";
+import { CopySource, type CopyValue } from "./copy-source";
+import { PrecheckPanel } from "./precheck-panel";
+import { useDraftCheck } from "./use-draft-check";
+import { fieldErrors, newAsset, type NewAssetInput } from "./validation";
+
+const EMPTY_COPY: CopyValue = { body: "", sourceUrl: null, uploadId: null, fileName: null };
+const EXAMPLE = "Subject: A simpler way to pay off your cards\n\nPersonal loans from $210 a month. Guaranteed approval in minutes!\n\nRates as low as 7.99% APR. Act now.";
+
+type Details = Record<"title" | "product" | "channel" | "audience" | "launchDate", string>;
+
+export function SubmitForm({ minDate, disclosures }: { minDate: string; disclosures: { id: string; title: string; products: Product[]; useWhen: string; text: Partial<Record<Product, string>> }[] }) {
+  const router = useRouter();
+  const sending = useAction();
+  const draftCheck = useDraftCheck();
+  const [details, setDetails] = useState<Details>({ title: "", product: "", channel: "", audience: "general", launchDate: "" });
+  const [copy, setCopy] = useState<CopyValue>(EMPTY_COPY);
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  // A new key remounts the ad box, which clears its file name and notes.
+  const [formKey, setFormKey] = useState(0);
+
+  const draft = { ...details, body: copy.body, sourceUrl: copy.sourceUrl, uploadId: copy.uploadId } as NewAssetInput;
+  const clearError = (field: string) => setErrors((old) => Object.fromEntries(Object.entries(old).filter(([key]) => key !== field)));
+  const set = (field: keyof Details) => (event: { target: { value: string } }) => {
+    setDetails({ ...details, [field]: event.target.value });
+    clearError(field);
+  };
+  const validate = () => {
+    const result = newAsset.safeParse(draft);
+    const found = result.success ? {} : fieldErrors(result.error);
+    setErrors(found);
+    const first = ["title", "product", "channel", "audience", "launchDate", "body"].find((f) => found[f]);
+    if (first) document.getElementById(first)?.focus();
+    return result.success;
+  };
+  const check = () => {
+    if (validate()) draftCheck.check(draft);
+  };
+  const fillExample = () => {
+    setDetails({ title: "January debt payoff email", product: "loan", channel: "email", audience: "general", launchDate: toDateString(addDays(new Date(), 10)) });
+    setCopy({ ...EMPTY_COPY, body: EXAMPLE });
+    setErrors({});
+    setFormKey((k) => k + 1);
+  };
+  const submit = () =>
+    sending.run(() => submitAsset(draft), ({ id }) => {
+      toast.success("Sent for review.");
+      router.push(`/assets/${id}`);
+    });
+
+  const stale = draftCheck.isStale(draft);
+  const highLeft = draftCheck.result && !stale ? draftCheck.result.findings.filter((f) => f.severity === "high").length : 0;
+  const forProduct = disclosures.flatMap((d) => {
+    const body = details.product ? d.text[details.product as Product] : undefined;
+    return body ? [{ id: d.id, title: d.title, useWhen: d.useWhen, body }] : [];
+  });
+
+  return (
+    <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
+      <Card className="p-5 sm:p-6">
+        <form noValidate onSubmit={(e) => { e.preventDefault(); if (validate()) submit(); }}>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field id="title" label="Name" error={errors.title} className="sm:col-span-2">
+              <Input id="title" value={details.title} onChange={set("title")} placeholder="Spring card email" {...invalid("title", errors.title)} />
+            </Field>
+            <Field id="product" label="Product" error={errors.product}>
+              <Select id="product" value={details.product} onChange={set("product")} {...invalid("product", errors.product)}>
+                <option value="" disabled>Choose one</option>
+                {Object.entries(PRODUCT_LABEL).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+              </Select>
+            </Field>
+            <Field id="channel" label="Where it runs" error={errors.channel}>
+              <Select id="channel" value={details.channel} onChange={set("channel")} {...invalid("channel", errors.channel)}>
+                <option value="" disabled>Choose one</option>
+                {Object.entries(CHANNEL_LABEL).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+              </Select>
+            </Field>
+            <Field id="audience" label="Who sees it" error={errors.audience} hint={details.audience === "prescreened" ? "People picked from credit bureau data. The ad needs an opt-out notice." : undefined}>
+              <Select id="audience" value={details.audience} onChange={set("audience")} {...invalid("audience", errors.audience)}>
+                {Object.entries(AUDIENCE_LABEL).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+              </Select>
+            </Field>
+            <Field id="launchDate" label="Launch date" error={errors.launchDate} hint="Sets the review deadline.">
+              <Input id="launchDate" type="date" min={minDate} value={details.launchDate} onChange={set("launchDate")} {...invalid("launchDate", errors.launchDate)} />
+            </Field>
+          </div>
+          <div className="mt-6 border-t border-line pt-5">
+            <CopySource key={formKey} value={copy} onChange={(value) => { setCopy(value); clearError("body"); }} error={errors.body} />
+          </div>
+          <div className="mt-6 flex flex-wrap items-center gap-3">
+            <Button look={draftCheck.result && !stale ? "secondary" : "primary"} busy={draftCheck.busy} onClick={check}>{draftCheck.result ? "Check again" : "Check it now"}</Button>
+            <Button type="submit" look={draftCheck.result && !stale ? "primary" : "secondary"} busy={sending.busy} disabled={draftCheck.busy}>Submit for review</Button>
+            {!copy.body && !details.title && <Button look="quiet" className="max-sm:px-0" onClick={fillExample}>Fill in an example</Button>}
+            {highLeft > 0 && <p className="text-sm text-high">{highLeft === 1 ? "1 high-severity finding is" : `${highLeft} high-severity findings are`} left. The reviewer will likely send it back.</p>}
+          </div>
+        </form>
+      </Card>
+      <PrecheckPanel
+        result={draftCheck.result}
+        stale={stale}
+        busy={draftCheck.busy}
+        disclosures={forProduct}
+        onInsert={(text) => { setCopy({ ...copy, body: `${copy.body.trimEnd()}${copy.body.trim() ? "\n\n" : ""}${text}` }); toast.success("Added to the end of your copy."); }}
+      />
+    </div>
+  );
+}

@@ -1,0 +1,62 @@
+[
+  {
+    "id": "CARD-TRIGGER-TERMS",
+    "title": "Fee and rate claims come with full terms",
+    "problem": "Rate or fee without full terms",
+    "description": "Stating a rate or fee, including \"no annual fee\", means the ad must also state the APR and the annual fee.",
+    "products": [
+      "card"
+    ],
+    "scope": "all",
+    "kind": "code",
+    "checkName": "trigger_terms_card",
+    "params": {},
+    "severity": "high",
+    "basis": "law",
+    "citation": "12 CFR 1026.16(b)(1)",
+    "citationUrl": "https://www.law.cornell.edu/cfr/text/12/1026.16",
+    "suggestion": "Add the approved terms line:",
+    "wordingId": "card-terms",
+    "enabled": true
+  },
+  {
+    "id": "CARD-INTRO-RATE",
+    "title": "Intro rates say intro, when they end and what comes next",
+    "problem": "Intro rate is missing its terms",
+    "description": "The word \"intro\" must sit beside each promotional rate. The end of the period and the later APR must be close by, not in a footnote.",
+    "products": [
+      "card"
+    ],
+    "scope": "all",
+    "kind": "code",
+    "checkName": "intro_rate",
+    "params": {},
+    "severity": "high",
+    "basis": "law",
+    "citation": "12 CFR 1026.16(g)",
+    "citationUrl": "https://www.law.cornell.edu/cfr/text/12/1026.16",
+    "suggestion": "Use the approved wording:",
+    "wordingId": "card-intro",
+    "enabled": true
+  },
+  {
+    "id": "CARD-DEFERRED-INTEREST",
+    "title": "\"No interest\" says \"if paid in full\"",
+    "problem": "\"No interest\" without its conditions",
+    "description": "A deferred interest offer must say \"if paid in full\" before the period, and say interest is charged from the purchase date if it isn't.",
+    "products": [
+      "card"
+    ],
+    "scope": "all",
+    "kind": "code",
+    "checkName": "deferred_interest",
+    "params": {},
+    "severity": "high",
+    "basis": "law",
+    "citation": "12 CFR 1026.16(h)",
+    "citationUrl": "https://www.law.cornell.edu/cfr/text/12/1026.16",
+    "suggestion": "Write it as \"No interest if paid in full within 12 months\", and add the deferred interest notice.",
+    "wordingId": null,
+    "enabled": true
+  }
+]

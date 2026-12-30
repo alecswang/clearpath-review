@@ -1,0 +1,100 @@
+import "server-only";
+import { and, eq, sql } from "drizzle-orm";
+import { db } from "@/db/client";
+import { assets, issues, placements, samplePages, versions } from "@/db/schema";
+import { notify, record, type Actor } from "@/features/audit/record";
+import { contextOf, loadRulebook } from "@/features/precheck/service";
+import { reviewerIds } from "@/features/review/workflow";
+import { fetchPageText } from "@/lib/safe-fetch";
+import { UserError } from "@/lib/errors";
+import { comparePage, describeDifference, type PageComparison } from "./compare-page";
+
+export const SAMPLE_PREFIX = "/sites/";
+
+/** Sample sites live inside this app, so they're read from the database instead of over the internet. */
+async function readLivePage(url: string): Promise<string> {
+  if (!url.startsWith(SAMPLE_PREFIX)) return fetchPageText(url);
+  const [page] = await db.select().from(samplePages).where(eq(samplePages.slug, url.slice(SAMPLE_PREFIX.length)));
+  if (!page) throw new UserError("That sample page doesn't exist.");
+  return `${page.siteName}\n${page.headline}\n${page.showChanged ? page.changedBody : page.approvedBody}`;
+}
+
+export type ScanResult = "match" | "changed" | "unreachable";
+
+/** Reads one live page, compares it with the approved version, and opens or updates an issue. */
+export async function scanPlacement(placementId: string, actor: Actor): Promise<ScanResult> {
+  const [row] = await db
+    .select({ placement: placements, asset: assets, body: versions.body })
+    .from(placements)
+    .innerJoin(assets, eq(assets.id, placements.assetId))
+    .innerJoin(versions, and(eq(versions.assetId, assets.id), eq(versions.number, assets.approvedVersion)))
+    .where(eq(placements.id, placementId));
+  if (!row) throw new UserError("That page isn't being watched anymore.");
+  const { placement, asset, body } = row;
+
+  let page: string | null = null;
+  let problem = "";
+  try {
+    page = await readLivePage(placement.url);
+  } catch (error) {
+    if (!(error instanceof UserError)) throw error;
+    problem = error.message;
+  }
+
+  let comparison: PageComparison | null = null;
+  if (page !== null) {
+    const book = await loadRulebook(asset.product);
+    comparison = comparePage(page, body, contextOf(asset), book.rules, book.rates);
+  }
+  const result: ScanResult = comparison === null ? "unreachable" : comparison.matches ? "match" : "changed";
+  const summary = comparison ? describeDifference(comparison) : problem;
+
+  await db.transaction(async (tx) => {
+    // Locking the placement keeps two scans from opening the same issue twice.
+    const [locked] = await tx.select().from(placements).where(eq(placements.id, placementId)).for("update");
+    if (!locked) return;
+    await tx.update(placements).set({ lastStatus: result, lastScannedAt: new Date() }).where(eq(placements.id, placementId));
+    const [open] = await tx.select().from(issues).where(and(eq(issues.placementId, placementId), eq(issues.status, "open")));
+
+    if (result === "match") {
+      if (!open) return;
+      await tx.update(issues).set({ status: "resolved", resolution: "The live page matches the approved copy again.", resolvedAt: new Date() }).where(eq(issues.id, open.id));
+      await record(tx, { actor, assetId: asset.id, type: "issue_resolved", summary: "The live page matches the approved copy again", data: { url: placement.url } });
+      return;
+    }
+    const details = { kind: result, summary, liveText: page, missing: comparison?.missing ?? [], violations: comparison?.violations ?? [] };
+    if (open) {
+      await tx.update(issues).set(details).where(eq(issues.id, open.id));
+      return;
+    }
+    await tx.insert(issues).values({ placementId, assetId: asset.id, ...details });
+    await record(tx, { actor, assetId: asset.id, type: "issue_opened", summary: `Opened an issue on a live page. ${summary}`, data: { url: placement.url, violations: details.violations } });
+    await notify(tx, [asset.submitterId, ...(await reviewerIds(tx))], `Live page issue on ${asset.title}: ${summary}`, `/assets/${asset.id}`);
+  });
+  return result;
+}
+
+/** Scans every watched page, a few at a time. */
+export async function scanAll(actor: Actor): Promise<Record<ScanResult, number>> {
+  const rows = await db
+    .select({ id: placements.id })
+    .from(placements)
+    .innerJoin(assets, eq(assets.id, placements.assetId))
+    .where(eq(assets.status, "approved"))
+    .orderBy(sql`${placements.lastScannedAt} asc nulls first`)
+    .limit(100);
+  const totals: Record<ScanResult, number> = { match: 0, changed: 0, unreachable: 0 };
+  const waiting = rows.map((r) => r.id);
+  const worker = async () => {
+    for (let id = waiting.shift(); id; id = waiting.shift()) {
+      try {
+        totals[await scanPlacement(id, actor)] += 1;
+      } catch (error) {
+        console.error("Scan failed", id, error);
+        totals.unreachable += 1;
+      }
+    }
+  };
+  await Promise.all(Array.from({ length: 4 }, worker));
+  return totals;
+}

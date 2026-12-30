@@ -1,0 +1,59 @@
+/** Text helpers shared by the code checks and by quote matching for Claude's findings. */
+
+export interface Span {
+  start: number;
+  end: number;
+  quote: string;
+}
+
+/** Splits copy into sentences. A period inside a number such as 8.99 doesn't end a sentence. */
+export function sentences(text: string): Span[] {
+  const spans: Span[] = [];
+  for (const match of text.matchAll(/(?:[^.!?\n]|[.!?](?=[^\s]))+[.!?]*/g)) {
+    const raw = match[0];
+    const lead = raw.length - raw.trimStart().length;
+    const quote = raw.trim();
+    if (quote) spans.push({ start: match.index + lead, end: match.index + lead + quote.length, quote });
+  }
+  return spans;
+}
+
+export function sentenceAt(text: string, index: number): Span {
+  const found = sentences(text).find((s) => index >= s.start && index < s.end);
+  return found ?? { start: 0, end: text.length, quote: text };
+}
+
+const escape = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+/** Treats straight and curly quotes, hyphens, dashes and runs of spaces as the same. */
+function tolerantPattern(phrase: string): string {
+  return phrase
+    .trim()
+    .split(/[\s\-\u2010-\u2014]+/)
+    .filter(Boolean)
+    .map((word) => escape(word).replace(/['\u2018\u2019]/g, "['\u2018\u2019]").replace(/["\u201c\u201d]/g, '["\u201c\u201d]'))
+    .join("[\\s\\-\\u2010-\\u2014]+");
+}
+
+export function findPhrase(text: string, phrase: string): Span[] {
+  const pattern = tolerantPattern(phrase);
+  if (!pattern) return [];
+  const re = new RegExp(`(?<![\\p{L}\\p{N}])${pattern}(?![\\p{L}\\p{N}])`, "giu");
+  return [...text.matchAll(re)].map((m) => ({ start: m.index, end: m.index + m[0].length, quote: m[0] }));
+}
+
+/** Finds where a quote sits in the copy. Returns null when the words aren't there. */
+export function locateQuote(text: string, quote: string): Span | null {
+  const exact = text.indexOf(quote);
+  if (quote && exact >= 0) return { start: exact, end: exact + quote.length, quote };
+  const pattern = tolerantPattern(quote);
+  if (!pattern) return null;
+  const match = new RegExp(pattern, "iu").exec(text);
+  return match ? { start: match.index, end: match.index + match[0].length, quote: match[0] } : null;
+}
+
+/** True when the words just before a phrase turn it into a denial, such as "this is not guaranteed approval". */
+export function isNegated(text: string, start: number): boolean {
+  const before = text.slice(Math.max(0, start - 28), start).toLowerCase();
+  return /\b(not|never|isn['\u2019]t|doesn['\u2019]t|don['\u2019]t|can(?:no|['\u2019])t|no)\s+(?:\w+\s+){0,2}$/.test(before);
+}

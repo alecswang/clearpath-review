@@ -1,0 +1,38 @@
+import { describe, expect, it } from "vitest";
+import { addDays, toDateString } from "@/lib/dates";
+import { parseTracker } from "./csv";
+import { detectFileType, newAsset } from "./validation";
+
+const soon = toDateString(addDays(new Date(), 10));
+const header = "title,product,channel,audience,launch_date,copy";
+
+describe("newAsset", () => {
+  const valid = { title: "Spring email", product: "loan", channel: "email", audience: "general", launchDate: soon, body: "Check your rate today.", sourceUrl: null, uploadId: null };
+  it("accepts a complete asset", () => expect(newAsset.safeParse(valid).success).toBe(true));
+  it("refuses impossible and past dates", () => {
+    expect(newAsset.safeParse({ ...valid, launchDate: "2027-02-30" }).success).toBe(false);
+    expect(newAsset.safeParse({ ...valid, launchDate: "2020-01-01" }).success).toBe(false);
+  });
+});
+
+describe("parseTracker", () => {
+  it("reads labels, Excel dates and quoted commas", () => {
+    const [y, m, d] = soon.split("-");
+    const { rows } = parseTracker(`${header}\nSpring card,Credit card,Landing page,General public,${Number(m)}/${Number(d)}/${y},"Earn cash back, every day."`);
+    expect(rows[0].problems).toEqual([]);
+    expect(rows[0].asset).toMatchObject({ product: "card", channel: "landing_page", launchDate: soon, body: "Earn cash back, every day." });
+  });
+  it("keeps good rows when another row is bad", () => {
+    const { rows } = parseTracker(`${header}\nGood one,loan,email,general,${soon},Check your rate today.\nBad one,boat,email,general,${soon},Check your rate today.`);
+    expect(rows.map((r) => r.problems.length)).toEqual([0, 1]);
+    expect(rows[1].line).toBe(3);
+  });
+  it("names missing columns", () => expect(parseTracker("title,copy\na,b").error).toContain("product"));
+});
+
+describe("detectFileType", () => {
+  it("goes by content, not by name", () => {
+    expect(detectFileType(new TextEncoder().encode("%PDF-1.7"))).toBe("application/pdf");
+    expect(detectFileType(new TextEncoder().encode("<html><script>"))).toBeNull();
+  });
+});

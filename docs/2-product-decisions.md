@@ -1,0 +1,47 @@
+# Product decisions
+
+## Three rules I held to
+
+1. **A person makes every decision.** The pre-check finds problems. It never approves or rejects.
+2. **The app says what it doesn't know.** If Claude is down, the asset says "Code checks only". It never looks clean by accident.
+3. **Six screens and no more.** A new idea has to fit an existing screen, or it goes in the list at the end.
+
+## What I built and why
+
+| Feature | Why it's here |
+|---|---|
+| Pre-check before submitting | The cheapest review round is the one that never happens |
+| Findings with a quote, a rule, a source and a fix | A reviewer can check the claim without leaving the page |
+| Rate sheet | Many ads break a rule because a number is old. When a rate changes, approved ads that no longer match go back to the queue |
+| Risk score with reasons | It's a sum of points a reviewer can read, not a guess from a model |
+| Fast lane | Low-risk ads with a finished pre-check and nothing to answer can be approved together, under the reviewer's name |
+| Approval of an exact version | See below |
+| Edit and approve | One missing sentence shouldn't cost three days. The edit becomes a new version and is checked again before it's approved |
+| Affiliate page scan | An approval means little if the live page says something else |
+| Audit trail | Mortgage advertisers must keep ad records for 24 months under 12 CFR 1014.5, and an examiner will ask who approved what |
+
+## What "approved" means here
+
+An approval covers one version. The app saves a SHA-256 fingerprint of the copy and any uploaded file, and copies it onto the decision. Any change makes a new version with a new fingerprint, and that version needs its own approval. The database refuses edits to versions, decisions and the audit trail.
+
+A fingerprint can't check a live page, because menus and footers would change it. So the scan looks for each approved sentence on the page, then runs the code checks on everything else.
+
+The app can't stop someone from publishing an ad that was never submitted, and it can only scan pages it has been told about. Closing that gap means connecting to the email and ad tools that publish.
+
+## Choices someone could disagree with
+
+- **High-severity findings block approval.** The reviewer has to dismiss each one with a reason, or have the ad fixed. It's slower on purpose.
+- **Nobody approves their own ad.** That includes the lead.
+- **Dismissing a finding needs a reason. Confirming one doesn't.** Dismissing is the riskier choice, and the reasons show which rules need work.
+- **Rejected is final.** A marketer can submit a new asset. "Request changes" is there for everything fixable.
+- **Reviews are due in three business days,** or the day before launch if that's sooner. I picked that number, and ClearPath should set its own.
+
+## What I left out
+
+- **Email alerts.** Notifications are in the app only.
+- **Real sign-in.** The demo has one-click roles. A real rollout would use the company's single sign-on.
+- **Video and audio ads.** They need transcripts and frame checks.
+- **Blocking publication** in the email and ad tools. I'd build this next, because it closes the biggest gap above.
+- **Learning from dismissals.** The Dashboard shows them, and a person changes the rule.
+
+I read several public takes on this same problem for feature ideas. The code, text and sample data here are original.

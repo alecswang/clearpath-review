@@ -1,0 +1,27 @@
+{
+  "loan": {
+    "aprMin": 8.99,
+    "aprMax": 29.99,
+    "amountMin": 2000,
+    "amountMax": 50000,
+    "termMinMonths": 24,
+    "termMaxMonths": 60,
+    "originationFeeMin": 1,
+    "originationFeeMax": 6
+  },
+  "card": {
+    "aprMin": 19.99,
+    "aprMax": 29.99,
+    "annualFee": 0,
+    "introApr": 0,
+    "introMonths": 15
+  },
+  "mortgage": {
+    "aprMin": 6.25,
+    "aprMax": 8.75,
+    "amountMin": 100000,
+    "amountMax": 1500000,
+    "termMinMonths": 180,
+    "termMaxMonths": 360
+  }
+}

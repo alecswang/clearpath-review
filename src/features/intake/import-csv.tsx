@@ -1,0 +1,58 @@
+"use client";
+
+import { FileSpreadsheet } from "lucide-react";
+import { useRef, useState } from "react";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import { Dialog } from "@/components/ui/dialog";
+import { useAction } from "@/components/use-action";
+import { plural } from "@/lib/utils";
+import { importAssets } from "./actions";
+import { CSV_COLUMNS, parseTracker, type CsvRow } from "./csv";
+
+export function ImportCsv({ templateDate }: { templateDate: string }) {
+  const { busy, run } = useAction();
+  const picker = useRef<HTMLInputElement>(null);
+  const [open, setOpen] = useState(false);
+  const [rows, setRows] = useState<CsvRow[]>([]);
+  const [error, setError] = useState<string | null>(null);
+  const good = rows.flatMap((r) => (r.asset ? [r.asset] : []));
+
+  const read = async (file: File | undefined) => {
+    if (!file) return;
+    const parsed = file.size > 1_500_000 ? { rows: [], error: "That file is too large. Keep it under 1.5 MB." } : parseTracker(await file.text());
+    setRows(parsed.rows);
+    setError(parsed.error);
+  };
+  const template = `data:text/csv;charset=utf-8,${encodeURIComponent(`${CSV_COLUMNS.join(",")}\nSpring card email,Credit card,Email,General public,${templateDate},"Earn 2% cash back on groceries and gas."\n`)}`;
+
+  return (
+    <>
+      <Button onClick={() => { setRows([]); setError(null); setOpen(true); }}><FileSpreadsheet className="size-4" aria-hidden /> Import from Excel</Button>
+      <Dialog open={open} onOpenChange={setOpen} wide title="Import from Excel" description="Save your tracker as a CSV file, then choose it here. You'll see every row before anything is imported.">
+        <input ref={picker} type="file" accept=".csv,text/csv" className="sr-only" tabIndex={-1} aria-hidden onChange={(e) => { void read(e.target.files?.[0]); e.target.value = ""; }} />
+        <div className="flex flex-wrap items-center gap-3">
+          <Button onClick={() => picker.current?.click()}>{rows.length ? "Choose another file" : "Choose a CSV file"}</Button>
+          <a href={template} download="clearpath-tracker-template.csv" className="text-sm font-semibold text-accent hover:underline">Download the template</a>
+        </div>
+        {error && <p role="alert" className="mt-4 rounded-md bg-high-soft p-3 text-sm text-high">{error}</p>}
+        {rows.length > 0 && (
+          <>
+            <ul className="mt-4 max-h-72 divide-y divide-line overflow-y-auto rounded-md border border-line">
+              {rows.map((row) => (
+                <li key={row.line} className="flex flex-wrap justify-between gap-x-4 px-3 py-2 text-sm">
+                  <span><span className="text-muted">Row {row.line}</span> {row.title}</span>
+                  {row.problems.length ? <span className="text-high">{row.problems.join(" ")}</span> : <span className="text-good">Ready</span>}
+                </li>
+              ))}
+            </ul>
+            <div className="mt-4 flex flex-wrap items-center justify-end gap-3">
+              {good.length < rows.length && <p className="text-sm text-muted">{plural(rows.length - good.length, "row")} with problems won&apos;t be imported.</p>}
+              <Button look="primary" busy={busy} disabled={good.length === 0} onClick={() => run(() => importAssets(good), ({ count }) => { setOpen(false); toast.success(`Imported ${plural(count, "asset")}. Reviewers can now run the pre-check on them.`); })}>Import {plural(good.length, "asset")}</Button>
+            </div>
+          </>
+        )}
+      </Dialog>
+    </>
+  );
+}

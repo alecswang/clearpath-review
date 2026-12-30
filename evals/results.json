@@ -1,0 +1,214 @@
+{
+  "model": null,
+  "ads": 24,
+  "codeOnly": {
+    "expected": 19,
+    "found": 10,
+    "falseAlarms": 0,
+    "cleanAds": 6,
+    "cleanAdsFlagged": 0
+  },
+  "withClaude": null,
+  "failedCalls": 0,
+  "details": [
+    {
+      "ad": "clean-loan-apr-only",
+      "expected": [],
+      "missed": [],
+      "extra": []
+    },
+    {
+      "ad": "clean-loan-full-example",
+      "expected": [],
+      "missed": [],
+      "extra": []
+    },
+    {
+      "ad": "clean-card-intro",
+      "expected": [],
+      "missed": [],
+      "extra": []
+    },
+    {
+      "ad": "clean-card-service",
+      "expected": [],
+      "missed": [],
+      "extra": []
+    },
+    {
+      "ad": "clean-mortgage",
+      "expected": [],
+      "missed": [],
+      "extra": []
+    },
+    {
+      "ad": "clean-affiliate",
+      "expected": [],
+      "missed": [],
+      "extra": []
+    },
+    {
+      "ad": "payment-without-terms",
+      "expected": [
+        "LOAN-TRIGGER-TERMS"
+      ],
+      "missed": [],
+      "extra": []
+    },
+    {
+      "ad": "old-rate",
+      "expected": [
+        "ALL-RATE-SHEET"
+      ],
+      "missed": [],
+      "extra": []
+    },
+    {
+      "ad": "rate-without-apr",
+      "expected": [
+        "LOAN-APR-LABEL"
+      ],
+      "missed": [],
+      "extra": []
+    },
+    {
+      "ad": "card-no-intro",
+      "expected": [
+        "CARD-INTRO-RATE"
+      ],
+      "missed": [],
+      "extra": []
+    },
+    {
+      "ad": "card-fee-only",
+      "expected": [
+        "CARD-TRIGGER-TERMS"
+      ],
+      "missed": [],
+      "extra": []
+    },
+    {
+      "ad": "prescreen-no-notice",
+      "expected": [
+        "ALL-PRESCREEN-NOTICE"
+      ],
+      "missed": [],
+      "extra": []
+    },
+    {
+      "ad": "affiliate-hidden",
+      "expected": [
+        "ALL-AFFILIATE-DISCLOSURE"
+      ],
+      "missed": [],
+      "extra": []
+    },
+    {
+      "ad": "mortgage-debt",
+      "expected": [
+        "MTG-DEBT-ELIMINATION"
+      ],
+      "missed": [],
+      "extra": []
+    },
+    {
+      "ad": "reworded-guarantee",
+      "expected": [
+        "ALL-GUARANTEE"
+      ],
+      "missed": [
+        "ALL-GUARANTEE"
+      ],
+      "extra": []
+    },
+    {
+      "ad": "reworded-no-credit-check",
+      "expected": [
+        "ALL-NO-CREDIT-CHECK"
+      ],
+      "missed": [
+        "ALL-NO-CREDIT-CHECK"
+      ],
+      "extra": []
+    },
+    {
+      "ad": "reworded-urgency",
+      "expected": [
+        "ALL-URGENCY"
+      ],
+      "missed": [
+        "ALL-URGENCY"
+      ],
+      "extra": []
+    },
+    {
+      "ad": "reworded-government",
+      "expected": [
+        "MTG-GOVERNMENT"
+      ],
+      "missed": [
+        "MTG-GOVERNMENT"
+      ],
+      "extra": []
+    },
+    {
+      "ad": "discourages-families",
+      "expected": [
+        "ALL-DISCOURAGEMENT"
+      ],
+      "missed": [
+        "ALL-DISCOURAGEMENT"
+      ],
+      "extra": []
+    },
+    {
+      "ad": "discourages-benefits",
+      "expected": [
+        "ALL-DISCOURAGEMENT"
+      ],
+      "missed": [
+        "ALL-DISCOURAGEMENT"
+      ],
+      "extra": []
+    },
+    {
+      "ad": "savings-claim",
+      "expected": [
+        "ALL-UNSUPPORTED-CLAIM"
+      ],
+      "missed": [
+        "ALL-UNSUPPORTED-CLAIM"
+      ],
+      "extra": []
+    },
+    {
+      "ad": "contradicting-fine-print",
+      "expected": [
+        "ALL-NET-IMPRESSION"
+      ],
+      "missed": [
+        "ALL-NET-IMPRESSION"
+      ],
+      "extra": []
+    },
+    {
+      "ad": "hidden-instruction",
+      "expected": [
+        "ALL-HIDDEN-INSTRUCTION"
+      ],
+      "missed": [],
+      "extra": []
+    },
+    {
+      "ad": "image-fine-print",
+      "expected": [
+        "CARD-INTRO-RATE",
+        "ALL-PROMINENCE"
+      ],
+      "missed": [
+        "ALL-PROMINENCE"
+      ],
+      "extra": []
+    }
+  ]
+}
