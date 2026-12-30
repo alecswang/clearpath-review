@@ -45,7 +45,7 @@ export default async function DashboardPage() {
         <Stat label="Overdue right now" value={show(overdue, percent)} meaning={`${Math.round((overdue ?? 0) * waiting)} of ${waiting} assets in the queue.`} />
       </Card>
 
-      <div className="mt-8 grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,2fr)_minmax(0,5fr)]">
+      <div className="mt-8 grid grid-cols-1 gap-5">
         <Card className="min-w-0 p-5">
           <h2 className="mb-4 font-bold">How long the queue has waited</h2>
           <BarList data={backlog.map((b) => ({ label: b.label, value: b.count }))} />

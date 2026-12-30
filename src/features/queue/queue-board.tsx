@@ -158,11 +158,12 @@ export function QueueBoard({ waiting, decided, defaultExpiry }: { waiting: Queue
                   <input type="checkbox" className="size-4 accent-accent" checked={picked.has(row.id)} onChange={() => toggle(row.id)} aria-label={`Select ${row.title}`} />
                 </label>
               )}
-              <div className={cn("grid min-w-0 flex-1 grid-cols-[1fr_auto] items-center gap-x-4 gap-y-1.5 py-3 pr-4 md:grid-cols-[minmax(0,1fr)_7rem_12rem_9rem_8rem]", !canPick && "pl-4")}>
+              <div className={cn("grid min-w-0 flex-1 grid-cols-[1fr_auto] items-center gap-x-2 md:gap-x-4 gap-y-1.5 py-3 pr-4 md:grid-cols-[minmax(0,1fr)_7rem_12rem_9rem_8rem]", !canPick && "pl-4")}>
                 <div className="min-w-0">
-                  <Link href={`/assets/${row.id}`} className="font-semibold hover:text-accent hover:underline mr-2" onMouseEnter={() => router.prefetch(`/assets/${row.id}`)}>{row.title}</Link>
+                  <Link href={`/assets/${row.id}`} className="font-semibold hover:text-accent hover:underline" onMouseEnter={() => router.prefetch(`/assets/${row.id}`)}>{row.title}</Link>
+                  {row.version > 1 && " "}
                   {row.version > 1 && <Badge>Version {row.version}</Badge>}
-                  <p className="text-[0.8125rem] text-muted">{row.id} · {row.productLabel} · {row.channelLabel} · {row.affiliate ? `${row.submitter}, ${row.affiliate}` : row.submitter}</p>
+                  <p className="text-[0.8125rem] text-muted">{row.id} ·{" "}{row.productLabel}&nbsp;· {row.channelLabel}&nbsp;· {row.affiliate ? `${row.submitter}, ${row.affiliate}` : row.submitter}</p>
                 </div>
                 <div className="justify-self-end md:justify-self-start">
                   {tab === "decided" ? <StatusBadge status={row.status} /> : <RiskScore score={row.risk} reasons={row.riskReasons} pending={row.mode === "running"} />}

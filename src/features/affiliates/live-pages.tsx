@@ -39,10 +39,10 @@ export function LivePage({ page, canAct }: { page: PageView; canAct: boolean }) 
         <div className="min-w-0">
           {page.asset && <a href={`/assets/${page.asset.id}`} className="font-semibold hover:text-accent hover:underline">{page.asset.title}</a>}
           <p className="text-sm"><a href={page.url} target="_blank" rel="noreferrer" className="inline-flex max-w-full items-center gap-1 text-accent hover:underline"><span className="truncate">{page.url}</span><ExternalLink className="size-3.5 shrink-0" aria-hidden /></a></p>
-          <p className="mt-1 flex flex-wrap items-center gap-2 text-[0.8125rem] text-muted"><Badge tone={tone}>{label}</Badge>{page.scanned && `Scanned ${page.scanned}`}</p>
         </div>
         {canAct && <Button size="small" className="shrink-0" busy={busy} onClick={() => run(() => scanOne(page.id), ({ result }) => toast[result === "match" ? "success" : "warning"](RESULT[result]))}>Scan now</Button>}
       </div>
+      <p className="mt-1 flex flex-wrap items-center gap-2 text-[0.8125rem] text-muted"><Badge tone={tone}>{label}</Badge>{page.scanned && `Scanned ${page.scanned}`}</p>
       {page.issue && (
         <div className="mt-3 rounded-md border border-high/25 bg-high-soft/50 p-3 text-sm">
           <p className="font-semibold">{page.issue.summary}</p>

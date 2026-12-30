@@ -45,15 +45,17 @@ export function RuleLibrary({ rules, canEdit }: { rules: Rule[]; canEdit: boolea
                 {!rule.enabled && <Badge>Off</Badge>}
               </p>
               <p className="mt-1 text-sm">{rule.description}</p>
-              <p className="mt-1 text-[0.8125rem] text-muted">
+              <div className="mt-1 flex flex-col gap-x-3 text-[0.8125rem] text-muted sm:flex-row">
+              <p>
                 {[
                   WHO[rule.scope],
                   rule.kind === "code" ? "Checked by code" : "Checked by Claude",
                 ].filter(Boolean).join(" · ")}
               </p>
-              <p className="mt-0.5 text-[0.8125rem] text-muted">
+              <p>
                 {rule.citationUrl ? <a href={rule.citationUrl} target="_blank" rel="noreferrer" className="text-accent underline">{rule.citation}</a> : rule.citation}
               </p>
+              </div>
             </div>
             {canEdit && <Button size="small" look="quiet" onClick={() => setEditing(rule)} aria-label={`Edit ${rule.title}`}><Pencil className="size-3.5" aria-hidden /> Edit</Button>}
           </li>
