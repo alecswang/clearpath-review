@@ -7,14 +7,18 @@
 | | Problems found | False alarms | Clean ads flagged |
 |---|---|---|---|
 | Code checks only | 10 of 19 | 0 | 0 of 6 |
-| Code checks and Claude | Not run yet | Not run yet | Not run yet |
+| Code checks and Claude | 19 of 19 | 2 | 0 of 6 |
 
-The code checks found every problem with a clear trigger, such as an old rate or a missing notice. The nine they missed need judgment: reworded claims ("the answer is always yes"), ads that discourage some applicants, fine print that contradicts the headline, and small print in an image. That's the work Claude is there for.
+The code checks found every problem with a clear trigger, such as an old rate or a missing notice. The nine they missed need judgment: reworded claims ("the answer is always yes"), ads that discourage some applicants, fine print that contradicts the headline, and small print in an image. That's the work Claude is there for, and it found all nine.
+
+Both false alarms were second findings on ads that already had a real problem. One said that quoting only 9.99% hides how high the rate can go. The other asked for proof of "apply in five minutes". A reviewer could reasonably keep either one. I count them because my labels didn't include them.
+
+These are the results of one run on December 30, 2026, with `claude-opus-5-6`.
 
 ## How to read this
 
 - **The set is small and I wrote it.** It shows that the checks do what they were built to do. It doesn't predict results on ClearPath's real ads.
 - **Missed problems matter more than false alarms.** A false alarm costs a reviewer a few seconds. A missed problem can reach customers.
-- **Claude's answers can vary** a little between runs.
+- **Claude's answers can vary** between runs, and I haven't measured by how much.
 
 Before real use, I'd label a few hundred past ads with ClearPath's reviewers, including ones they disagreed on, and rerun this whenever a rule or the prompt changes.
