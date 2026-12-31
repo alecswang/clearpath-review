@@ -16,6 +16,6 @@ export async function approvedWording(): Promise<Wording[]> {
     useWhen: row.useWhen,
     products: row.products,
     scope: wordingScope(row.id),
-    text: Object.fromEntries(row.products.map((product) => [product, fillDisclosure(row.body, rates[product].terms)])) as Partial<Record<Product, string>>,
+    text: Object.fromEntries(row.products.map((product) => [product, fillDisclosure(row.body, rates[product].terms, product)])) as Partial<Record<Product, string>>,
   }));
 }

@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { useAction } from "@/components/use-action";
 import { plural } from "@/lib/utils";
-import { importAssets } from "./actions";
+import { checkRows, importAssets } from "./actions";
 import { CSV_COLUMNS, DURATION_COLUMN, REASON_COLUMN, parseTracker, readCsvBytes, type CsvRow } from "./csv";
 
 export function ImportCsv({ templateDate, reviewDays }: { templateDate: string; reviewDays: number }) {
@@ -16,6 +16,7 @@ export function ImportCsv({ templateDate, reviewDays }: { templateDate: string; 
   const [open, setOpen] = useState(false);
   const [rows, setRows] = useState<CsvRow[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const [found, setFound] = useState<Map<number, string[]>>(new Map());
   const good = rows.flatMap((r) => (r.asset ? [r.asset] : []));
 
   const read = async (file: File | undefined) => {
@@ -23,6 +24,9 @@ export function ImportCsv({ templateDate, reviewDays }: { templateDate: string; 
     const parsed = /\.xlsx?$/i.test(file.name) ? { rows: [], error: "That's an Excel workbook. In Excel, choose Save As, pick CSV, then choose that file here." } : file.size > 1_500_000 ? { rows: [], error: "That file is too large. Keep it under 1.5 MB." } : parseTracker(readCsvBytes(await file.arrayBuffer()), reviewDays);
     setRows(parsed.rows);
     setError(parsed.error);
+    setFound(new Map());
+    const ready = parsed.rows.filter((r) => r.asset);
+    if (ready.length) run(() => checkRows(ready.map((r) => r.asset!)), (problems) => setFound(new Map(ready.map((r, i) => [r.line, problems[i]]))));
   };
   const template = `data:text/csv;charset=utf-8,${encodeURIComponent(`${CSV_COLUMNS.join(",")},${DURATION_COLUMN},${REASON_COLUMN}\nSpring card email,Credit card,Email,General public,${templateDate},"Earn 2% cash back on groceries and gas.",One time,\n`)}`;
 
@@ -42,13 +46,13 @@ export function ImportCsv({ templateDate, reviewDays }: { templateDate: string; 
               {rows.map((row) => (
                 <li key={row.line} className="flex flex-wrap justify-between gap-x-4 px-3 py-2 text-sm">
                   <span><span className="text-muted">Row {row.line}</span> {row.title}</span>
-                  {row.problems.length ? <span className="text-high">{row.problems.join(" ")}</span> : <span className="text-good">Ready</span>}
+                  {row.problems.length ? <span className="text-high">{row.problems.join(" ")}</span> : found.get(row.line)?.length ? <span className="text-medium">Likely to be sent back: {found.get(row.line)!.join(", ")}</span> : <span className="text-good">Ready</span>}
                 </li>
               ))}
             </ul>
             <div className="mt-4 flex flex-wrap items-center justify-end gap-3">
               {good.length < rows.length && <p className="text-sm text-muted">{plural(rows.length - good.length, "row")} with problems won&apos;t be imported.</p>}
-              <Button look="primary" busy={busy} disabled={good.length === 0} onClick={() => run(() => importAssets(good), ({ count }) => { setOpen(false); toast.success(`Imported ${plural(count, "ad")}. They're in the review queue.`); })}>Import {plural(good.length, "ad")}</Button>
+              <Button look="primary" busy={busy} disabled={good.length === 0} onClick={() => run(() => importAssets(good), ({ count }) => { setOpen(false); toast.success(`Imported ${plural(count, "ad")}. ${count === 1 ? "It's" : "They're"} in the review queue.`); })}>Import {plural(good.length, "ad")}</Button>
             </div>
           </>
         )}

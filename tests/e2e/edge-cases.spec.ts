@@ -233,3 +233,23 @@ test("a link to the queue applies its filters while the queue is open", async ({
   }
   throw new Error("Nobody was told about the import.");
 });
+
+test("the Excel preview says which ads will likely be sent back, and approved wording can be undone", async ({ browser }) => {
+  const maya = await as(browser, "Maya Chen");
+  await maya.goto("/submit");
+  await maya.getByRole("button", { name: "Import from Excel" }).click();
+  const csv = "title,product,channel,audience,launch_date,copy\nGood row,Credit card,Email,General public,1/15/2030,See the card today.\nBad row,Personal loan,Email,General public,1/15/2030,Guaranteed approval!\n";
+  await maya.locator('input[accept*=".csv"]').setInputFiles({ name: "tracker.csv", mimeType: "text/csv", buffer: Buffer.from(csv) });
+  await expect(maya.getByRole("listitem").filter({ hasText: "Bad row" })).toContainText("Likely to be sent back: Promises approval");
+  await expect(maya.getByRole("listitem").filter({ hasText: "Good row" })).toContainText("Ready");
+  await maya.keyboard.press("Escape");
+
+  await maya.getByLabel("Product").selectOption("card");
+  const box = maya.getByLabel("Ad text", { exact: true });
+  await box.fill("0% intro APR. Apply today.");
+  await maya.getByText("Approved wording").click();
+  await maya.getByRole("listitem").filter({ hasText: "Intro rate wording" }).getByRole("button", { name: "Add to copy" }).click();
+  await expect(box).toHaveValue(/^0% intro APR for 15 months, then .* Apply today\.$/);
+  await maya.getByRole("button", { name: "Undo" }).click();
+  await expect(box).toHaveValue("0% intro APR. Apply today.");
+});

@@ -157,6 +157,14 @@ export function maxLoanAmounts(text: string): AmountMention[] {
     }));
 }
 
+/** Loan amounts an ad names, such as "a $10,000 loan" or "loans from $2,000 to $50,000". */
+export function loanAmounts(text: string): number[] {
+  const money = String.raw`\$\s?(\d[\d,]*(?:\.\d+)?)(?![\d,.]*\d)\s?(k\b|thousand\b|mm?\b|million\b)?`;
+  const before = new RegExp(String.raw`${money}\s+(?:[a-z-]+\s+){0,2}(?:loans?|mortgages?)\b`, "gi");
+  const after = new RegExp(String.raw`\b(?:borrow|loans?|mortgages?|lends?)\s+(?:(?:of|for|from|up to|between|as much as|as little as|starting at)\s+)*${money}(?:\s?(?:to|and|-|\u2013)\s?${money})?(?!\s?(?:\/\s?mo|(?:a|per|each|every)\s+(?:month|week)|monthly|weekly))`, "gi");
+  return [...text.matchAll(before), ...text.matchAll(after)].flatMap((m) => [dollars(m[1], m[2]), ...(m[3] ? [dollars(m[3], m[4])] : [])]).concat(maxLoanAmounts(text).map((a) => a.value));
+}
+
 export interface FeeMention extends Span {
   value: number;
 }

@@ -2,24 +2,28 @@
 
 import { useEffect, useRef } from "react";
 import { CircleAlert, CircleCheck, ShieldCheck } from "lucide-react";
+import { toast } from "sonner";
 import { SeverityBadge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/layout";
 import { plural } from "@/lib/utils";
 import type { DraftCheck } from "./actions";
+import { addWording } from "./add-wording";
 
-/** Readers have to see who pays for the ad before they read it, so that sentence goes first. The rest goes at the end. */
-export const goesFirst = (id: string) => id === "affiliate-disclosure";
-export const addWording = (copy: string, { id, body }: { id: string; body: string }) => (goesFirst(id) ? [body, copy.trim()] : [copy.trim(), body]).filter(Boolean).join("\n\n");
-
-export function PrecheckPanel({ result, stale, busy, disclosures, onInsert }: {
+export function PrecheckPanel({ result, stale, busy, disclosures, copy, onCopy }: {
   result: DraftCheck | null;
   /** The ad changed after this result. */
   stale: boolean;
   busy: boolean;
   disclosures: { id: string; title: string; useWhen: string; body: string }[];
-  onInsert: (wording: { id: string; body: string }) => void;
+  copy: string;
+  onCopy: (copy: string) => void;
 }) {
+  const insert = (wording: { id: string; body: string }) => {
+    const next = addWording(copy, wording);
+    onCopy(next.copy);
+    toast.success(next.did, { action: { label: "Undo", onClick: () => onCopy(copy) } });
+  };
   const top = useRef<HTMLDivElement>(null);
   // On a phone the results sit below the form, so finishing a check would look like nothing happened.
   useEffect(() => {
@@ -68,7 +72,7 @@ export function PrecheckPanel({ result, stale, busy, disclosures, onInsert }: {
                 <li key={d.id} className="px-4 py-3 text-sm">
                   <div className="flex items-start justify-between gap-3">
                     <div><p className="font-semibold">{d.title}</p><p className="text-[0.8125rem] text-muted">{d.useWhen}</p></div>
-                    <Button size="small" onClick={() => onInsert(d)}>Add to copy</Button>
+                    <Button size="small" onClick={() => insert(d)}>Add to copy</Button>
                   </div>
                   <p className="mt-1.5 font-copy">{d.body}</p>
                 </li>

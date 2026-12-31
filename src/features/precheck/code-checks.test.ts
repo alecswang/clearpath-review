@@ -47,6 +47,24 @@ describe("cases testers found", () => {
   });
 });
 
+describe("promises and payments", () => {
+  const mortgage = { product: "mortgage" as const };
+  it("catches plain promises of approval", () => {
+    for (const ad of ["You are approved!", "You\u2019re approved. Apply now.", "Everyone qualifies.", "You're guaranteed to get this loan.", "Apply today and you'll be approved."]) expect(ids(ad), ad).toContain("ALL-GUARANTEE");
+    for (const ad of ["Once you're approved, funds arrive in a day.", "See if you'll qualify.", "Find out whether you will be approved.", "Not everyone qualifies.", "You are not guaranteed to get a loan."]) expect(ids(ad), ad).toEqual([]);
+  });
+  it("catches a payment the ad's own loan can't have", () => {
+    const [low] = check("Pay only $99 a month on a $10,000 loan over 36 months. 8.99% APR.");
+    expect(low).toMatchObject({ ruleId: "LOAN-TRIGGER-TERMS", quote: "$99 a month" });
+    expect(low.explanation).toContain("$317.95 a month");
+    expect(ids(`Personal loans from $210 a month.\n\n${EXAMPLE}`)).toEqual(["LOAN-TRIGGER-TERMS"]);
+    expect(ids(`Borrow $300,000 for $900 a month.\n\nA 30-year term at 6.75% APR.${MTG_ID}`, mortgage)).toEqual(["MTG-TRIGGER-TERMS"]);
+  });
+  it("leaves possible payments alone", () => {
+    for (const ad of [EXAMPLE, `Personal loans from $317.95 a month at 8.99% APR.\n\n${EXAMPLE}`, "Loans from $2,000 to $50,000. Pay $120 a month over 36 months at 14.99% APR.", "A $10,000 loan over 36 months at 14.99% APR is about $80 a week, or $346.60 a month."]) expect(ids(ad), ad).toEqual([]);
+  });
+});
+
 describe("more cases testers found", () => {
   const card = { product: "card" as const };
   const mortgage = { product: "mortgage" as const };

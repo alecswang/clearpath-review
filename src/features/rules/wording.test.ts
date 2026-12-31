@@ -7,7 +7,7 @@ import { wordingFor } from "./wording";
 const wording = STARTING_DISCLOSURES.map((d) => ({
   ...d,
   scope: wordingScope(d.id),
-  text: Object.fromEntries(d.products.map((p) => [p, fillDisclosure(d.body, STARTING_RATES[p])])),
+  text: Object.fromEntries(d.products.map((p) => [p, fillDisclosure(d.body, STARTING_RATES[p], p)])),
 }));
 const offered = (product: Product, audience: "general" | "prescreened", isAffiliate: boolean) => wordingFor(wording, { product, audience, isAffiliate });
 

@@ -33,7 +33,7 @@ export async function loadRulebook(product: Product, reader: Reader = db): Promi
   if (!sheet || !versionsRow) throw new Error("The rulebook is empty. Run the database setup.");
   const rules = ruleRows.map((rule) => {
     const body = rule.wordingId ? wording.get(rule.wordingId) : undefined;
-    return body ? { ...rule, suggestion: `${rule.suggestion} ${fillDisclosure(body, sheet.terms)}` } : rule;
+    return body ? { ...rule, suggestion: `${rule.suggestion} ${fillDisclosure(body, sheet.terms, product)}` } : rule;
   });
   return { rules, rates: sheet.terms, rulebookVersion: versionsRow.rulebookVersion, rateSheetVersion: sheet.version };
 }

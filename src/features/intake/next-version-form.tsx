@@ -8,7 +8,7 @@ import { Card } from "@/components/ui/layout";
 import { useAction } from "@/components/use-action";
 import { submitNextVersion } from "./actions";
 import { CopySource, type CopyValue } from "./copy-source";
-import { addWording, PrecheckPanel } from "./precheck-panel";
+import { PrecheckPanel } from "./precheck-panel";
 import { useDraftCheck } from "./use-draft-check";
 import { useSavedDraft } from "./use-saved-draft";
 import type { Severity } from "@/lib/types";
@@ -92,7 +92,7 @@ export function NextVersionForm({ assetId, rev, nextNumber, minDate, reviewDays,
           </ol>
         </Card>
       )}
-      <PrecheckPanel result={draftCheck.result} stale={draftCheck.isStale(draft)} busy={draftCheck.busy} disclosures={disclosures} onInsert={(wording) => setCopy({ ...copy, body: addWording(copy.body, wording) })} />
+      <PrecheckPanel result={draftCheck.result} stale={draftCheck.isStale(draft)} busy={draftCheck.busy} disclosures={disclosures} copy={copy.body} onCopy={(body) => setCopy({ ...copy, body })} />
       </div>
     </div>
   );

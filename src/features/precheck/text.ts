@@ -63,11 +63,13 @@ export function locateQuote(text: string, quote: string): Span | null {
   return match ? { start: match.index, end: match.index + match[0].length, quote: match[0] } : null;
 }
 
-/** True when the words just before a phrase turn it into a denial, such as "this is not guaranteed approval". */
+/** True when the words just before a phrase turn it into a denial, such as "this is not guaranteed approval", or a condition, such as "once you're approved". */
 export function isNegated(text: string, start: number): boolean {
   const before = text.slice(Math.max(0, start - 40), start).toLowerCase();
   // "Why not enjoy" and "you can't beat" are praise, not denials.
   if (/\bwhy not\b[^.!?\n]*$/.test(before)) return false;
+  // "Once you're approved" and "see if you'll qualify" don't promise anything.
+  if (/\b(?:if|once|when|whenever|after|until|whether|unless|before|as soon as|the day|assuming)\s+$/.test(before)) return true;
   // A bare "no" only denies the next word: "no guaranteed approval", but not "no hassle, guaranteed approval".
   // Other denials reach across small words only: "not a promise of guaranteed approval".
   if (/\b(?:different from|not the same as|instead of|rather than)\s+(?:an?\s+)?$/.test(before)) return true;

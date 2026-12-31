@@ -14,7 +14,7 @@ import { plural } from "@/lib/utils";
 import { wordingFor, type Wording } from "@/features/rules/wording";
 import { submitAsset } from "./actions";
 import { CopySource, type CopyValue } from "./copy-source";
-import { addWording, goesFirst, PrecheckPanel } from "./precheck-panel";
+import { PrecheckPanel } from "./precheck-panel";
 import type { EarlierAd } from "./queries";
 import { useDraftCheck } from "./use-draft-check";
 import { useSavedDraft } from "./use-saved-draft";
@@ -158,10 +158,8 @@ export function SubmitForm({ userId, start, minDate, reviewDays, isAffiliate, wo
         stale={stale}
         busy={draftCheck.busy}
         disclosures={disclosures}
-        onInsert={(wording) => {
-          setCopy({ ...copy, body: addWording(copy.body, wording) });
-          toast.success(`Added to the ${goesFirst(wording.id) ? "top" : "end"} of your copy.`);
-        }}
+        copy={copy.body}
+        onCopy={(body) => setCopy({ ...copy, body })}
       />
     </div>
   );

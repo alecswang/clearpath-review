@@ -6,7 +6,7 @@
       "loan"
     ],
     "useWhen": "The ad mentions a payment, a term or a finance charge.",
-    "body": "Example: a $10,000 loan with a 36-month term and a 14.99% APR has 36 monthly payments of $346.60. APRs range from {aprMin}% to {aprMax}%. Your rate depends on your credit history and other factors."
+    "body": "Example: a {exampleAmount} loan with a {exampleMonths}-month term and a {exampleApr}% APR has {exampleMonths} monthly payments of {examplePayment}. APRs range from {aprMin}% to {aprMax}%. Your rate depends on your credit history and other factors."
   },
   {
     "id": "card-terms",
@@ -33,7 +33,7 @@
       "mortgage"
     ],
     "useWhen": "The ad mentions a down payment, a payment or a term.",
-    "body": "Example: a $300,000 loan with a 30-year term and a 6.75% APR has 360 monthly payments of $1,945.79. Taxes and insurance are not included, so your payment will be higher."
+    "body": "Example: a {exampleAmount} loan with a {exampleYears}-year term and a {exampleApr}% APR has {exampleMonths} monthly payments of {examplePayment}. Taxes and insurance are not included, so your payment will be higher."
   },
   {
     "id": "mortgage-identifiers",

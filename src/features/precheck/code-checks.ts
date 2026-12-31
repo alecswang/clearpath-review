@@ -3,13 +3,16 @@ import {
   annualFees,
   downPayments,
   financeCharges,
+  loanAmounts,
   maxLoanAmounts,
   originationFees,
   paymentAmounts,
   rateMentions,
   repaymentPeriods,
   type RateMention,
+  type TermMention,
 } from "./terms";
+import { dollarsAndCents, monthlyPayment } from "@/lib/loan-math";
 import { findPhrase, isNegated, sentenceAt, type Span } from "./text";
 
 /** What a check reports. The runner adds the rule's severity and suggestion. */
@@ -89,6 +92,23 @@ const aprLabel: Check = ({ text }) =>
     .filter((rate) => rate.kind === "rate")
     .map((rate) => ({ span: rate, explanation: `${rate.quote} is a borrowing rate, but the ad doesn't call it an APR.` }));
 
+/** Payments below anything the ad's own loan amounts, terms and APRs could give, such as "$99 a month" on a $10,000 loan over 36 months. */
+function paymentsTooLow(text: string, payments: Span[], periods: TermMention[]): Hit[] {
+  const amounts = loanAmounts(text);
+  const aprs = rateMentions(text).filter((rate) => rate.kind === "apr").flatMap((rate) => [rate.low, rate.high]);
+  if (amounts.length === 0) return [];
+  const lowest = monthlyPayment(Math.min(...amounts), Math.min(...aprs), Math.max(...periods.map((p) => p.highMonths)));
+  return payments
+    // Weekly payments are smaller for a good reason.
+    .filter((p) => !/week/i.test(p.quote) && !/^\s*(?:(?:a|per|each|every|bi-?)\s*(?:two\s+)?)?week/i.test(text.slice(p.end, p.end + 20)))
+    .filter((p) => Number(/\$\s?([\d,.]*\d)/.exec(p.quote)![1].replace(/,/g, "")) < lowest * 0.98)
+    .map((span) => ({
+      span,
+      explanation: `With the loan amount, term and APR in this ad, the lowest payment is ${dollarsAndCents(lowest)} a month. "${span.quote}" is less than that.`,
+      suggestion: `Say "${dollarsAndCents(lowest)} a month", or name the loan amount, term and APR that give the payment you want.`,
+    }));
+}
+
 const triggerTermsClosedEnd: Check = ({ text, context }) => {
   const payments = paymentAmounts(text);
   const periods = repaymentPeriods(text);
@@ -101,7 +121,7 @@ const triggerTermsClosedEnd: Check = ({ text, context }) => {
   if (!rateMentions(text).some((rate) => rate.kind === "apr")) missing.push("the APR");
   if (payments.length === 0) missing.push("the payment amount");
   if (periods.length === 0) missing.push("the number of payments or repayment period");
-  if (missing.length === 0) return [];
+  if (missing.length === 0) return paymentsTooLow(text, payments, periods);
   return [
     {
       span: triggers[0],

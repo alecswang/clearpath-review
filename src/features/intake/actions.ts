@@ -157,6 +157,21 @@ export async function submitNextVersion(input: z.infer<typeof resubmission>): Pr
   });
 }
 
+/** What the code checks find in each row, so problems show up before the import. High-severity ones only. */
+export async function checkRows(input: NewAssetInput[]): Promise<ActionResult<string[][]>> {
+  return runAction(async () => {
+    const user = await requireActor(SUBMITTERS);
+    const rows = valid(z.array(newAsset).max(MAX_ROWS), input);
+    const books = new Map(await Promise.all([...new Set(rows.map((r) => r.product))].map(async (product) => [product, await loadRulebook(product)] as const)));
+    return rows.map((row) => {
+      const { rules, rates } = books.get(row.product)!;
+      const problem = new Map(rules.map((rule) => [rule.id, rule.problem]));
+      const found = runCodeChecks(row.body, { product: row.product, channel: row.channel, audience: row.audience, isAffiliate: user.affiliateId !== null }, rules, rates);
+      return [...new Set(found.filter((f) => f.severity === "high").map((f) => problem.get(f.ruleId)!))];
+    });
+  });
+}
+
 /** Imports rows from the old Excel tracker. All rows are saved together, or none are. */
 export async function importAssets(input: NewAssetInput[]): Promise<ActionResult<{ count: number }>> {
   return runAction(async () => {
