@@ -7,7 +7,16 @@ import { cn } from "@/lib/utils";
 import { buttonStyle } from "./button-style";
 import { useSaving } from "./saving";
 
-export function Button({ look, size, busy, className, children, disabled, type = "button", ...props }: ComponentProps<"button"> & VariantProps<typeof buttonStyle> & { busy?: boolean }) {
+export function Button({
+  look,
+  size,
+  busy,
+  className,
+  children,
+  disabled,
+  type = "button",
+  ...props
+}: ComponentProps<"button"> & VariantProps<typeof buttonStyle> & { busy?: boolean }) {
   const saving = useSaving();
   // Turning a button off drops the keyboard focus. It comes back once the button works again.
   const ref = useRef<HTMLButtonElement>(null);
@@ -21,7 +30,14 @@ export function Button({ look, size, busy, className, children, disabled, type =
     }
   }, [off]);
   return (
-    <button type={type} ref={ref} disabled={off} aria-busy={busy || undefined} className={cn(buttonStyle({ look, size }), className)} {...props}>
+    <button
+      type={type}
+      ref={ref}
+      disabled={off}
+      aria-busy={busy || undefined}
+      className={cn(buttonStyle({ look, size }), className)}
+      {...props}
+    >
       {busy && <LoaderCircle className="size-4 animate-spin" aria-hidden />}
       {children}
     </button>

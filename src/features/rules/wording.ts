@@ -11,7 +11,10 @@ export interface Wording {
 }
 
 /** The approved wording that belongs in this ad. Anything else would only get flagged once it's added. */
-export function wordingFor(wording: Wording[], context: Pick<AssetContext, "audience" | "isAffiliate"> & { product: Product | null }) {
+export function wordingFor(
+  wording: Wording[],
+  context: Pick<AssetContext, "audience" | "isAffiliate"> & { product: Product | null },
+) {
   return wording.flatMap(({ id, title, useWhen, scope, text }) => {
     const body = context.product ? text[context.product] : undefined;
     const fits = scope === "all" || (scope === "affiliate" ? context.isAffiliate : context.audience === "prescreened");

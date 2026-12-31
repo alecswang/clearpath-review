@@ -23,4 +23,5 @@ export function dueDate(submittedAt: Date, launchDate: string | null, times: Rev
 }
 
 /** True when the launch comes too soon for a normal review. */
-export const isRush = (launchDate: string, reviewDays: number, now = new Date()) => beforeLaunch(launchDate) < addBusinessDays(now, reviewDays);
+export const isRush = (launchDate: string, reviewDays: number, now = new Date()) =>
+  beforeLaunch(launchDate) < addBusinessDays(now, reviewDays);

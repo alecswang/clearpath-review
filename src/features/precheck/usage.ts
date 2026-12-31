@@ -17,7 +17,10 @@ const VISITOR_LIMIT = () => limit("CLAUDE_VISITOR_LIMIT", 60);
 export async function getVisitor(): Promise<string> {
   const list = await headers();
   const ip = list.get("x-real-ip") ?? list.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "local";
-  return createHmac("sha256", process.env.SESSION_SECRET ?? "local").update(ip).digest("hex").slice(0, 24);
+  return createHmac("sha256", process.env.SESSION_SECRET ?? "local")
+    .update(ip)
+    .digest("hex")
+    .slice(0, 24);
 }
 
 /** The sample ads are checked after a reset. They count toward the day's total, but they aren't a visitor. */
@@ -42,7 +45,9 @@ export async function claimClaudeCall(visitor: string): Promise<boolean> {
   class LimitReached extends Error {}
   try {
     await db.transaction(async (tx) => {
-      const ok = (await claim(tx, visitor, visitor === SAMPLE_VISITOR ? DAILY_LIMIT() : VISITOR_LIMIT())) && (await claim(tx, "*", DAILY_LIMIT()));
+      const ok =
+        (await claim(tx, visitor, visitor === SAMPLE_VISITOR ? DAILY_LIMIT() : VISITOR_LIMIT())) &&
+        (await claim(tx, "*", DAILY_LIMIT()));
       if (!ok) throw new LimitReached();
     });
     return true;

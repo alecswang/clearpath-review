@@ -14,7 +14,9 @@ let current: Progress | null | undefined;
 function restore(): Progress | null {
   try {
     const saved = JSON.parse(sessionStorage.getItem(KEY) ?? "null") as Progress | null;
-    return saved && STEPS[saved.step] && !STEPS[saved.step].finish ? { ...saved, step: partStart(STEPS[saved.step].part) } : null;
+    return saved && STEPS[saved.step] && !STEPS[saved.step].finish
+      ? { ...saved, step: partStart(STEPS[saved.step].part) }
+      : null;
   } catch {
     return null;
   }

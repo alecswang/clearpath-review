@@ -10,6 +10,10 @@ export async function GET() {
   if (!user || !isReviewer(user)) return new Response("Not found", { status: 404 });
   const rows = await db.select().from(events).orderBy(asc(events.id));
   return new Response(auditCsv(rows), {
-    headers: { "content-type": "text/csv; charset=utf-8", "content-disposition": `attachment; filename="clearpath-audit-${today()}.csv"`, "cache-control": "private, no-store" },
+    headers: {
+      "content-type": "text/csv; charset=utf-8",
+      "content-disposition": `attachment; filename="clearpath-audit-${today()}.csv"`,
+      "cache-control": "private, no-store",
+    },
   });
 }

@@ -4,4 +4,5 @@ export function monthlyPayment(amount: number, apr: number, months: number): num
   return rate === 0 ? amount / months : (amount * rate) / (1 - (1 + rate) ** -months);
 }
 
-export const dollarsAndCents = (n: number) => `$${n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+export const dollarsAndCents = (n: number) =>
+  `$${n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;

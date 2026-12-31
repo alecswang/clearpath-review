@@ -26,7 +26,12 @@ const WRONG_PAGE = 800;
 
 const around = (el: Element, padding: number): Box => {
   const r = el.getBoundingClientRect();
-  return { left: Math.round(r.left - padding), top: Math.round(r.top - padding), width: Math.round(r.width + padding * 2), height: Math.round(r.height + padding * 2) };
+  return {
+    left: Math.round(r.left - padding),
+    top: Math.round(r.top - padding),
+    width: Math.round(r.width + padding * 2),
+    height: Math.round(r.height + padding * 2),
+  };
 };
 
 function bringIntoView(target: Element, press: Element) {
@@ -38,16 +43,38 @@ function bringIntoView(target: Element, press: Element) {
   const main = press.getBoundingClientRect();
   const fits = box.height < bottom - header;
   const { top, bottom: end } = fits ? box : main;
-  if (top < header || end > bottom) window.scrollBy({ top: (fits ? box.top : Math.min(box.top, main.bottom - bottom + header)) - header });
+  if (top < header || end > bottom)
+    window.scrollBy({ top: (fits ? box.top : Math.min(box.top, main.bottom - bottom + header)) - header });
 }
 
 /** Follows the current step on the page: finds what to light up, keeps the light on it, and moves on when the visitor has done it. */
-export function useSpotlight({ index, assetId, busy, reopen, end }: { index: number; assetId: string | null; busy: boolean; reopen: () => void; end: () => void }) {
+export function useSpotlight({
+  index,
+  assetId,
+  busy,
+  reopen,
+  end,
+}: {
+  index: number;
+  assetId: string | null;
+  busy: boolean;
+  reopen: () => void;
+  end: () => void;
+}) {
   const cardRef = useRef<HTMLElement>(null);
   const busyRef = useRef(busy);
   /** The step the tour already tried to bring back, so it tries only once. */
   const reopened = useRef<number | null>(null);
-  const [view, setView] = useState<View>({ step: -1, lit: null, on: false, ring: null, card: null, waiting: false, lost: false, working: false });
+  const [view, setView] = useState<View>({
+    step: -1,
+    lit: null,
+    on: false,
+    ring: null,
+    card: null,
+    waiting: false,
+    lost: false,
+    working: false,
+  });
 
   useEffect(() => {
     busyRef.current = busy;
@@ -74,18 +101,25 @@ export function useSpotlight({ index, assetId, busy, reopen, end }: { index: num
       last = key;
       setView((old) => ({ ...old, ...next }));
     };
-    const moveTo = (next: number) => progress.write({ step: next, assetId: step.keepsAsset ? assetOnScreen() : assetId });
+    const moveTo = (next: number) =>
+      progress.write({ step: next, assetId: step.keepsAsset ? assetOnScreen() : assetId });
 
     const tick = () => {
       frame = requestAnimationFrame(tick);
       const now = performance.now();
-      const target = step.light?.(assetId).map((s) => document.querySelector(s)).find((el) => el !== null) ?? null;
-      const press = (target && step.press && target.querySelector<HTMLElement>(step.press())) || (target as HTMLElement | null);
+      const target =
+        step
+          .light?.(assetId)
+          .map((s) => document.querySelector(s))
+          .find((el) => el !== null) ?? null;
+      const press =
+        (target && step.press && target.querySelector<HTMLElement>(step.press())) || (target as HTMLElement | null);
       const working = press?.getAttribute("aria-busy") === "true";
 
       seen ||= target !== null;
       if (seen || step.skippable) {
-        if (step.done === "pressed" ? wasWorking && !working && press !== null : step.done?.(assetId)) return moveTo(index + 1);
+        if (step.done === "pressed" ? wasWorking && !working && press !== null : step.done?.(assetId))
+          return moveTo(index + 1);
         // The dialog closed. If its button had been working, the job is done. Otherwise the visitor backed out.
         if (step.dialog && !target) return moveTo(wasWorking ? index + 1 : index - 1);
       }
@@ -103,8 +137,18 @@ export function useSpotlight({ index, assetId, busy, reopen, end }: { index: num
           return;
         }
         const size = cardRef.current;
-        const middle = size && placeCard(null, { width: size.offsetWidth, height: size.offsetHeight }, { width: document.documentElement.clientWidth, height: window.innerHeight });
-        return show(lost ? { step: index, on: false, ring: null, card: middle, waiting: false, lost: true, working: false } : { on: false, ring: null, waiting: now - started > SHOW_SPINNER_AFTER });
+        const middle =
+          size &&
+          placeCard(
+            null,
+            { width: size.offsetWidth, height: size.offsetHeight },
+            { width: document.documentElement.clientWidth, height: window.innerHeight },
+          );
+        return show(
+          lost
+            ? { step: index, on: false, ring: null, card: middle, waiting: false, lost: true, working: false }
+            : { on: false, ring: null, waiting: now - started > SHOW_SPINNER_AFTER },
+        );
       }
 
       // The old light fades out before anything new appears.
@@ -132,7 +176,14 @@ export function useSpotlight({ index, assetId, busy, reopen, end }: { index: num
         lit,
         on: lit !== null && now > placedAt,
         ring,
-        card: size && placeCard(lit, { width: size.offsetWidth, height: size.offsetHeight }, { width: document.documentElement.clientWidth, height: window.innerHeight }, ring),
+        card:
+          size &&
+          placeCard(
+            lit,
+            { width: size.offsetWidth, height: size.offsetHeight },
+            { width: document.documentElement.clientWidth, height: window.innerHeight },
+            ring,
+          ),
         waiting: false,
         lost: false,
         working,

@@ -1,7 +1,9 @@
-import { expect, test } from "@playwright/test";
-import { as, fillWhenReady, precheckDone, submitAd } from "./helpers";
+import { expect, type Page } from "@playwright/test";
+import { as, fillWhenReady, precheckDone, submitAd, test } from "./helpers";
 
-test("filters survive opening an ad, search reads the ad's words, and the next ad follows the list", async ({ browser }) => {
+test("filters survive opening an ad, search reads the ad's words, and the next ad follows the list", async ({
+  browser,
+}) => {
   const luis = await as(browser, "Luis Romero");
   await luis.goto("/queue");
   await luis.getByLabel("Search ads").fill("juggling credit card bills");
@@ -13,7 +15,9 @@ test("filters survive opening an ad, search reads the ad's words, and the next a
 
   await luis.getByLabel("Search ads").fill("");
   await luis.getByLabel("Product", { exact: true }).selectOption("card");
-  const cards = await luis.locator("[data-tour-row]").evaluateAll((rows) => rows.map((r) => r.getAttribute("data-tour-row")));
+  const cards = await luis
+    .locator("[data-tour-row]")
+    .evaluateAll((rows) => rows.map((r) => r.getAttribute("data-tour-row")));
   await luis.locator("[data-tour-row] a").first().click();
   await luis.waitForURL(`**/assets/${cards[0]}`);
   await precheckDone(luis);
@@ -29,7 +33,9 @@ test("filters survive opening an ad, search reads the ad's words, and the next a
 test("reviewers can hand work to each other, and the new reviewer is told", async ({ browser }) => {
   const dana = await as(browser, "Dana Brooks");
   await dana.goto("/assets/CP-1003");
-  await dana.getByLabel("Reviewer").selectOption({ label: await dana.getByLabel("Reviewer").locator("option", { hasText: "Luis Romero" }).innerText() });
+  await dana.getByLabel("Reviewer").selectOption({
+    label: await dana.getByLabel("Reviewer").locator("option", { hasText: "Luis Romero" }).innerText(),
+  });
   await expect(dana.getByText("Reviewer changed.")).toBeVisible();
   const luis = await as(browser, "Luis Romero");
   await luis.getByRole("button", { name: /notification/i }).click();
@@ -64,7 +70,11 @@ test("a reviewer can answer findings from the keyboard", async ({ browser }) => 
 
 test("round two shows the reviewer what they asked for, and an ad can be withdrawn", async ({ browser }) => {
   const maya = await as(browser, "Maya Chen");
-  const path = await submitAd(maya, "Summer loan email", "Guaranteed approval on every personal loan. Apply in a few minutes.");
+  const path = await submitAd(
+    maya,
+    "Summer loan email",
+    "Guaranteed approval on every personal loan. Apply in a few minutes.",
+  );
   const dana = await as(browser, "Dana Brooks");
   await dana.goto(path);
   await precheckDone(dana);
@@ -75,7 +85,10 @@ test("round two shows the reviewer what they asked for, and an ad can be withdra
   await expect(dana.getByText("Changes requested.", { exact: false }).first()).toBeVisible();
 
   await maya.goto(path);
-  await fillWhenReady(maya, "See your personal loan options. Apply in a few minutes. Not all applicants will be approved.");
+  await fillWhenReady(
+    maya,
+    "See your personal loan options. Apply in a few minutes. Not all applicants will be approved.",
+  );
   await maya.getByRole("button", { name: "Send version 2" }).click();
   await expect(maya.getByText("is reviewing your ad.", { exact: false })).toBeVisible();
   await dana.goto(path);
@@ -200,8 +213,11 @@ test("a CSV saved by Excel on Windows keeps its punctuation", async ({ browser }
   const maya = await as(browser, "Maya Chen");
   await maya.goto("/submit");
   await maya.getByRole("button", { name: "Import from Excel" }).click();
-  const csv = 'title,product,channel,audience,launch_date,copy\nWindows file,Credit card,Email,General public,1/15/2030,"Don\x92t wait \x96 see the card."\n';
-  await maya.locator('input[accept*=".csv"]').setInputFiles({ name: "tracker.csv", mimeType: "text/csv", buffer: Buffer.from(csv, "latin1") });
+  const csv =
+    'title,product,channel,audience,launch_date,copy\nWindows file,Credit card,Email,General public,1/15/2030,"Don\x92t wait \x96 see the card."\n';
+  await maya
+    .locator('input[accept*=".csv"]')
+    .setInputFiles({ name: "tracker.csv", mimeType: "text/csv", buffer: Buffer.from(csv, "latin1") });
   await maya.getByRole("button", { name: "Import 1 ad" }).click();
   await expect(maya.getByText("Imported 1 ad.", { exact: false })).toBeVisible();
   await maya.goto("/assets?q=Windows+file");
@@ -215,7 +231,9 @@ test("a message keeps its text and the right name when two reviewers share an ad
   const path = await submitAd(maya, "Shared ad", "Act now for the best loan. Guaranteed approval.");
   await dana.goto(path);
   await precheckDone(dana);
-  await dana.getByLabel("Reviewer").selectOption({ label: await dana.getByLabel("Reviewer").locator("option", { hasText: "Luis" }).first().innerText() });
+  await dana.getByLabel("Reviewer").selectOption({
+    label: await dana.getByLabel("Reviewer").locator("option", { hasText: "Luis" }).first().innerText(),
+  });
   const cards = dana.locator("[data-finding-card]");
   await cards.first().getByRole("button", { name: "Confirm" }).press("Enter");
   await expect(cards.first().getByRole("button", { name: "Undo" })).toBeFocused();
@@ -240,4 +258,103 @@ test("a message keeps its text and the right name when two reviewers share an ad
   await expect(dana.getByText("Changes requested.", { exact: false })).toBeVisible();
   await maya.goto(path);
   await expect(maya.getByText("Dana Brooks wrote:")).toBeVisible();
+});
+
+test("the keyboard focus follows the highlighted finding, and a half-written finding is kept", async ({ browser }) => {
+  const dana = await as(browser, "Dana Brooks");
+  await dana.goto("/assets/CP-1008");
+  await precheckDone(dana);
+  const cards = dana.locator("[data-finding-card]");
+  await expect(async () => {
+    await dana.keyboard.press("k");
+    await expect(cards.first().getByRole("button", { name: "Confirm" })).toBeFocused({ timeout: 500 });
+  }).toPass();
+  await dana.keyboard.press("c");
+  await expect(dana.locator("[data-status=confirmed]")).toHaveCount(1);
+  await expect(cards.nth(1).getByRole("button", { name: "Confirm" })).toBeFocused();
+  await cards.nth(1).getByRole("button", { name: "Dismiss" }).click();
+  await dana.keyboard.press("Escape");
+  await expect(cards.nth(1).getByRole("button", { name: "Dismiss" })).toBeFocused();
+
+  await dana.getByRole("button", { name: "Add a finding" }).click();
+  await dana.getByLabel("What's wrong?").fill("The fee is missing.");
+  await dana.keyboard.press("Escape");
+  await dana.getByRole("button", { name: "Add a finding" }).click();
+  await expect(dana.getByLabel("What's wrong?")).toHaveValue("The fee is missing.");
+});
+
+test("a link to the queue applies its filters while the queue is open", async ({ browser }) => {
+  const maya = await as(browser, "Maya Chen");
+  await maya.goto("/submit");
+  await maya.getByRole("button", { name: "Import from Excel" }).click();
+  const csv =
+    "title,product,channel,audience,launch_date,copy\nLinked ad,Credit card,Email,General public,1/15/2030,See the card today.\n";
+  await maya
+    .locator('input[accept*=".csv"]')
+    .setInputFiles({ name: "tracker.csv", mimeType: "text/csv", buffer: Buffer.from(csv) });
+  await maya.getByRole("button", { name: "Import 1 ad" }).click();
+  await expect(maya.getByText("Imported 1 ad.", { exact: false })).toBeVisible();
+  const [dana, luis] = [await as(browser, "Dana Brooks"), await as(browser, "Luis Romero")];
+  for (const page of [dana, luis]) {
+    await page
+      .getByRole("searchbox")
+      .or(page.getByPlaceholder(/Search/))
+      .first()
+      .pressSequentially("zzz", { delay: 20 });
+    await page.getByRole("button", { name: /notification/i }).click();
+    const link = page
+      .getByRole("link", { name: /for you to review/ })
+      .or(page.getByRole("menuitem", { name: /for you to review/ }));
+    if (!(await link.count())) continue;
+    await link.first().click();
+    await expect(page).toHaveURL(/\/queue\?reviewer=mine$/);
+    await expect(page.getByText("Linked ad")).toBeVisible();
+    return;
+  }
+  throw new Error("Nobody was told about the import.");
+});
+
+test("nothing typed during a slow save gets lost", async ({ browser }) => {
+  const slow = (page: Page) =>
+    page.route("**/*", async (route) => {
+      if (route.request().method() === "POST") await new Promise((done) => setTimeout(done, 1500));
+      await route.continue();
+    });
+  const dana = await as(browser, "Dana Brooks");
+  await dana.goto("/assets/CP-1005");
+  await slow(dana);
+  const comment = dana.getByLabel("Comment", { exact: true });
+  await comment.fill("First thought.");
+  await dana.getByRole("button", { name: "Comment", exact: true }).click();
+  await expect(comment).toHaveAttribute("readonly");
+  await expect(dana.getByText("First thought.").first()).toBeVisible();
+  await expect(comment).not.toHaveAttribute("readonly");
+  await expect(comment).toHaveValue("");
+
+  // A window stays until its save is done, so it can't close the next one.
+  const priya = await as(browser, "Priya Shah");
+  await priya.goto("/rules");
+  await priya.getByRole("button", { name: "Add a rule" }).click();
+  await priya.getByLabel("Problem", { exact: true }).fill("Promises a gift");
+  await priya.keyboard.press("Escape");
+  await expect(priya.getByLabel("Problem", { exact: true })).toHaveValue("Promises a gift");
+  await priya.getByLabel("Phrases to flag").fill("free toaster");
+  await priya.getByLabel("Why it's a problem").fill("There is no gift.");
+  await priya.getByLabel("What to write instead").fill("Leave the gift out.");
+  await slow(priya);
+  await priya.getByRole("dialog").getByRole("button", { name: "Add rule" }).click();
+  await priya.keyboard.press("Escape");
+  await expect(priya.getByLabel("Problem", { exact: true })).toHaveAttribute("readonly");
+  await expect(priya.getByRole("button", { name: "Cancel" })).toBeDisabled();
+  await expect(priya.getByRole("dialog")).toHaveCount(0);
+  await expect(priya.getByText("Rule added.", { exact: false })).toBeVisible();
+
+  // Rates can't change between the preview and the save.
+  await priya.goto("/rules?tab=rates");
+  const loan = priya.locator("[data-tour=rates-loan]");
+  await loan.getByLabel("Highest APR").fill("30.99");
+  await loan.getByRole("button", { name: "Preview the change" }).click();
+  await expect(loan.getByLabel("Lowest APR")).toHaveAttribute("readonly");
+  await priya.getByRole("dialog").getByRole("button", { name: "Cancel" }).click();
+  await expect(loan.getByLabel("Lowest APR")).not.toHaveAttribute("readonly");
 });

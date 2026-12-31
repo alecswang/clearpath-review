@@ -29,10 +29,13 @@ export function parsePublicUrl(value: string): URL {
   } catch {
     throw new UserError("Enter a full web address, such as https://example.com/offer.");
   }
-  if (url.protocol !== "https:" && url.protocol !== "http:") throw new UserError("The address must start with http or https.");
+  if (url.protocol !== "https:" && url.protocol !== "http:")
+    throw new UserError("The address must start with http or https.");
   if (url.username || url.password) throw new UserError("The address can't include a username or password.");
   const host = url.hostname.replace(/^\[|\]$/g, "");
-  if (ipaddr.isValid(host) ? !isPublicAddress(host) : !host.includes(".") || /\.(local|internal|localhost)$/i.test(host)) {
+  if (
+    ipaddr.isValid(host) ? !isPublicAddress(host) : !host.includes(".") || /\.(local|internal|localhost)$/i.test(host)
+  ) {
     throw new UserError("That address isn't a public web page.");
   }
   if (url.port) throw new UserError("The address can't include a port number.");
@@ -56,7 +59,10 @@ function request(url: URL): Promise<{ status: number; location?: string; type: s
     const client = url.protocol === "https:" ? https : http;
     const req = client.get(
       url,
-      { lookup: publicOnlyLookup, headers: { "user-agent": "ClearPathReview/1.0", accept: "text/html,text/plain", "accept-encoding": "identity" } },
+      {
+        lookup: publicOnlyLookup,
+        headers: { "user-agent": "ClearPathReview/1.0", accept: "text/html,text/plain", "accept-encoding": "identity" },
+      },
       (res) => {
         const chunks: Buffer[] = [];
         let size = 0;
@@ -101,7 +107,8 @@ export async function fetchPageText(address: string): Promise<string> {
       continue;
     }
     if (response.status !== 200) throw new UserError(`That page answered with error ${response.status}.`);
-    if (!/text\/(html|plain)|application\/xhtml/i.test(response.type)) throw new UserError("That address isn't a web page. Upload the file instead.");
+    if (!/text\/(html|plain)|application\/xhtml/i.test(response.type))
+      throw new UserError("That address isn't a web page. Upload the file instead.");
     const text = htmlToText(response.body);
     if (!text) throw new UserError("That page has no readable text. It may load its content with scripts.");
     return text;
@@ -110,7 +117,37 @@ export async function fetchPageText(address: string): Promise<string> {
 }
 
 const UNREAD = new Set(["script", "style", "noscript", "template", "svg", "head", "title", "iframe"]);
-const BREAKS = new Set(["br", "p", "div", "section", "article", "header", "footer", "main", "nav", "aside", "h1", "h2", "h3", "h4", "h5", "h6", "li", "ul", "ol", "table", "tr", "blockquote", "hr", "form", "dl", "dt", "dd", "figure", "figcaption"]);
+const BREAKS = new Set([
+  "br",
+  "p",
+  "div",
+  "section",
+  "article",
+  "header",
+  "footer",
+  "main",
+  "nav",
+  "aside",
+  "h1",
+  "h2",
+  "h3",
+  "h4",
+  "h5",
+  "h6",
+  "li",
+  "ul",
+  "ol",
+  "table",
+  "tr",
+  "blockquote",
+  "hr",
+  "form",
+  "dl",
+  "dt",
+  "dd",
+  "figure",
+  "figcaption",
+]);
 /** These style part of a word or number, such as 8<sup>.99</sup>%, so they add no space. */
 const INLINE = new Set(["b", "strong", "i", "em", "u", "sup", "sub", "small", "mark", "font"]);
 
@@ -125,11 +162,23 @@ interface Shown {
 
 /** What inline styles do to an element. Children can undo "visibility" and "font-size", but not the others. */
 function shownAs(attributes: Record<string, string>, parent: Shown): Shown {
-  const style = new Map((attributes.style ?? "").toLowerCase().split(";").map((rule) => { const [name, ...value] = rule.split(":"); return [name.trim(), value.join(":").replace("!important", "").trim()] as const; }));
+  const style = new Map(
+    (attributes.style ?? "")
+      .toLowerCase()
+      .split(";")
+      .map((rule) => {
+        const [name, ...value] = rule.split(":");
+        return [name.trim(), value.join(":").replace("!important", "").trim()] as const;
+      }),
+  );
   const visibility = style.get("visibility");
   const size = style.get("font-size");
   return {
-    gone: parent.gone || "hidden" in attributes || style.get("display") === "none" || parseFloat(style.get("opacity") ?? "1") === 0,
+    gone:
+      parent.gone ||
+      "hidden" in attributes ||
+      style.get("display") === "none" ||
+      parseFloat(style.get("opacity") ?? "1") === 0,
     invisible: visibility ? visibility === "hidden" || visibility === "collapse" : parent.invisible,
     tiny: size ? parseFloat(size) === 0 : parent.tiny,
   };
@@ -157,5 +206,10 @@ export function htmlToText(html: string): string {
     },
   });
   parser.end(html);
-  return parts.join("").replace(/[^\S\n]+/g, " ").replace(/ ?\n ?/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
+  return parts
+    .join("")
+    .replace(/[^\S\n]+/g, " ")
+    .replace(/ ?\n ?/g, "\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
 }

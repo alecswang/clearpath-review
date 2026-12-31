@@ -1,6 +1,6 @@
-import { expect, test } from "@playwright/test";
+import { expect } from "@playwright/test";
 import postgres from "postgres";
-import { as, fillWhenReady, finding, precheckDone, submitAd, TEST_DATABASE } from "./helpers";
+import { as, fillWhenReady, finding, precheckDone, submitAd, TEST_DATABASE, test } from "./helpers";
 
 test("an ad goes from draft to approval over two versions", async ({ browser }) => {
   const maya = await as(browser, "Maya Chen");
@@ -41,7 +41,12 @@ test("an ad goes from draft to approval over two versions", async ({ browser }) 
 
   await dana.goto(path);
   await dana.getByRole("button", { name: "History" }).click();
-  for (const step of ["Submitted version 1", "Requested changes to version 1", "Submitted version 2", "Approved version 2"]) {
+  for (const step of [
+    "Submitted version 1",
+    "Requested changes to version 1",
+    "Submitted version 2",
+    "Approved version 2",
+  ]) {
     await expect(dana.getByText(step)).toBeVisible();
   }
 });
@@ -56,7 +61,9 @@ test("a reviewer can fix small problems and approve, but not leave a violation i
   await dana.getByLabel("Ad text", { exact: true }).fill("Personal loans up to $50,000. Guaranteed approval.");
   await dana.getByRole("button", { name: "Save and approve" }).click();
   await expect(dana.getByText("Your edit isn't saved yet.")).toBeVisible();
-  await dana.getByLabel("Ad text", { exact: true }).fill("Personal loans up to $50,000. Not all applicants will be approved.");
+  await dana
+    .getByLabel("Ad text", { exact: true })
+    .fill("Personal loans up to $50,000. Not all applicants will be approved.");
   await dana.getByRole("button", { name: "Save and approve" }).click();
   await expect(dana.getByText("Edited and approved.")).toBeVisible();
   await maya.goto(path);
@@ -96,7 +103,8 @@ test("submitters and other affiliates see only what they should", async ({ brows
   await omar.goto("/queue");
   await expect(omar).toHaveURL(/\/submit$/);
 
-  for (const path of ["/api/audit", "/api/cron/daily", "/files/5b0f3a52-8f0e-4c7e-9a55-1f3c5d1e0a01"]) expect((await request.get(path)).status(), path).toBe(404);
+  for (const path of ["/api/audit", "/api/cron/daily", "/files/5b0f3a52-8f0e-4c7e-9a55-1f3c5d1e0a01"])
+    expect((await request.get(path)).status(), path).toBe(404);
 });
 
 test("uploads are checked by content, and the words can be typed in without Claude", async ({ browser }) => {
@@ -104,7 +112,11 @@ test("uploads are checked by content, and the words can be typed in without Clau
   await maya.goto("/submit");
   await maya.getByRole("button", { name: "Upload" }).click();
   const input = maya.locator('input[accept*="application/pdf"]');
-  await input.setInputFiles({ name: "ad.png", mimeType: "image/png", buffer: Buffer.from("<script>alert(1)</script>") });
+  await input.setInputFiles({
+    name: "ad.png",
+    mimeType: "image/png",
+    buffer: Buffer.from("<script>alert(1)</script>"),
+  });
   await expect(maya.getByText("Use a PNG, JPG, WebP or PDF file.")).toBeVisible();
   await input.setInputFiles({ name: "big.png", mimeType: "image/png", buffer: Buffer.alloc(4 * 1024 * 1024 + 1) });
   await expect(maya.getByText("That file is over 4 MB.")).toBeVisible();
@@ -152,7 +164,11 @@ test("the submitter says how long an ad runs, and the reviewer can change it bef
   await maya.getByLabel("Where it runs").selectOption("social");
   await expect(maya.getByLabel("How long it runs")).toHaveValue("ongoing");
 
-  const path = await submitAd(maya, "New customer welcome", "Thanks for joining ClearPath. Your account page shows your balance and your next due date.");
+  const path = await submitAd(
+    maya,
+    "New customer welcome",
+    "Thanks for joining ClearPath. Your account page shows your balance and your next due date.",
+  );
   const dana = await as(browser, "Dana Brooks");
   await dana.goto(path);
   await precheckDone(dana);
@@ -172,7 +188,8 @@ test("new ads go to whoever has the fewest waiting, and move on when someone is 
   const priya = await as(browser, "Priya Shah");
   const maya = await as(browser, "Maya Chen");
   const settings = "/rules?tab=reviews";
-  const waiting = async (name: string) => Number(/(\d+) waiting/.exec(await priya.locator("li").filter({ hasText: name }).innerText())![1]);
+  const waiting = async (name: string) =>
+    Number(/(\d+) waiting/.exec(await priya.locator("li").filter({ hasText: name }).innerText())![1]);
   await priya.goto(settings);
   const before = { dana: await waiting("Dana Brooks"), luis: await waiting("Luis Romero") };
   await submitAd(maya, "Fair share email", "Check your rate today. Not all applicants will be approved.");
@@ -186,7 +203,11 @@ test("new ads go to whoever has the fewest waiting, and move on when someone is 
   await priya.getByLabel("Luis Romero").click();
   await expect(priya.getByText("Luis Romero won't get new ads.", { exact: false })).toBeVisible();
   await priya.reload();
-  expect([await waiting("Dana Brooks"), await waiting("Luis Romero"), await waiting("Priya Shah")]).toEqual([all, 0, 0]);
+  expect([await waiting("Dana Brooks"), await waiting("Luis Romero"), await waiting("Priya Shah")]).toEqual([
+    all,
+    0,
+    0,
+  ]);
   await priya.getByLabel("Luis Romero").click();
   await expect(priya.getByText("Luis Romero gets new ads again.")).toBeVisible();
 
@@ -194,7 +215,12 @@ test("new ads go to whoever has the fewest waiting, and move on when someone is 
   for (const name of ["Luis Romero", "Dana Brooks"]) {
     await priya.getByLabel(name).click();
     await expect(priya.getByLabel(name)).not.toBeChecked();
-    await expect(priya.getByText(`${name} won't get new ads.`, { exact: false }).or(priya.getByText(`stayed with ${name}`, { exact: false })).first()).toBeVisible();
+    await expect(
+      priya
+        .getByText(`${name} won't get new ads.`, { exact: false })
+        .or(priya.getByText(`stayed with ${name}`, { exact: false }))
+        .first(),
+    ).toBeVisible();
   }
   await submitAd(maya, "Nobody home email", "Check your rate today. Not all applicants will be approved.");
   await priya.reload();
@@ -240,7 +266,10 @@ test("a close launch needs a reason, and the lead decides what counts as close",
   await priya.getByRole("button", { name: "Save times" }).click();
   await expect(priya.getByText("Saved. New ads use these times.")).toBeVisible();
   await maya.goto("/submit");
-  await maya.getByRole("button", { name: "Start over" }).click({ timeout: 1500 }).catch(() => {});
+  await maya
+    .getByRole("button", { name: "Start over" })
+    .click({ timeout: 1500 })
+    .catch(() => {});
   await maya.getByLabel("Launch date").fill(inDays(12));
   await expect(maya.getByText("20 business days", { exact: false })).toBeVisible();
   await priya.getByLabel("Normal review").fill("3");
@@ -266,4 +295,38 @@ test("findings a reviewer never sent stay hidden when the ad is withdrawn", asyn
   await nina.getByRole("dialog").getByRole("button", { name: "Withdraw" }).click();
   await expect(nina.getByText("Withdrawn", { exact: true }).first()).toBeVisible();
   await expect(nina.getByText("Secret note for the draft.")).toBeHidden();
+});
+
+test("an approval lasts at least until launch, and a rejected ad's findings stop waiting", async ({ browser }) => {
+  const priya = await as(browser, "Priya Shah");
+  const waiting = async () => {
+    await priya.goto("/dashboard");
+    return Number(
+      await priya
+        .getByRole("row")
+        .filter({ hasText: "Payment details missing or wrong" })
+        .getByRole("cell")
+        .last()
+        .innerText(),
+    );
+  };
+  await priya.goto("/assets/CP-1009");
+  await priya.getByRole("button", { name: "Approve", exact: true }).click();
+  const dialog = priya.getByRole("dialog");
+  await dialog.getByLabel("How long it runs").selectOption("ongoing");
+  const until = dialog.getByLabel("OK to use until");
+  const launch = (await until.getAttribute("min"))!;
+  const dayBefore = new Date(Date.parse(launch) - 86_400_000).toISOString().slice(0, 10);
+  await until.evaluate((el) => el.removeAttribute("min"));
+  await until.fill(dayBefore);
+  await dialog.getByRole("button", { name: "Approve", exact: true }).click();
+  await expect(priya.getByText("Choose that day or later.", { exact: false })).toBeVisible();
+
+  const before = await waiting();
+  await priya.goto("/assets/CP-1001");
+  await priya.getByRole("button", { name: "Reject", exact: true }).click();
+  await priya.getByRole("dialog").getByRole("textbox").fill("This offer has ended.");
+  await priya.getByRole("dialog").getByRole("button", { name: "Reject", exact: true }).click();
+  await expect(priya.getByText("Rejected.", { exact: false }).first()).toBeVisible();
+  expect(await waiting()).toBe(before - 1);
 });

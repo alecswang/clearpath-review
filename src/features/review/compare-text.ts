@@ -28,10 +28,19 @@ export function compareText(from: string, to: string): Part[] {
       const before = block.value[n] ?? "";
       const after = next.value[n] ?? "";
       // Splitting at spaces keeps a number such as 8.99% in one piece.
-      const words = diffArrays(before.split(/(\s+)/), after.split(/(\s+)/)).map((w) => ({ ...w, value: w.value.join("") }));
+      const words = diffArrays(before.split(/(\s+)/), after.split(/(\s+)/)).map((w) => ({
+        ...w,
+        value: w.value.join(""),
+      }));
       const kept = words.filter((w) => !w.added && !w.removed).reduce((sum, w) => sum + w.value.trim().length, 0);
       if (kept >= 0.6 * Math.max(before.trim().length, after.trim().length)) parts.push(...words);
-      else parts.push(...[{ value: before, removed: true }, { value: after, added: true }].filter((p) => p.value));
+      else
+        parts.push(
+          ...[
+            { value: before, removed: true },
+            { value: after, added: true },
+          ].filter((p) => p.value),
+        );
     }
   }
   return parts;

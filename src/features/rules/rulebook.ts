@@ -19,7 +19,8 @@ export const STARTING_DISCLOSURES = disclosureData as {
 }[];
 
 /** Who a piece of wording is for. The rule that asks for it decides. */
-export const wordingScope = (id: string): RuleScope => STARTING_RULES.find((rule) => rule.wordingId === id)?.scope ?? "all";
+export const wordingScope = (id: string): RuleScope =>
+  STARTING_RULES.find((rule) => rule.wordingId === id)?.scope ?? "all";
 
 /** A typical loan for each product's example. */
 const EXAMPLES: Partial<Record<Product, { amount: number; months: number; apr: number }>> = {
@@ -35,7 +36,13 @@ function exampleNumbers(product: Product, terms: RateSheetTerms): Record<string,
   const amount = within(example.amount, terms.amountMin, terms.amountMax);
   const months = within(example.months, terms.termMinMonths, terms.termMaxMonths);
   const apr = within(example.apr, terms.aprMin, terms.aprMax);
-  return { exampleAmount: `$${amount.toLocaleString("en-US")}`, exampleMonths: String(months), exampleYears: String(Math.round((months / 12) * 10) / 10), exampleApr: String(apr), examplePayment: dollarsAndCents(monthlyPayment(amount, apr, months)) };
+  return {
+    exampleAmount: `$${amount.toLocaleString("en-US")}`,
+    exampleMonths: String(months),
+    exampleYears: String(Math.round((months / 12) * 10) / 10),
+    exampleApr: String(apr),
+    examplePayment: dollarsAndCents(monthlyPayment(amount, apr, months)),
+  };
 }
 
 /** Fills placeholders such as {aprMin} with today's numbers. */

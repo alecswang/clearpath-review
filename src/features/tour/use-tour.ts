@@ -22,21 +22,24 @@ export function useTour() {
   const { busy, run } = useAction();
   const step = at?.step ?? null;
 
-  const go = useCallback((next: number) => {
-    const from = progress.read();
-    if (!from) return;
-    toast.dismiss();
-    const move = () => {
-      // The visitor may have closed the tour while the page was loading.
-      if (progress.read() === from) progress.write({ step: next, assetId: from.assetId });
-    };
-    const open = STEPS[next].open;
-    const here = window.location.pathname + window.location.search;
-    // The same step again means its page went missing, so that always opens it.
-    if (!open || (next !== from.step && here === open.href && roleAt(from.step) === open.as)) return move();
-    // The step changes when the new page is ready. If it can't open, the tour stays where it is.
-    run(() => chooseRole(open.as, open.href), move);
-  }, [run]);
+  const go = useCallback(
+    (next: number) => {
+      const from = progress.read();
+      if (!from) return;
+      toast.dismiss();
+      const move = () => {
+        // The visitor may have closed the tour while the page was loading.
+        if (progress.read() === from) progress.write({ step: next, assetId: from.assetId });
+      };
+      const open = STEPS[next].open;
+      const here = window.location.pathname + window.location.search;
+      // The same step again means its page went missing, so that always opens it.
+      if (!open || (next !== from.step && here === open.href && roleAt(from.step) === open.as)) return move();
+      // The step changes when the new page is ready. If it can't open, the tour stays where it is.
+      run(() => chooseRole(open.as, open.href), move);
+    },
+    [run],
+  );
 
   const end = useCallback(() => {
     progress.write(null);

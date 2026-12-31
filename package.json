@@ -16,7 +16,9 @@
     "db:seed": "tsx --conditions=react-server src/db/seed.ts",
     "db:setup": "npm run db:migrate && npm run db:seed",
     "docs:rules": "tsx src/features/rules/write-rules-doc.ts",
-    "eval": "tsx --conditions=react-server evals/run.ts"
+    "eval": "tsx --conditions=react-server evals/run.ts",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.25.0",
@@ -51,6 +53,7 @@
     "drizzle-kit": "^0.31.11",
     "eslint": "^10",
     "eslint-config-next": "16.5.3",
+    "prettier": "^3.10.3",
     "tailwindcss": "4.3.3",
     "tsx": "^4.23.18",
     "typescript": "^5",

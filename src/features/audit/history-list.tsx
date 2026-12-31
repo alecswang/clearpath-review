@@ -15,7 +15,9 @@ export function HistoryList({ events }: { events: HistoryEvent[] }) {
         const note = typeof event.data.note === "string" ? event.data.note : null;
         return (
           <li key={event.id} className="border-l-2 border-line pl-4">
-            <p className="text-sm"><span className="font-semibold">{event.actorName}</span> · {event.summary}</p>
+            <p className="text-sm">
+              <span className="font-semibold">{event.actorName}</span> · {event.summary}
+            </p>
             <p className="text-[0.8125rem] text-muted">{formatDateTime(event.createdAt)}</p>
             {note && <p className="mt-1 text-sm whitespace-pre-wrap text-muted">{note}</p>}
           </li>

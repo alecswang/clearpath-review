@@ -20,13 +20,25 @@ export async function pickReviewer(tx: Transaction, submitterId: string): Promis
 }
 
 /** Keeps the reviewer who already knows the ad, unless they've stopped taking ads. */
-export async function keepOrPickReviewer(tx: Transaction, asset: { reviewerId: string | null; submitterId: string }): Promise<{ id: string; name: string } | null> {
+export async function keepOrPickReviewer(
+  tx: Transaction,
+  asset: { reviewerId: string | null; submitterId: string },
+): Promise<{ id: string; name: string } | null> {
   if (asset.reviewerId) {
-    const [current] = await tx.select().from(users).where(and(eq(users.id, asset.reviewerId), eq(users.takesAds, true)));
+    const [current] = await tx
+      .select()
+      .from(users)
+      .where(and(eq(users.id, asset.reviewerId), eq(users.takesAds, true)));
     if (current) return current;
   }
   return pickReviewer(tx, asset.submitterId);
 }
 
 export const recordAssignment = (tx: Transaction, assetId: string, reviewer: { name: string }) =>
-  record(tx, { actor: SYSTEM, assetId, type: "assigned", summary: `Assigned to ${reviewer.name}, who had the fewest ads waiting`, internal: true });
+  record(tx, {
+    actor: SYSTEM,
+    assetId,
+    type: "assigned",
+    summary: `Assigned to ${reviewer.name}, who had the fewest ads waiting`,
+    internal: true,
+  });

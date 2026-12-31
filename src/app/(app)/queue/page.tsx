@@ -19,9 +19,21 @@ export default async function QueuePage() {
     <>
       <PageHeader
         title="Queue"
-        action={nextId && <Link href={`/assets/${nextId}`} className={buttonStyle({ look: "primary" })}>Review the next ad</Link>}
+        action={
+          nextId && (
+            <Link href={`/assets/${nextId}`} className={buttonStyle({ look: "primary" })}>
+              Review the next ad
+            </Link>
+          )
+        }
       />
-      <QueueBoard waiting={rows} decided={decided.map((item) => toRow(item, user.id))} defaultExpiry={toDateString(addDays(new Date(), 180))} minExpiry={toDateString(addDays(new Date(), 1))} maxExpiry={toDateString(addDays(new Date(), 365))} />
+      <QueueBoard
+        waiting={rows}
+        decided={decided.map((item) => toRow(item, user.id))}
+        defaultExpiry={toDateString(addDays(new Date(), 180))}
+        minExpiry={toDateString(addDays(new Date(), 1))}
+        maxExpiry={toDateString(addDays(new Date(), 365))}
+      />
     </>
   );
 }

@@ -1,0 +1,11 @@
+# Generated
+.next/
+src/db/migrations/
+evals/results.json
+package-lock.json
+next-env.d.ts
+.vercel/
+test-results/
+
+# Written by hand to be read as they are
+*.md

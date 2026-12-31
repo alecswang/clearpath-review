@@ -20,7 +20,18 @@ export function useUndo(text: string) {
   }, [text]);
   return (message: string, newText: string, undo: () => void) => {
     withdraw();
-    const offer = { text: newText, toast: toast.success(message, { duration: 12_000, action: { label: "Undo", onClick: () => { if (offered === offer) undo(); } } }) };
+    const offer = {
+      text: newText,
+      toast: toast.success(message, {
+        duration: 12_000,
+        action: {
+          label: "Undo",
+          onClick: () => {
+            if (offered === offer) undo();
+          },
+        },
+      }),
+    };
     offered = offer;
   };
 }

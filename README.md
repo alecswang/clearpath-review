@@ -6,6 +6,8 @@ A compliance review app for ClearPath Financial, a made-up lender that sells per
 
 **Live app:** https://clearpath-review-eta.vercel.app
 
+![A reviewer reads an email beside its findings. Each finding shows the words, the rule and a fix.](docs/images/review.png)
+
 ## Try it in three minutes
 
 Open the app and select **Take the 3-minute tour**. It lights up each control and follows one ad from draft to decision. Or explore on your own:
@@ -29,6 +31,10 @@ Everything in the app is sample data. The lead can reset it from the Dashboard.
 | Rules | Edit what gets checked, the rates ads are compared with, who gets new ads and how long reviews may take |
 | Dashboard | Track throughput and export the audit trail |
 
+After approval, a daily check compares each live page with the approved wording:
+
+![A partner's page changed after approval. The approved wording and the page's wording sit side by side.](docs/images/live-ads.png)
+
 ## Run it
 
 You need Node 20.19 or later and Docker.
@@ -47,6 +53,7 @@ npm test                               # unit tests
 npx playwright install chromium        # once, before the browser tests
 npm run build && npm run test:e2e      # browser tests, in their own database
 npm run eval                           # scores the pre-check on labeled ads
+npm run format                         # formats the code with Prettier
 ```
 
 ## Docs

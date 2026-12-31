@@ -4,9 +4,7 @@
     "title": "Rates are stated as an APR",
     "problem": "Rate isn't called an APR",
     "description": "A stated borrowing rate must be called an annual percentage rate. ClearPath accepts the abbreviation \"APR\".",
-    "products": [
-      "mortgage"
-    ],
+    "products": ["mortgage"],
     "scope": "all",
     "kind": "code",
     "checkName": "apr_label",
@@ -24,9 +22,7 @@
     "title": "Payment details come with full terms",
     "problem": "Payment details missing or wrong",
     "description": "A down payment, payment amount, number of payments, repayment period or finance charge amount means the ad must also state the repayment terms and the APR.",
-    "products": [
-      "mortgage"
-    ],
+    "products": ["mortgage"],
     "scope": "all",
     "kind": "code",
     "checkName": "trigger_terms_closed_end",
@@ -44,9 +40,7 @@
     "title": "\"Fixed\" isn't used for an adjustable loan",
     "problem": "Calls an adjustable loan fixed",
     "description": "An ad that offers an adjustable rate can't call it fixed without the time limits the rule requires.",
-    "products": [
-      "mortgage"
-    ],
+    "products": ["mortgage"],
     "scope": "all",
     "kind": "code",
     "checkName": "fixed_with_adjustable",
@@ -64,9 +58,7 @@
     "title": "No false link to the government",
     "problem": "Suggests a government link",
     "description": "An ad can't call the product a government program or suggest an official tie, unless it's a real FHA, VA or similar loan.",
-    "products": [
-      "mortgage"
-    ],
+    "products": ["mortgage"],
     "scope": "all",
     "kind": "code",
     "checkName": "phrase_forbidden",
@@ -97,9 +89,7 @@
     "title": "No claim that a mortgage wipes out debt",
     "problem": "Says a mortgage wipes out debt",
     "description": "A new loan replaces debt. It doesn't remove it.",
-    "products": [
-      "mortgage"
-    ],
+    "products": ["mortgage"],
     "scope": "all",
     "kind": "code",
     "checkName": "phrase_forbidden",
@@ -126,19 +116,12 @@
     "title": "A lender's staff aren't \"counselors\"",
     "problem": "Calls lender staff counselors",
     "description": "A for-profit lender can't call itself or its staff counselors in a mortgage ad.",
-    "products": [
-      "mortgage"
-    ],
+    "products": ["mortgage"],
     "scope": "all",
     "kind": "code",
     "checkName": "phrase_forbidden",
     "params": {
-      "phrases": [
-        "counselor",
-        "counselors",
-        "mortgage counselor",
-        "credit counselor"
-      ]
+      "phrases": ["counselor", "counselors", "mortgage counselor", "credit counselor"]
     },
     "severity": "medium",
     "basis": "law",
@@ -153,9 +136,7 @@
     "title": "Prequalification isn't called preapproval",
     "problem": "Says the reader is preapproved",
     "description": "ClearPath offers prequalification. An ad can't say the reader has been preapproved or is guaranteed a loan.",
-    "products": [
-      "mortgage"
-    ],
+    "products": ["mortgage"],
     "scope": "all",
     "kind": "code",
     "checkName": "phrase_forbidden",
@@ -183,17 +164,12 @@
     "title": "NMLS number and Equal Housing statement appear",
     "problem": "Missing the NMLS or Equal Housing line",
     "description": "Every ClearPath mortgage ad shows the company NMLS number and \"Equal Housing Lender\".",
-    "products": [
-      "mortgage"
-    ],
+    "products": ["mortgage"],
     "scope": "all",
     "kind": "code",
     "checkName": "phrases_required",
     "params": {
-      "phrases": [
-        "NMLS",
-        "Equal Housing"
-      ]
+      "phrases": ["NMLS", "Equal Housing"]
     },
     "severity": "medium",
     "basis": "policy",

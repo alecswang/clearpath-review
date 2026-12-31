@@ -1,7 +1,9 @@
 import type { ComponentProps, ReactNode } from "react";
 import { cn } from "@/lib/utils";
 
-export const Card = ({ className, ...props }: ComponentProps<"section">) => <section className={cn("rounded-lg border border-line bg-surface", className)} {...props} />;
+export const Card = ({ className, ...props }: ComponentProps<"section">) => (
+  <section className={cn("rounded-lg border border-line bg-surface", className)} {...props} />
+);
 
 export function PageHeader({ title, action }: { title: string; action?: ReactNode }) {
   return (

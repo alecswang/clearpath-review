@@ -1,4 +1,31 @@
-import { expect, type Browser, type Page } from "@playwright/test";
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
+import { expect, test as base, type Browser, type Page } from "@playwright/test";
+
+/** The database behind this run's server. See playwright.config.ts. */
+const PORT = process.env.E2E_PORT ?? "3101";
+export const TEST_DATABASE = `postgres://clearpath:clearpath@127.0.0.1:54329/clearpath_test${PORT === "3101" ? "" : `_${PORT}`}`;
+
+/** Every test starts from fresh sample data, so none of them depends on what another one did. */
+export const test = base.extend<{ freshData: void }>({
+  freshData: [
+    async ({}, use) => {
+      if (!process.env.E2E_BASE_URL) {
+        const env = {
+          ...process.env,
+          DATABASE_URL: TEST_DATABASE,
+          DATABASE_PASSWORD: "",
+          ANTHROPIC_API_KEY: "",
+          SUPABASE_URL: "",
+          SUPABASE_SERVICE_ROLE_KEY: "",
+        };
+        await promisify(execFile)("npx", ["tsx", "--conditions=react-server", "src/db/seed.ts"], { env });
+      }
+      await use();
+    },
+    { auto: true },
+  ],
+});
 
 export type Person = "Maya Chen" | "Nina Patel" | "Omar Haddad" | "Dana Brooks" | "Luis Romero" | "Priya Shah";
 
@@ -39,7 +66,3 @@ export const fillWhenReady = (page: Page, text: string) =>
 export const finding = (page: Page, title: string) => page.locator("[data-finding-card]").filter({ hasText: title });
 /** Waits until Claude's part has finished or given up. */
 export const precheckDone = (page: Page) => expect(page.getByText(/^Claude is still/)).toBeHidden({ timeout: 30_000 });
-
-/** The database behind this run's server. See playwright.config.ts. */
-const PORT = process.env.E2E_PORT ?? "3101";
-export const TEST_DATABASE = `postgres://clearpath:clearpath@127.0.0.1:54329/clearpath_test${PORT === "3101" ? "" : `_${PORT}`}`;

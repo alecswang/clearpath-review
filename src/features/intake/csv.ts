@@ -1,5 +1,12 @@
 import Papa from "papaparse";
-import { AUDIENCE_LABEL, CHANNEL_LABEL, DURATION_LABEL, PRODUCT_LABEL, USUAL_DURATION, type Channel } from "@/lib/types";
+import {
+  AUDIENCE_LABEL,
+  CHANNEL_LABEL,
+  DURATION_LABEL,
+  PRODUCT_LABEL,
+  USUAL_DURATION,
+  type Channel,
+} from "@/lib/types";
 import { isRush } from "@/features/review/due-date";
 import { fieldErrors, newAsset, type NewAssetInput } from "./validation";
 
@@ -37,8 +44,10 @@ function explain(field: string, message: string, raw: Record<string, string>): s
   if (field === "product") return `Product: ${cell("product")} one of ${labels(PRODUCT_LABEL)}.`;
   if (field === "channel") return `Channel: ${cell("channel")} one of ${labels(CHANNEL_LABEL)}.`;
   if (field === "audience") return `Audience: ${cell("audience")} one of ${labels(AUDIENCE_LABEL)}.`;
-  if (field === "duration") return `${DURATION_COLUMN}: ${cell(DURATION_COLUMN)} one of ${labels(DURATION_LABEL)}. If the ad's copy has a comma, put quotation marks around the whole cell.`;
-  if (field === "launchDate" && !message.includes("past")) return `Launch date: ${cell("launch_date")} a date like 1/15/2027.`;
+  if (field === "duration")
+    return `${DURATION_COLUMN}: ${cell(DURATION_COLUMN)} one of ${labels(DURATION_LABEL)}. If the ad's copy has a comma, put quotation marks around the whole cell.`;
+  if (field === "launchDate" && !message.includes("past"))
+    return `Launch date: ${cell("launch_date")} a date like 1/15/2027.`;
   return message;
 }
 
@@ -58,11 +67,20 @@ export function parseTracker(file: string, reviewDays: number): { rows: CsvRow[]
     transformHeader: (h) => h.trim().toLowerCase().replace(/\s+/g, "_"),
   });
   const missing = CSV_COLUMNS.filter((c) => !parsed.meta.fields?.includes(c));
-  if (missing.length) return { rows: [], error: `The file is missing ${missing.length === 1 ? "this column" : "these columns"}: ${missing.join(", ")}.` };
+  if (missing.length)
+    return {
+      rows: [],
+      error: `The file is missing ${missing.length === 1 ? "this column" : "these columns"}: ${missing.join(", ")}.`,
+    };
   const quote = parsed.errors.find((e) => e.type === "Quotes");
-  if (quote) return { rows: [], error: `Row ${(quote.row ?? 0) + 1} has a quotation mark that doesn't close properly. Put quotation marks around the whole cell, and double any inside it.` };
+  if (quote)
+    return {
+      rows: [],
+      error: `Row ${(quote.row ?? 0) + 1} has a quotation mark that doesn't close properly. Put quotation marks around the whole cell, and double any inside it.`,
+    };
   if (parsed.data.length === 0) return { rows: [], error: "The file has no rows." };
-  if (parsed.data.length > MAX_ROWS) return { rows: [], error: `Import up to ${MAX_ROWS} rows at a time. This file has ${parsed.data.length}.` };
+  if (parsed.data.length > MAX_ROWS)
+    return { rows: [], error: `Import up to ${MAX_ROWS} rows at a time. This file has ${parsed.data.length}.` };
 
   const rows = parsed.data.map((raw, index): CsvRow => {
     const channel = pick(raw.channel ?? "", CHANNEL_LABEL);
@@ -70,7 +88,9 @@ export function parseTracker(file: string, reviewDays: number): { rows: CsvRow[]
       title: raw.title ?? "",
       product: pick(raw.product ?? "", PRODUCT_LABEL),
       channel,
-      duration: raw[DURATION_COLUMN]?.trim() ? pick(raw[DURATION_COLUMN], DURATION_LABEL) : (USUAL_DURATION[channel as Channel] ?? "ongoing"),
+      duration: raw[DURATION_COLUMN]?.trim()
+        ? pick(raw[DURATION_COLUMN], DURATION_LABEL)
+        : (USUAL_DURATION[channel as Channel] ?? "ongoing"),
       audience: pick(raw.audience ?? "", AUDIENCE_LABEL),
       launchDate: readDate(raw.launch_date ?? ""),
       rushReason: raw[REASON_COLUMN]?.trim() || null,
@@ -85,7 +105,13 @@ export function parseTracker(file: string, reviewDays: number): { rows: CsvRow[]
       line: index + 2,
       title: raw.title?.trim() || "Untitled",
       asset: result.success && !split && !needsReason ? result.data : null,
-      problems: split ? ["This row has more cells than the header. Put quotation marks around any cell that has a comma in it."] : needsReason ? [`It launches too soon for a normal review. Say why it can't wait in a ${REASON_COLUMN} column.`] : result.success ? [] : Object.entries(fieldErrors(result.error)).map(([field, message]) => explain(field, message, raw)),
+      problems: split
+        ? ["This row has more cells than the header. Put quotation marks around any cell that has a comma in it."]
+        : needsReason
+          ? [`It launches too soon for a normal review. Say why it can't wait in a ${REASON_COLUMN} column.`]
+          : result.success
+            ? []
+            : Object.entries(fieldErrors(result.error)).map(([field, message]) => explain(field, message, raw)),
     };
   });
   return { rows, error: null };

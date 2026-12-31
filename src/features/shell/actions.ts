@@ -14,7 +14,11 @@ import { getCurrentUser, homePath, requireActor, signInAs } from "@/lib/session"
 
 /** Visitors share the sample data, so the tour's version 2 may already be decided. Any other one still waiting does the job. */
 async function secondVersion(): Promise<string> {
-  const waiting = await db.select({ id: assets.id }).from(assets).where(and(eq(assets.status, "in_review"), gt(assets.currentVersion, 1))).orderBy(assets.id);
+  const waiting = await db
+    .select({ id: assets.id })
+    .from(assets)
+    .where(and(eq(assets.status, "in_review"), gt(assets.currentVersion, 1)))
+    .orderBy(assets.id);
   const usual = SECOND_VERSION.split("/").at(-1);
   return waiting.length === 0 || waiting.some((a) => a.id === usual) ? SECOND_VERSION : `/assets/${waiting[0].id}`;
 }
@@ -35,7 +39,10 @@ export async function markNotificationsRead(): Promise<ActionResult> {
   return runAction(async () => {
     const user = await getCurrentUser();
     if (!user) return undefined;
-    await db.update(notifications).set({ readAt: new Date() }).where(and(eq(notifications.userId, user.id), isNull(notifications.readAt)));
+    await db
+      .update(notifications)
+      .set({ readAt: new Date() })
+      .where(and(eq(notifications.userId, user.id), isNull(notifications.readAt)));
     revalidatePath("/", "layout");
     return undefined;
   });

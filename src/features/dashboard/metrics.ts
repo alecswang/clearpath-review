@@ -43,7 +43,9 @@ export function periodMetrics(all: DecisionRow[], from: Date, to: Date) {
     perReviewerPerWeek: reviewers ? decided.length / reviewers / weeks : 0,
     medianHours: median(decided.map((d) => (d.createdAt.getTime() - d.roundStartedAt.getTime()) / HOUR)),
     firstPassRate: share(firsts.filter((d) => d.type === "approve" && !d.reviewerEdited).length, firsts.length),
-    versionsPerApproval: approvals.length ? approvals.reduce((sum, d) => sum + d.versionNumber, 0) / approvals.length : null,
+    versionsPerApproval: approvals.length
+      ? approvals.reduce((sum, d) => sum + d.versionNumber, 0) / approvals.length
+      : null,
   };
 }
 
@@ -94,14 +96,23 @@ export function ruleQuality(rows: { ruleId: string; status: FindingStatus; inQue
 }
 
 /** Who gets sent back most often, and the problem they repeat. Shows where a short conversation would save review rounds. */
-export function repeatProblems(decided: { who: string; type: DecisionType }[], confirmed: { who: string; ruleId: string }[], atLeast = 3) {
+export function repeatProblems(
+  decided: { who: string; type: DecisionType }[],
+  confirmed: { who: string; ruleId: string }[],
+  atLeast = 3,
+) {
   return [...new Set(decided.map((d) => d.who))]
     .map((who) => {
       const theirs = decided.filter((d) => d.who === who);
       const byRule = new Map<string, number>();
       for (const f of confirmed) if (f.who === who) byRule.set(f.ruleId, (byRule.get(f.ruleId) ?? 0) + 1);
       const [top] = [...byRule].sort((a, b) => b[1] - a[1]);
-      return { who, decisions: theirs.length, sentBack: theirs.filter((d) => d.type !== "approve").length / theirs.length, topRule: top ? { id: top[0], count: top[1] } : null };
+      return {
+        who,
+        decisions: theirs.length,
+        sentBack: theirs.filter((d) => d.type !== "approve").length / theirs.length,
+        topRule: top ? { id: top[0], count: top[1] } : null,
+      };
     })
     .filter((row) => row.decisions >= atLeast)
     .sort((a, b) => b.sentBack - a.sentBack);

@@ -1,7 +1,15 @@
 import "server-only";
 import { z } from "zod";
 import { askClaude, fileBlock, type UploadMime } from "@/lib/claude";
-import { AUDIENCE_LABEL, CHANNEL_LABEL, PRODUCT_LABEL, type AssetContext, type FindingDraft, type RateSheetTerms, type Rule } from "@/lib/types";
+import {
+  AUDIENCE_LABEL,
+  CHANNEL_LABEL,
+  PRODUCT_LABEL,
+  type AssetContext,
+  type FindingDraft,
+  type RateSheetTerms,
+  type Rule,
+} from "@/lib/types";
 import { applicableRules } from "./code-checks";
 import { locateQuote } from "./text";
 
@@ -48,7 +56,9 @@ export interface ClaudeAnswer {
 
 /** Claude handles judgment rules, and also looks for reworded versions of banned phrases. */
 const claudeRules = (rules: Rule[], context: AssetContext) =>
-  applicableRules(rules, context).filter((rule) => rule.kind === "ai" || rule.checkName === "phrase_forbidden" || rule.checkName === "preapproved_claim");
+  applicableRules(rules, context).filter(
+    (rule) => rule.kind === "ai" || rule.checkName === "phrase_forbidden" || rule.checkName === "preapproved_claim",
+  );
 
 export async function runClaudeChecks(input: {
   text: string;
@@ -65,7 +75,11 @@ export async function runClaudeChecks(input: {
     audience: AUDIENCE_LABEL[context.audience],
     published_by: context.isAffiliate ? "an affiliate that ClearPath pays" : "ClearPath",
     current_rate_sheet: input.rates,
-    rules: claudeRules(input.rules, context).map((rule) => ({ id: rule.id, title: rule.title, description: rule.description })),
+    rules: claudeRules(input.rules, context).map((rule) => ({
+      id: rule.id,
+      title: rule.title,
+      description: rule.description,
+    })),
     code_findings: input.codeFindings.map((f) => ({ rule_id: f.ruleId, quote: f.quote, explanation: f.explanation })),
   };
   return askClaude<ClaudeAnswer>({
@@ -85,7 +99,13 @@ export async function runClaudeChecks(input: {
 }
 
 /** Turns Claude's answer into findings. Drops unknown rules and anything code already found. */
-export function toFindings(answer: ClaudeAnswer, text: string, context: AssetContext, rules: Rule[], codeFindings: FindingDraft[]): FindingDraft[] {
+export function toFindings(
+  answer: ClaudeAnswer,
+  text: string,
+  context: AssetContext,
+  rules: Rule[],
+  codeFindings: FindingDraft[],
+): FindingDraft[] {
   const allowed = new Set(claudeRules(rules, context).map((rule) => rule.id));
   const kept: FindingDraft[] = [];
   for (const item of answer.findings) {
@@ -94,7 +114,9 @@ export function toFindings(answer: ClaudeAnswer, text: string, context: AssetCon
     const repeats = [...codeFindings, ...kept].some(
       (other) =>
         other.ruleId === item.rule_id &&
-        (place && other.start !== null && other.end !== null ? place.start < other.end && place.end > other.start : !place && other.quote === item.quote),
+        (place && other.start !== null && other.end !== null
+          ? place.start < other.end && place.end > other.start
+          : !place && other.quote === item.quote),
     );
     if (repeats) continue;
     kept.push({

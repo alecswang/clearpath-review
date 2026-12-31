@@ -3,18 +3,28 @@ import { PRODUCT_LABEL, type Product, type Rule } from "@/lib/types";
 import { STARTING_RULES } from "./rulebook";
 
 /** Writes docs/4-rules.md from rulebook/, so the doc can't drift from the rules. Run: npm run docs:rules */
-const SCOPE: Record<Rule["scope"], string> = { all: "", affiliate: " Affiliate ads only.", prescreened: " Prescreened lists only." };
+const SCOPE: Record<Rule["scope"], string> = {
+  all: "",
+  affiliate: " Affiliate ads only.",
+  prescreened: " Prescreened lists only.",
+};
 
 const table = (rules: Rule[]) =>
   [
     "| Rule | What it says | Severity | Checked by | Source |",
     "|---|---|---|---|---|",
-    ...rules.map((r) => `| ${r.title} | ${r.description}${SCOPE[r.scope]} | ${r.severity} | ${r.kind === "code" ? "Code" : "Claude"} | ${r.citationUrl ? `[${r.citation}](${r.citationUrl})` : r.citation} |`),
+    ...rules.map(
+      (r) =>
+        `| ${r.title} | ${r.description}${SCOPE[r.scope]} | ${r.severity} | ${r.kind === "code" ? "Code" : "Claude"} | ${r.citationUrl ? `[${r.citation}](${r.citationUrl})` : r.citation} |`,
+    ),
   ].join("\n");
 
 const groups: { title: string; rules: Rule[] }[] = [
   { title: "Every product", rules: STARTING_RULES.filter((r) => r.products.length === 3) },
-  ...(Object.keys(PRODUCT_LABEL) as Product[]).map((p) => ({ title: PRODUCT_LABEL[p], rules: STARTING_RULES.filter((r) => r.products.length < 3 && r.products.includes(p)) })),
+  ...(Object.keys(PRODUCT_LABEL) as Product[]).map((p) => ({
+    title: PRODUCT_LABEL[p],
+    rules: STARTING_RULES.filter((r) => r.products.length < 3 && r.products.includes(p)),
+  })),
 ];
 
 await writeFile(

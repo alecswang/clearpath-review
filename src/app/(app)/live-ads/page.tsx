@@ -17,10 +17,7 @@ export default async function LiveAdsPage() {
     .sort((a, b) => b.pages.filter((p) => p.issue).length - a.pages.filter((p) => p.issue).length);
   return (
     <>
-      <PageHeader
-        title="Live ads"
-        action={<ScanAll />}
-      />
+      <PageHeader title="Live ads" action={<ScanAll />} />
       <div className="grid gap-5">
         {sorted.map(({ affiliate, pages, approvedAssets }) => (
           <Card key={affiliate.id} className="p-5">
@@ -34,11 +31,22 @@ export default async function LiveAdsPage() {
                   key={placement.id}
                   canAct
                   adStatus={asset.status}
-                  page={{ id: placement.id, url: placement.url, status: placement.lastStatus, scanned: placement.lastScannedAt && describeAge(placement.lastScannedAt), asset: { id: asset.id, title: asset.title }, issue }}
+                  page={{
+                    id: placement.id,
+                    url: placement.url,
+                    status: placement.lastStatus,
+                    scanned: placement.lastScannedAt && describeAge(placement.lastScannedAt),
+                    asset: { id: asset.id, title: asset.title },
+                    issue,
+                  }}
                 />
               ))}
             </div>
-            {approvedAssets.length > 0 && <div className="mt-4 border-t border-line pt-4"><WatchPage assets={approvedAssets.map(({ id, title }) => ({ id, title }))} /></div>}
+            {approvedAssets.length > 0 && (
+              <div className="mt-4 border-t border-line pt-4">
+                <WatchPage assets={approvedAssets.map(({ id, title }) => ({ id, title }))} />
+              </div>
+            )}
           </Card>
         ))}
       </div>

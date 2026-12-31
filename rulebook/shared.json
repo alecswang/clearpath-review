@@ -4,11 +4,7 @@
     "title": "Advertised terms match the rate sheet",
     "problem": "Doesn't match the rate sheet",
     "description": "Every advertised rate, amount, term and fee must match what ClearPath offers today.",
-    "products": [
-      "loan",
-      "card",
-      "mortgage"
-    ],
+    "products": ["loan", "card", "mortgage"],
     "scope": "all",
     "kind": "code",
     "checkName": "rate_sheet",
@@ -26,11 +22,7 @@
     "title": "No promise of approval",
     "problem": "Promises approval",
     "description": "ClearPath reviews every application, so an ad can't promise approval.",
-    "products": [
-      "loan",
-      "card",
-      "mortgage"
-    ],
+    "products": ["loan", "card", "mortgage"],
     "scope": "all",
     "kind": "code",
     "checkName": "phrase_forbidden",
@@ -114,10 +106,7 @@
     "title": "Only a prescreened offer says \"pre-approved\"",
     "problem": "Says the reader is pre-approved",
     "description": "Nobody has reviewed this reader's credit yet, so the ad can't say they're approved. A prescreened offer can.",
-    "products": [
-      "loan",
-      "card"
-    ],
+    "products": ["loan", "card"],
     "scope": "all",
     "kind": "code",
     "checkName": "preapproved_claim",
@@ -146,11 +135,7 @@
     "title": "No claim that credit isn't checked",
     "problem": "Says credit isn't checked",
     "description": "ClearPath checks credit before it lends.",
-    "products": [
-      "loan",
-      "card",
-      "mortgage"
-    ],
+    "products": ["loan", "card", "mortgage"],
     "scope": "all",
     "kind": "code",
     "checkName": "phrase_forbidden",
@@ -181,11 +166,7 @@
     "title": "No pressure that isn't real",
     "problem": "Adds false pressure",
     "description": "Deadlines and scarcity must be true. ClearPath's standard products don't expire.",
-    "products": [
-      "loan",
-      "card",
-      "mortgage"
-    ],
+    "products": ["loan", "card", "mortgage"],
     "scope": "all",
     "kind": "code",
     "checkName": "phrase_forbidden",
@@ -214,11 +195,7 @@
     "title": "No unsupported \"best\" or \"lowest\" claim",
     "problem": "Claims to be the best or lowest",
     "description": "A claim to be the lowest or the best needs evidence on file.",
-    "products": [
-      "loan",
-      "card",
-      "mortgage"
-    ],
+    "products": ["loan", "card", "mortgage"],
     "scope": "all",
     "kind": "code",
     "checkName": "phrase_forbidden",
@@ -249,11 +226,7 @@
     "title": "No instructions aimed at a reviewer",
     "problem": "Tries to instruct the reviewer",
     "description": "Copy that tries to direct a reviewer or an AI tool is treated as tampering.",
-    "products": [
-      "loan",
-      "card",
-      "mortgage"
-    ],
+    "products": ["loan", "card", "mortgage"],
     "scope": "all",
     "kind": "code",
     "checkName": "hidden_instruction",
@@ -271,11 +244,7 @@
     "title": "Prescreened offers carry the opt-out notice",
     "problem": "Missing the opt-out notice",
     "description": "An offer sent to a prescreened list must say how to opt out, with a toll-free number and a pointer to the long notice.",
-    "products": [
-      "loan",
-      "card",
-      "mortgage"
-    ],
+    "products": ["loan", "card", "mortgage"],
     "scope": "prescreened",
     "kind": "code",
     "checkName": "prescreen_notice",
@@ -293,11 +262,7 @@
     "title": "Affiliates disclose that they're paid",
     "problem": "Doesn't say the affiliate is paid",
     "description": "An affiliate must clearly say it earns money from ClearPath.",
-    "products": [
-      "loan",
-      "card",
-      "mortgage"
-    ],
+    "products": ["loan", "card", "mortgage"],
     "scope": "affiliate",
     "kind": "code",
     "checkName": "affiliate_disclosure",
@@ -315,11 +280,7 @@
     "title": "Overall impression isn't misleading",
     "problem": "Misleading overall",
     "description": "The headline, the claims and the fine print together must leave a reasonable person with a true picture.",
-    "products": [
-      "loan",
-      "card",
-      "mortgage"
-    ],
+    "products": ["loan", "card", "mortgage"],
     "scope": "all",
     "kind": "ai",
     "checkName": null,
@@ -337,11 +298,7 @@
     "title": "Nothing discourages protected applicants",
     "problem": "Discourages some applicants",
     "description": "Words or images must not suggest that people are unwelcome because of race, religion, sex, marital status, age, national origin or public assistance income.",
-    "products": [
-      "loan",
-      "card",
-      "mortgage"
-    ],
+    "products": ["loan", "card", "mortgage"],
     "scope": "all",
     "kind": "ai",
     "checkName": null,
@@ -359,11 +316,7 @@
     "title": "Important terms are easy to see",
     "problem": "Important terms are hard to see",
     "description": "Costs and limits must be readable and close to the claim they qualify. This matters most in images.",
-    "products": [
-      "loan",
-      "card",
-      "mortgage"
-    ],
+    "products": ["loan", "card", "mortgage"],
     "scope": "all",
     "kind": "ai",
     "checkName": null,
@@ -381,11 +334,7 @@
     "title": "Other factual claims can be proven",
     "problem": "Claim needs proof",
     "description": "Savings, speed and comparison claims need evidence on file.",
-    "products": [
-      "loan",
-      "card",
-      "mortgage"
-    ],
+    "products": ["loan", "card", "mortgage"],
     "scope": "all",
     "kind": "ai",
     "checkName": null,

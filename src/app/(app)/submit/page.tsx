@@ -14,11 +14,26 @@ export const maxDuration = 300;
 export default async function SubmitPage({ searchParams }: PageProps<"/submit">) {
   const user = await requirePageUser(["marketer", "affiliate"]);
   const { from } = await searchParams;
-  const [wording, times, start] = await Promise.all([approvedWording(), reviewTimes(), typeof from === "string" ? earlierAd(from, user) : null]);
+  const [wording, times, start] = await Promise.all([
+    approvedWording(),
+    reviewTimes(),
+    typeof from === "string" ? earlierAd(from, user) : null,
+  ]);
   return (
     <>
-      <PageHeader title="Submit an ad" action={<ImportCsv reviewDays={times.reviewDays} templateDate={toDateString(addDays(new Date(), 30))} />} />
-      <SubmitForm key={`${user.id}-${start?.id ?? "new"}`} userId={user.id} start={start} minDate={today()} reviewDays={times.reviewDays} isAffiliate={user.affiliateId !== null} wording={wording} />
+      <PageHeader
+        title="Submit an ad"
+        action={<ImportCsv reviewDays={times.reviewDays} templateDate={toDateString(addDays(new Date(), 30))} />}
+      />
+      <SubmitForm
+        key={`${user.id}-${start?.id ?? "new"}`}
+        userId={user.id}
+        start={start}
+        minDate={today()}
+        reviewDays={times.reviewDays}
+        isAffiliate={user.affiliateId !== null}
+        wording={wording}
+      />
     </>
   );
 }

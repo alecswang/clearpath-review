@@ -24,7 +24,13 @@ export interface AssetListItem {
 
 async function listAssets(where: SQL | undefined, order: SQL[]): Promise<AssetListItem[]> {
   const rows = await db
-    .select({ asset: assets, submitterName: submitter.name, reviewerName: reviewer.name, affiliateName: affiliates.name, body: versions.body })
+    .select({
+      asset: assets,
+      submitterName: submitter.name,
+      reviewerName: reviewer.name,
+      affiliateName: affiliates.name,
+      body: versions.body,
+    })
     .from(assets)
     .innerJoin(versions, and(eq(versions.assetId, assets.id), eq(versions.number, assets.currentVersion)))
     .innerJoin(submitter, eq(submitter.id, assets.submitterId))
@@ -43,14 +49,23 @@ async function listAssets(where: SQL | undefined, order: SQL[]): Promise<AssetLi
       .from(findings)
       .innerJoin(assets, and(eq(assets.id, findings.assetId), eq(assets.currentVersion, findings.versionNumber)))
       .where(inArray(findings.assetId, ids)),
-    db.select({ assetId: comments.assetId, n: count() }).from(comments).where(and(inArray(comments.assetId, ids), eq(comments.needsReview, true))).groupBy(comments.assetId),
+    db
+      .select({ assetId: comments.assetId, n: count() })
+      .from(comments)
+      .where(and(inArray(comments.assetId, ids), eq(comments.needsReview, true)))
+      .groupBy(comments.assetId),
   ]);
   const replyCount = new Map(replies.map((r) => [r.assetId, r.n]));
 
   return rows.map((row) => {
     const mine = found.filter((f) => f.assetId === row.asset.id);
     const active = (severity: string) => mine.filter((f) => f.severity === severity && f.status !== "dismissed").length;
-    const precheck = checks.get(row.asset.id) ?? { mode: "code_only" as const, reason: null, createdAt: row.asset.createdAt, outdated: true };
+    const precheck = checks.get(row.asset.id) ?? {
+      mode: "code_only" as const,
+      reason: null,
+      createdAt: row.asset.createdAt,
+      outdated: true,
+    };
     const repliesToRead = replyCount.get(row.asset.id) ?? 0;
     return {
       ...row,
@@ -74,18 +89,27 @@ async function listAssets(where: SQL | undefined, order: SQL[]): Promise<AssetLi
 /** Assets waiting for a decision, soonest due first. Equal due dates go by risk. */
 export const listQueue = () => listAssets(eq(assets.status, "in_review"), [asc(assets.dueAt), desc(assets.riskScore)]);
 
-export const listDecided = () => listAssets(inArray(assets.status, ["approved", "changes_requested", "rejected", "withdrawn"]), [desc(assets.decidedAt)]);
+export const listDecided = () =>
+  listAssets(inArray(assets.status, ["approved", "changes_requested", "rejected", "withdrawn"]), [
+    desc(assets.decidedAt),
+  ]);
 
 /** What a marketer or affiliate has submitted. Items that need their action come first. */
 export function listMine(user: CurrentUser) {
   return listAssets(ownedBy(user), [sql`(${assets.status} = 'changes_requested') desc`, desc(assets.submittedAt)]);
 }
 
-const ownedBy = (user: CurrentUser) => (user.role === "affiliate" && user.affiliateId ? eq(assets.affiliateId, user.affiliateId) : eq(assets.submitterId, user.id));
+const ownedBy = (user: CurrentUser) =>
+  user.role === "affiliate" && user.affiliateId
+    ? eq(assets.affiliateId, user.affiliateId)
+    : eq(assets.submitterId, user.id);
 
 /** How many of someone's ads a reviewer sent back for changes. */
 export async function countSentBack(user: CurrentUser): Promise<number> {
-  const [row] = await db.select({ n: count() }).from(assets).where(and(ownedBy(user), eq(assets.status, "changes_requested")));
+  const [row] = await db
+    .select({ n: count() })
+    .from(assets)
+    .where(and(ownedBy(user), eq(assets.status, "changes_requested")));
   return row.n;
 }
 

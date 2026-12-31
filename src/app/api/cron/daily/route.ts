@@ -8,6 +8,7 @@ export async function GET(request: Request) {
   const secret = process.env.CRON_SECRET;
   const given = Buffer.from(request.headers.get("authorization") ?? "");
   const expected = Buffer.from(`Bearer ${secret}`);
-  if (!secret || given.length !== expected.length || !timingSafeEqual(given, expected)) return new Response("Not found", { status: 404 });
+  if (!secret || given.length !== expected.length || !timingSafeEqual(given, expected))
+    return new Response("Not found", { status: 404 });
   return Response.json(await runDailyJob());
 }

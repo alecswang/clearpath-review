@@ -1,4 +1,12 @@
-import type { AssetStatus, DecisionType, Duration, FindingSource, FindingStatus, PrecheckMode, Severity } from "@/lib/types";
+import type {
+  AssetStatus,
+  DecisionType,
+  Duration,
+  FindingSource,
+  FindingStatus,
+  PrecheckMode,
+  Severity,
+} from "@/lib/types";
 import { addDays, toDateString } from "@/lib/dates";
 import { plural } from "@/lib/utils";
 import { LOW_RISK_MAX } from "@/features/precheck/risk";
@@ -42,9 +50,16 @@ export function approvalBlockers(state: ReviewState, reviewerId: string): string
   const high = state.findings.filter((f) => f.severity === "high");
   const open = high.filter((f) => f.status === "open").length;
   const confirmed = state.findings.filter((f) => f.status === "confirmed").length;
-  if (open) blockers.push(`${plural(open, "high-severity finding")} still ${open === 1 ? "needs" : "need"} your answer.`);
-  if (confirmed) blockers.push(`${plural(confirmed, "finding")} ${confirmed === 1 ? "is" : "are"} confirmed, so the copy has to change first.`);
-  if (state.repliesToRead) blockers.push(`${plural(state.repliesToRead, "reply", "replies")} from the submitter ${state.repliesToRead === 1 ? "is" : "are"} unread.`);
+  if (open)
+    blockers.push(`${plural(open, "high-severity finding")} still ${open === 1 ? "needs" : "need"} your answer.`);
+  if (confirmed)
+    blockers.push(
+      `${plural(confirmed, "finding")} ${confirmed === 1 ? "is" : "are"} confirmed, so the copy has to change first.`,
+    );
+  if (state.repliesToRead)
+    blockers.push(
+      `${plural(state.repliesToRead, "reply", "replies")} from the submitter ${state.repliesToRead === 1 ? "is" : "are"} unread.`,
+    );
   return blockers;
 }
 
@@ -62,7 +77,13 @@ export function isFastLane(state: ReviewState & { riskScore: number; reopened: b
 }
 
 /** After a reviewer edits the copy: which earlier findings still stand in the way. */
-export function stillBlocksAfterEdit(finding: { source: FindingSource; severity: Severity; status: FindingStatus; quote: string | null; stillInCopy: boolean }): boolean {
+export function stillBlocksAfterEdit(finding: {
+  source: FindingSource;
+  severity: Severity;
+  status: FindingStatus;
+  quote: string | null;
+  stillInCopy: boolean;
+}): boolean {
   if (finding.status === "dismissed" || (finding.severity !== "high" && finding.status !== "confirmed")) return false;
   // Code checks run again on the new copy, so only judgment findings are carried here.
   if (finding.source === "code") return false;
@@ -72,14 +93,20 @@ export function stillBlocksAfterEdit(finding: { source: FindingSource; severity:
 }
 
 /** A one-time ad is finished once its launch day is over. Nobody has to review it again. Late approvals count from the approval. */
-export function isFinished(asset: { status: AssetStatus; duration: Duration; launchDate: string | null; decidedAt: Date | null }, now = new Date()): boolean {
+export function isFinished(
+  asset: { status: AssetStatus; duration: Duration; launchDate: string | null; decidedAt: Date | null },
+  now = new Date(),
+): boolean {
   if (asset.status !== "approved" || asset.duration !== "once" || !asset.launchDate) return false;
   const approvedOn = asset.decidedAt ? toDateString(asset.decidedAt) : asset.launchDate;
   return (approvedOn > asset.launchDate ? approvedOn : asset.launchDate) < toDateString(now);
 }
 
 /** The days an ongoing approval can end on. It has to cover the launch, and lasts a year at most. */
-export function approvalWindow(launchDate: string | null, today = toDateString(new Date())): { first: string; usual: string; last: string } {
+export function approvalWindow(
+  launchDate: string | null,
+  today = toDateString(new Date()),
+): { first: string; usual: string; last: string } {
   const startsLater = launchDate !== null && launchDate > today;
   const start = new Date(`${startsLater ? launchDate : today}T20:00:00Z`);
   const plus = (days: number) => toDateString(addDays(start, days));

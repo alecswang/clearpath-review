@@ -11,7 +11,9 @@ describe("canView", () => {
   });
   it("limits marketers to their own work and lets reviewers see all", () => {
     expect(canView({ id: "maya", role: "marketer", affiliateId: null }, asset)).toBe(false);
-    expect(canView({ id: "maya", role: "marketer", affiliateId: null }, { submitterId: "maya", affiliateId: null })).toBe(true);
+    expect(
+      canView({ id: "maya", role: "marketer", affiliateId: null }, { submitterId: "maya", affiliateId: null }),
+    ).toBe(true);
     expect(canView({ id: "dana", role: "reviewer", affiliateId: null }, asset)).toBe(true);
   });
 });

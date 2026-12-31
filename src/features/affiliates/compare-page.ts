@@ -23,14 +23,25 @@ const EDGE_PUNCTUATION = /^[\s"'\u201c\u201d*\u2022-]+|[\s"'\u201c\u201d*.!?:;,]
 
 /** The words have to stand as their own sentence. "29.99% APR" doesn't contain "9.99% APR", and "No approval required" isn't "Approval required". */
 const hasSentence = (page: string, core: string) =>
-  findPhrase(page, core).some(({ start, end }) => /(?:^|[\n.!?:;|\u2022*\u2013\u2014-])[\s"'\u201c\u201d(*]*$/.test(page.slice(Math.max(0, start - 12), start)) && /^[\s"'\u201c\u201d)*]*(?:$|[\n.!?:;,|\u2022])/.test(page.slice(end, end + 12)));
+  findPhrase(page, core).some(
+    ({ start, end }) =>
+      /(?:^|[\n.!?:;|\u2022*\u2013\u2014-])[\s"'\u201c\u201d(*]*$/.test(page.slice(Math.max(0, start - 12), start)) &&
+      /^[\s"'\u201c\u201d)*]*(?:$|[\n.!?:;,|\u2022])/.test(page.slice(end, end + 12)),
+  );
 
 /**
  * Compares a live page with the approved copy.
  * A hash of the page can't do this, because a site's menus and footers are part of the page.
  * So every approved sentence has to be there, and anything extra goes through the code checks.
  */
-export function comparePage(page: string, approved: string, context: AssetContext, rules: Rule[], rates: RateSheetTerms, ratesAtApproval = rates): PageComparison {
+export function comparePage(
+  page: string,
+  approved: string,
+  context: AssetContext,
+  rules: Rule[],
+  rates: RateSheetTerms,
+  ratesAtApproval = rates,
+): PageComparison {
   const missing = sentences(approved)
     .map((s) => s.quote)
     .filter((quote) => {
@@ -63,7 +74,13 @@ function resembles(line: Set<string>, sentence: Set<string>): boolean {
 }
 
 /** The part of the page that holds the ad, without the menus and footers around it. `around` adds that many lines on each side. */
-function adOnPage(page: string, approved: string, missing: string[], violations: Pick<PageViolation, "quote">[], around = 0): (Line & { matters: boolean })[] {
+function adOnPage(
+  page: string,
+  approved: string,
+  missing: string[],
+  violations: Pick<PageViolation, "quote">[],
+  around = 0,
+): (Line & { matters: boolean })[] {
   const wanted = new Set(sentences(approved).map((s) => core(s.quote)));
   const quotes = violations.flatMap((v) => (v.quote ? [core(v.quote)] : [])).filter(Boolean);
   const rewritten = missing.map((m) => words(core(m)));
@@ -71,7 +88,11 @@ function adOnPage(page: string, approved: string, missing: string[], violations:
     const line = core(quote);
     const same = wanted.has(line);
     const has = same || quotes.length + rewritten.length === 0 ? new Set<string>() : words(line);
-    return { text: quote, differs: !same, matters: same || quotes.some((q) => line.includes(q)) || rewritten.some((r) => resembles(has, r)) };
+    return {
+      text: quote,
+      differs: !same,
+      matters: same || quotes.some((q) => line.includes(q)) || rewritten.some((r) => resembles(has, r)),
+    };
   });
   const first = lines.findIndex((l) => l.matters);
   if (first === -1) return [];
@@ -79,11 +100,18 @@ function adOnPage(page: string, approved: string, missing: string[], violations:
 }
 
 /** The approved wording and the page's own words, for reading next to each other. */
-export function sideBySide(page: string, approved: string, missing: string[], violations: Pick<PageViolation, "quote">[]): { approved: Line[]; page: Line[] } {
+export function sideBySide(
+  page: string,
+  approved: string,
+  missing: string[],
+  violations: Pick<PageViolation, "quote">[],
+): { approved: Line[]; page: Line[] } {
   const shown = adOnPage(page, approved, missing, violations);
   return {
     approved: sentences(approved).map(({ quote }) => ({ text: quote, differs: missing.includes(quote) })),
-    page: (shown.length > MOST_LINES ? shown.filter((l) => l.matters).slice(0, MOST_LINES) : shown).map(({ text, differs }) => ({ text, differs })),
+    page: (shown.length > MOST_LINES ? shown.filter((l) => l.matters).slice(0, MOST_LINES) : shown).map(
+      ({ text, differs }) => ({ text, differs }),
+    ),
   };
 }
 
@@ -91,9 +119,27 @@ export function sideBySide(page: string, approved: string, missing: string[], vi
  * Stands for exactly what's wrong with a page, including what it says instead of the approved words.
  * Two scans with the same key found the same thing, so a reviewer's answer to one covers the other.
  */
-export function issueKey(issue: { kind: string; summary: string; missing: string[]; violations: PageViolation[]; liveText: string | null }, approved: string): string {
-  const said = issue.kind === "changed" && issue.liveText ? adOnPage(issue.liveText, approved, issue.missing, issue.violations, issue.missing.length).map((l) => core(l.text)) : [];
-  return createHash("sha256").update(JSON.stringify([issue.kind, issue.summary, issue.missing, issue.violations.map((v) => [v.ruleId, v.quote]), said])).digest("hex");
+export function issueKey(
+  issue: { kind: string; summary: string; missing: string[]; violations: PageViolation[]; liveText: string | null },
+  approved: string,
+): string {
+  const said =
+    issue.kind === "changed" && issue.liveText
+      ? adOnPage(issue.liveText, approved, issue.missing, issue.violations, issue.missing.length).map((l) =>
+          core(l.text),
+        )
+      : [];
+  return createHash("sha256")
+    .update(
+      JSON.stringify([
+        issue.kind,
+        issue.summary,
+        issue.missing,
+        issue.violations.map((v) => [v.ruleId, v.quote]),
+        said,
+      ]),
+    )
+    .digest("hex");
 }
 
 /** True when the ad itself is still on the page. Standard wording, such as "We may earn a commission", can stay there for other reasons. */

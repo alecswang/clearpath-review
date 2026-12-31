@@ -14,7 +14,11 @@ export const PHONE = 640;
 export function placeCard(lit: Box | null, card: Size, screen: Size, press = lit): { left: number; top: number } {
   const maxLeft = screen.width - card.width - EDGE;
   const maxTop = screen.height - card.height - EDGE;
-  if (!lit) return { left: Math.round((screen.width - card.width) / 2), top: Math.max(EDGE, Math.round((screen.height - card.height) / 2)) };
+  if (!lit)
+    return {
+      left: Math.round((screen.width - card.width) / 2),
+      top: Math.max(EDGE, Math.round((screen.height - card.height) / 2)),
+    };
   if (screen.width < PHONE) {
     // The bottom is easiest to reach. The top is for controls that sit at the bottom themselves.
     const coveredAtBottom = press !== null && press.top + press.height > maxTop;
@@ -27,8 +31,14 @@ export function placeCard(lit: Box | null, card: Size, screen: Size, press = lit
   const left = lit.left - GAP - card.width;
   const below = lit.top + lit.height + GAP;
   const above = lit.top - GAP - card.height;
-  const beside = [right <= maxLeft && { left: right, top: fit(lit.top, maxTop) }, left >= EDGE && { left, top: fit(lit.top, maxTop) }];
-  const stacked = [below <= maxTop && { left: fit(lit.left, maxLeft), top: below }, above >= EDGE && { left: fit(lit.left, maxLeft), top: above }];
+  const beside = [
+    right <= maxLeft && { left: right, top: fit(lit.top, maxTop) },
+    left >= EDGE && { left, top: fit(lit.top, maxTop) },
+  ];
+  const stacked = [
+    below <= maxTop && { left: fit(lit.left, maxLeft), top: below },
+    above >= EDGE && { left: fit(lit.left, maxLeft), top: above },
+  ];
   const choices = lit.height < 120 ? [...stacked, ...beside] : [...beside, ...stacked];
   return choices.find((c) => c !== false) || { left: maxLeft, top: EDGE };
 }

@@ -2,78 +2,56 @@
   {
     "id": "loan-example",
     "title": "Representative example",
-    "products": [
-      "loan"
-    ],
+    "products": ["loan"],
     "useWhen": "The ad mentions a payment, a term or a finance charge.",
     "body": "Example: a {exampleAmount} loan with a {exampleMonths}-month term and a {exampleApr}% APR has {exampleMonths} monthly payments of {examplePayment}. APRs range from {aprMin}% to {aprMax}%. Your rate depends on your credit history and other factors."
   },
   {
     "id": "card-terms",
     "title": "Card terms line",
-    "products": [
-      "card"
-    ],
+    "products": ["card"],
     "useWhen": "The ad mentions a rate or a fee.",
     "body": "{aprMin}% to {aprMax}% variable APR, based on your creditworthiness. ${annualFee} annual fee."
   },
   {
     "id": "card-intro",
     "title": "Intro rate wording",
-    "products": [
-      "card"
-    ],
+    "products": ["card"],
     "useWhen": "The ad mentions the intro rate.",
     "body": "{introApr}% intro APR for {introMonths} months, then {aprMin}% to {aprMax}% variable APR. ${annualFee} annual fee."
   },
   {
     "id": "mortgage-example",
     "title": "Representative example",
-    "products": [
-      "mortgage"
-    ],
+    "products": ["mortgage"],
     "useWhen": "The ad mentions a down payment, a payment or a term.",
     "body": "Example: a {exampleAmount} loan with a {exampleYears}-year term and a {exampleApr}% APR has {exampleMonths} monthly payments of {examplePayment}. Taxes and insurance are not included, so your payment will be higher."
   },
   {
     "id": "mortgage-identifiers",
     "title": "Company identifiers",
-    "products": [
-      "mortgage"
-    ],
+    "products": ["mortgage"],
     "useWhen": "Every mortgage ad.",
     "body": "ClearPath Financial, NMLS #1234567. Equal Housing Lender. Prequalification is not a commitment to lend."
   },
   {
     "id": "prescreen-notice",
     "title": "Prescreen opt-out notice (short)",
-    "products": [
-      "loan",
-      "card",
-      "mortgage"
-    ],
+    "products": ["loan", "card", "mortgage"],
     "useWhen": "The audience is a prescreened list.",
     "body": "You can choose to stop receiving \"prescreened\" offers of credit from this and other companies by calling toll-free 1-888-567-8688. See PRESCREEN & OPT-OUT NOTICE below for more information about prescreened offers."
   },
   {
     "id": "affiliate-disclosure",
     "title": "Affiliate disclosure",
-    "products": [
-      "loan",
-      "card",
-      "mortgage"
-    ],
+    "products": ["loan", "card", "mortgage"],
     "useWhen": "An affiliate publishes the ad.",
     "body": "We may earn a commission if you apply through our link."
   },
   {
     "id": "approval",
     "title": "Approval limits",
-    "products": [
-      "loan",
-      "card",
-      "mortgage"
-    ],
+    "products": ["loan", "card", "mortgage"],
     "useWhen": "The ad invites people to apply.",
     "body": "Not all applicants will be approved. Terms apply."
   }

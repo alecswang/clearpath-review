@@ -5,7 +5,24 @@ import path from "node:path";
 import { eq, sql } from "drizzle-orm";
 import { db, type Transaction } from "@/db/client";
 import {
-  affiliates, assets, comments, decisions, disclosures, events, findings, issues, notifications, placements, prechecks, rateSheets, rules, samplePages, settings, uploads, users, versions,
+  affiliates,
+  assets,
+  comments,
+  decisions,
+  disclosures,
+  events,
+  findings,
+  issues,
+  notifications,
+  placements,
+  prechecks,
+  rateSheets,
+  rules,
+  samplePages,
+  settings,
+  uploads,
+  users,
+  versions,
 } from "@/db/schema";
 import { SYSTEM } from "@/features/audit/record";
 import { SAMPLE_PREFIX, scanPlacement } from "@/features/affiliates/scan";
@@ -29,13 +46,24 @@ const nameOf = (id: string) => PEOPLE.find((p) => p.id === id)!.name;
 /** The people, affiliates and banner image that the sample assets point to. Safe to run again. */
 async function prepareSamples(): Promise<void> {
   await db.insert(affiliates).values(AFFILIATES).onConflictDoNothing();
-  await db.insert(users).values(PEOPLE).onConflictDoUpdate({ target: users.id, set: { title: sql`excluded.title`, takesAds: sql`excluded.takes_ads` } });
+  await db
+    .insert(users)
+    .values(PEOPLE)
+    .onConflictDoUpdate({ target: users.id, set: { title: sql`excluded.title`, takesAds: sql`excluded.takes_ads` } });
   const data = await readFile(path.join(process.cwd(), "src/db/sample/spring-card-banner.png"));
   await ensureBucket();
   await saveFile(SAMPLE_IMAGE_ID, data, "image/png");
   await db
     .insert(uploads)
-    .values({ id: SAMPLE_IMAGE_ID, ownerId: "maya", storageKey: SAMPLE_IMAGE_ID, sha256: createHash("sha256").update(data).digest("hex"), fileName: "spring-card-banner.png", mimeType: "image/png", size: data.length })
+    .values({
+      id: SAMPLE_IMAGE_ID,
+      ownerId: "maya",
+      storageKey: SAMPLE_IMAGE_ID,
+      sha256: createHash("sha256").update(data).digest("hex"),
+      fileName: "spring-card-banner.png",
+      mimeType: "image/png",
+      size: data.length,
+    })
     .onConflictDoNothing();
 }
 
@@ -45,13 +73,35 @@ export async function resetSampleData(): Promise<void> {
   const placementIds = await db.transaction(async (tx) => {
     await tx.execute(sql`select pg_advisory_xact_lock(727)`);
     await tx.execute(sql`select set_config('clearpath.resetting', 'on', true)`);
-    for (const table of [notifications, issues, placements, comments, findings, prechecks, decisions, versions, assets, events, samplePages, rateSheets, rules, disclosures, settings]) {
+    for (const table of [
+      notifications,
+      issues,
+      placements,
+      comments,
+      findings,
+      prechecks,
+      decisions,
+      versions,
+      assets,
+      events,
+      samplePages,
+      rateSheets,
+      rules,
+      disclosures,
+      settings,
+    ]) {
       await tx.delete(table);
     }
     await tx.insert(settings).values({ id: 1 });
     await tx.insert(rules).values(STARTING_RULES);
     await tx.insert(disclosures).values(STARTING_DISCLOSURES);
-    await tx.insert(rateSheets).values((Object.keys(STARTING_RATES) as Product[]).map((product) => ({ product, version: 1, terms: STARTING_RATES[product] })));
+    await tx.insert(rateSheets).values(
+      (Object.keys(STARTING_RATES) as Product[]).map((product) => ({
+        product,
+        version: 1,
+        terms: STARTING_RATES[product],
+      })),
+    );
 
     const now = new Date();
     await addHistory(tx, now);
@@ -87,47 +137,154 @@ async function addSample(tx: Transaction, sample: SampleAsset, id: string, now: 
   const expiresAt = sample.expiresInDays ? toDateString(addDays(now, sample.expiresInDays)) : null;
 
   const base = {
-    id, title: sample.title, product: sample.product, channel: sample.channel, audience: sample.audience ?? ("general" as const),
-    affiliateId: person.affiliateId ?? null, submitterId: sample.submitter, launchDate, duration: USUAL_DURATION[sample.channel], isSample: true,
-    submittedAt: sentAt(1), roundStartedAt: latest, dueAt: dueDate(latest, launchDate, STARTING_TIMES), createdAt: sentAt(1),
+    id,
+    title: sample.title,
+    product: sample.product,
+    channel: sample.channel,
+    audience: sample.audience ?? ("general" as const),
+    affiliateId: person.affiliateId ?? null,
+    submitterId: sample.submitter,
+    launchDate,
+    duration: USUAL_DURATION[sample.channel],
+    isSample: true,
+    submittedAt: sentAt(1),
+    roundStartedAt: latest,
+    dueAt: dueDate(latest, launchDate, STARTING_TIMES),
+    createdAt: sentAt(1),
   };
   await tx.insert(assets).values({ ...base, status: "in_review" });
 
   for (const [index, body] of sample.versions.entries()) {
     const number = index + 1;
-    const fingerprint = await addVersion(tx, { assetId: id, number, body, sourceUrl: null, uploadId: sample.uploadId ?? null, changeNote: null, createdById: sample.submitter, submittedAt: sentAt(number) });
+    const fingerprint = await addVersion(tx, {
+      assetId: id,
+      number,
+      body,
+      sourceUrl: null,
+      uploadId: sample.uploadId ?? null,
+      changeNote: null,
+      createdById: sample.submitter,
+      submittedAt: sentAt(number),
+    });
     await tx.update(assets).set({ currentVersion: number }).where(eq(assets.id, id));
     await startPrecheck(tx, id, { waitForClaude: number === last && waiting });
-    await tx.insert(events).values({ assetId: id, actorId: person.id, actorName: person.name, type: number === 1 ? "submitted" : "resubmitted", summary: `Submitted version ${number}`, data: { version: number, fingerprint }, createdAt: sentAt(number) });
+    await tx.insert(events).values({
+      assetId: id,
+      actorId: person.id,
+      actorName: person.name,
+      type: number === 1 ? "submitted" : "resubmitted",
+      summary: `Submitted version ${number}`,
+      data: { version: number, fingerprint },
+      createdAt: sentAt(number),
+    });
 
     const isLast = number === last;
-    const type = !isLast ? "request_changes" : sample.status === "approved" ? "approve" : sample.status === "changes_requested" ? "request_changes" : sample.status === "rejected" ? "reject" : null;
+    const type = !isLast
+      ? "request_changes"
+      : sample.status === "approved"
+        ? "approve"
+        : sample.status === "changes_requested"
+          ? "request_changes"
+          : sample.status === "rejected"
+            ? "reject"
+            : null;
     if (!type || !sample.reviewer) continue;
     const when = isLast ? decidedAt! : new Date(sentAt(number).getTime() + 20 * HOUR);
     const note = type === "approve" ? null : (sample.feedback ?? null);
-    if (type !== "approve") await tx.update(findings).set({ status: "confirmed", handledById: sample.reviewer, handledAt: when }).where(eq(findings.assetId, id));
-    await tx.insert(decisions).values({ assetId: id, versionNumber: number, reviewerId: sample.reviewer, type, note, fingerprint, roundStartedAt: sentAt(number), createdAt: when });
-    const [eventType, verb] = { approve: ["approved", "Approved"], request_changes: ["changes_requested", "Requested changes to"], reject: ["rejected", "Rejected"] }[type];
-    await tx.insert(events).values({ assetId: id, actorId: sample.reviewer, actorName: nameOf(sample.reviewer), type: eventType, summary: `${verb} version ${number}`, data: { version: number, fingerprint, note }, createdAt: when });
+    if (type !== "approve")
+      await tx
+        .update(findings)
+        .set({ status: "confirmed", handledById: sample.reviewer, handledAt: when })
+        .where(eq(findings.assetId, id));
+    await tx.insert(decisions).values({
+      assetId: id,
+      versionNumber: number,
+      reviewerId: sample.reviewer,
+      type,
+      note,
+      fingerprint,
+      roundStartedAt: sentAt(number),
+      createdAt: when,
+    });
+    const [eventType, verb] = {
+      approve: ["approved", "Approved"],
+      request_changes: ["changes_requested", "Requested changes to"],
+      reject: ["rejected", "Rejected"],
+    }[type];
+    await tx.insert(events).values({
+      assetId: id,
+      actorId: sample.reviewer,
+      actorName: nameOf(sample.reviewer),
+      type: eventType,
+      summary: `${verb} version ${number}`,
+      data: { version: number, fingerprint, note },
+      createdAt: when,
+    });
   }
 
-  await tx.update(assets).set({
-    status: sample.status, reviewerId: sample.reviewer ?? null, decidedAt, expiresAt, approvedVersion: sample.status === "approved" ? last : null,
-  }).where(eq(assets.id, id));
+  await tx
+    .update(assets)
+    .set({
+      status: sample.status,
+      reviewerId: sample.reviewer ?? null,
+      decidedAt,
+      expiresAt,
+      approvedVersion: sample.status === "approved" ? last : null,
+    })
+    .where(eq(assets.id, id));
 
   if (sample.internalNote && sample.reviewer) {
-    await tx.insert(comments).values({ assetId: id, versionNumber: last, authorId: sample.reviewer, body: sample.internalNote, internal: true, createdAt: new Date(latest.getTime() + 2 * HOUR) });
+    await tx.insert(comments).values({
+      assetId: id,
+      versionNumber: last,
+      authorId: sample.reviewer,
+      body: sample.internalNote,
+      internal: true,
+      createdAt: new Date(latest.getTime() + 2 * HOUR),
+    });
   }
   if (sample.reply) {
-    await tx.insert(comments).values({ assetId: id, versionNumber: last, authorId: sample.submitter, body: sample.reply, needsReview: true, createdAt: latest });
-    await tx.insert(notifications).values({ userId: sample.reviewer!, text: `${person.name} commented on ${sample.title}`, href: `/assets/${id}`, createdAt: latest });
+    await tx.insert(comments).values({
+      assetId: id,
+      versionNumber: last,
+      authorId: sample.submitter,
+      body: sample.reply,
+      needsReview: true,
+      createdAt: latest,
+    });
+    await tx.insert(notifications).values({
+      userId: sample.reviewer!,
+      text: `${person.name} commented on ${sample.title}`,
+      href: `/assets/${id}`,
+      createdAt: latest,
+    });
   }
   if (sample.status === "changes_requested") {
-    await tx.insert(notifications).values({ userId: sample.submitter, text: `${sample.title}: needs changes`, href: `/assets/${id}`, createdAt: decidedAt! });
+    await tx.insert(notifications).values({
+      userId: sample.submitter,
+      text: `${sample.title}: needs changes`,
+      href: `/assets/${id}`,
+      createdAt: decidedAt!,
+    });
   }
   if (!sample.page || !person.affiliateId) return null;
-  await tx.insert(samplePages).values({ slug: sample.page.slug, siteName: AFFILIATES.find((a) => a.id === person.affiliateId)!.name, headline: sample.page.headline, approvedBody: sample.versions[last - 1], changedBody: sample.page.changedBody, showChanged: sample.page.showChanged });
-  const [placement] = await tx.insert(placements).values({ assetId: id, affiliateId: person.affiliateId, url: `${SAMPLE_PREFIX}${sample.page.slug}`, createdAt: decidedAt! }).returning({ id: placements.id });
+  await tx.insert(samplePages).values({
+    slug: sample.page.slug,
+    siteName: AFFILIATES.find((a) => a.id === person.affiliateId)!.name,
+    headline: sample.page.headline,
+    approvedBody: sample.versions[last - 1],
+    changedBody: sample.page.changedBody,
+    showChanged: sample.page.showChanged,
+  });
+  const [placement] = await tx
+    .insert(placements)
+    .values({
+      assetId: id,
+      affiliateId: person.affiliateId,
+      url: `${SAMPLE_PREFIX}${sample.page.slug}`,
+      createdAt: decidedAt!,
+    })
+    .returning({ id: placements.id });
   return placement.id;
 }
 
@@ -144,11 +301,33 @@ const AFFILIATE_LINE = "We earn a commission when you apply through our links.";
 /** Finished work from the last eight weeks, so the dashboard has something to measure. */
 async function addHistory(tx: Transaction, now: Date): Promise<void> {
   const random = repeatableRandom(11);
-  const pick = <T,>(items: readonly T[]) => items[Math.floor(random() * items.length)];
-  const topics = ["Holiday", "Back to school", "Moving day", "Tax season", "Welcome", "Weekend", "Small projects", "Road trip"];
-  const kinds: Record<Channel, string> = { email: "email", landing_page: "landing page", social: "post", display: "banner", direct_mail: "letter", sms: "text" };
+  const pick = <T>(items: readonly T[]) => items[Math.floor(random() * items.length)];
+  const topics = [
+    "Holiday",
+    "Back to school",
+    "Moving day",
+    "Tax season",
+    "Welcome",
+    "Weekend",
+    "Small projects",
+    "Road trip",
+  ];
+  const kinds: Record<Channel, string> = {
+    email: "email",
+    landing_page: "landing page",
+    social: "post",
+    display: "banner",
+    direct_mail: "letter",
+    sms: "text",
+  };
 
-  const rows = { assets: [] as (typeof assets.$inferInsert)[], versions: [] as (typeof versions.$inferInsert)[], findings: [] as (typeof findings.$inferInsert)[], decisions: [] as (typeof decisions.$inferInsert)[], events: [] as (typeof events.$inferInsert)[] };
+  const rows = {
+    assets: [] as (typeof assets.$inferInsert)[],
+    versions: [] as (typeof versions.$inferInsert)[],
+    findings: [] as (typeof findings.$inferInsert)[],
+    decisions: [] as (typeof decisions.$inferInsert)[],
+    events: [] as (typeof events.$inferInsert)[],
+  };
 
   for (let i = 0; i < HISTORY_COUNT; i += 1) {
     const id = `CP-${FIRST_NUMBER - HISTORY_COUNT + i}`;
@@ -173,25 +352,86 @@ async function addHistory(tx: Transaction, now: Date): Promise<void> {
     for (const [index, body] of (needsTwo ? [copy.flawed, clean] : [clean]).entries()) {
       const number = index + 1;
       const approve = !needsTwo || number === 2;
-      const fingerprint = createHash("sha256").update(JSON.stringify([body, ""])).digest("hex");
+      const fingerprint = createHash("sha256")
+        .update(JSON.stringify([body, ""]))
+        .digest("hex");
       roundStartedAt = new Date(clock);
       decidedAt = new Date(clock + (2 + random() * (approve ? 26 : 34)) * HOUR);
-      rows.versions.push({ assetId: id, number, body, createdById: submitter, submittedAt: roundStartedAt, fingerprint });
+      rows.versions.push({
+        assetId: id,
+        number,
+        body,
+        createdById: submitter,
+        submittedAt: roundStartedAt,
+        fingerprint,
+      });
       for (const f of runCodeChecks(body, context, STARTING_RULES, STARTING_RATES[product])) {
         const dismissed = approve || random() < 0.12;
-        rows.findings.push({ ...f, assetId: id, versionNumber: number, status: dismissed ? "dismissed" : "confirmed", dismissReason: dismissed ? "Covered elsewhere on the page" : null, handledById: reviewer, handledAt: decidedAt, createdAt: roundStartedAt });
+        rows.findings.push({
+          ...f,
+          assetId: id,
+          versionNumber: number,
+          status: dismissed ? "dismissed" : "confirmed",
+          dismissReason: dismissed ? "Covered elsewhere on the page" : null,
+          handledById: reviewer,
+          handledAt: decidedAt,
+          createdAt: roundStartedAt,
+        });
       }
-      rows.decisions.push({ assetId: id, versionNumber: number, reviewerId: reviewer, type: approve ? "approve" : "request_changes", note: approve ? null : "Please fix the findings marked on this version.", fingerprint, roundStartedAt, createdAt: decidedAt });
+      rows.decisions.push({
+        assetId: id,
+        versionNumber: number,
+        reviewerId: reviewer,
+        type: approve ? "approve" : "request_changes",
+        note: approve ? null : "Please fix the findings marked on this version.",
+        fingerprint,
+        roundStartedAt,
+        createdAt: decidedAt,
+      });
       rows.events.push(
-        { assetId: id, actorId: submitter, actorName: nameOf(submitter), type: number === 1 ? "submitted" : "resubmitted", summary: `Submitted version ${number}`, data: { version: number, fingerprint }, createdAt: roundStartedAt },
-        { assetId: id, actorId: reviewer, actorName: nameOf(reviewer), type: approve ? "approved" : "changes_requested", summary: `${approve ? "Approved" : "Requested changes to"} version ${number}`, data: { version: number, fingerprint }, createdAt: decidedAt },
+        {
+          assetId: id,
+          actorId: submitter,
+          actorName: nameOf(submitter),
+          type: number === 1 ? "submitted" : "resubmitted",
+          summary: `Submitted version ${number}`,
+          data: { version: number, fingerprint },
+          createdAt: roundStartedAt,
+        },
+        {
+          assetId: id,
+          actorId: reviewer,
+          actorName: nameOf(reviewer),
+          type: approve ? "approved" : "changes_requested",
+          summary: `${approve ? "Approved" : "Requested changes to"} version ${number}`,
+          data: { version: number, fingerprint },
+          createdAt: decidedAt,
+        },
       );
       clock = decidedAt.getTime() + (1 + random() * 8) * HOUR;
     }
     const last = needsTwo ? 2 : 1;
     rows.assets.push({
-      id, title, product, channel, audience: "general", submitterId: submitter, affiliateId, reviewerId: reviewer, status: "approved", launchDate: toDateString(addDays(submittedAt, 10)), duration: USUAL_DURATION[channel],
-      submittedAt, roundStartedAt, dueAt: dueDate(roundStartedAt, null, STARTING_TIMES), decidedAt, currentVersion: last, approvedVersion: last, expiresAt: USUAL_DURATION[channel] === "ongoing" ? toDateString(addDays(decidedAt, 180)) : null, isSample: true, createdAt: submittedAt,
+      id,
+      title,
+      product,
+      channel,
+      audience: "general",
+      submitterId: submitter,
+      affiliateId,
+      reviewerId: reviewer,
+      status: "approved",
+      launchDate: toDateString(addDays(submittedAt, 10)),
+      duration: USUAL_DURATION[channel],
+      submittedAt,
+      roundStartedAt,
+      dueAt: dueDate(roundStartedAt, null, STARTING_TIMES),
+      decidedAt,
+      currentVersion: last,
+      approvedVersion: last,
+      expiresAt: USUAL_DURATION[channel] === "ongoing" ? toDateString(addDays(decidedAt, 180)) : null,
+      isSample: true,
+      createdAt: submittedAt,
     });
   }
   await tx.insert(assets).values(rows.assets);

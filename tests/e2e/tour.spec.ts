@@ -1,9 +1,12 @@
-import { expect, test, type Locator, type Page } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
+import { test } from "./helpers";
 
 const card = (page: Page) => page.getByRole("complementary", { name: "Guided tour", includeHidden: true });
-const next = (page: Page, label: string) => card(page).getByRole("button", { name: label, includeHidden: true }).click();
+const next = (page: Page, label: string) =>
+  card(page).getByRole("button", { name: label, includeHidden: true }).click();
 
-const submittedId = (page: Page) => page.evaluate(() => JSON.parse(sessionStorage.getItem("clearpath-tour")!).assetId as string);
+const submittedId = (page: Page) =>
+  page.evaluate(() => JSON.parse(sessionStorage.getItem("clearpath-tour")!).assetId as string);
 const submittedRow = (page: Page, id: string) => page.locator(`[data-tour-row="${id}"]`).getByRole("link");
 
 /** Clicks like a person would: only once the control is on screen with nothing over it, and without scrolling to it. */
@@ -19,7 +22,10 @@ async function press(page: Page, control: Locator) {
   await page.mouse.click(at.x, at.y);
 }
 
-for (const [device, viewport] of Object.entries({ laptop: { width: 1280, height: 720 }, phone: { width: 390, height: 780 } })) {
+for (const [device, viewport] of Object.entries({
+  laptop: { width: 1280, height: 720 },
+  phone: { width: 390, height: 780 },
+})) {
   test(`the tour walks through the real app on a ${device}`, async ({ page }) => {
     await page.setViewportSize(viewport);
     await page.goto("/");
@@ -39,7 +45,10 @@ for (const [device, viewport] of Object.entries({ laptop: { width: 1280, height:
     await expect(card(page)).toContainText("Pick the next ad");
     await press(page, submittedRow(page, await submittedId(page)));
     await expect(card(page)).toContainText("Answer a finding");
-    await press(page, page.locator("[data-finding-card][data-status=open]").first().getByRole("button", { name: "Confirm" }));
+    await press(
+      page,
+      page.locator("[data-finding-card][data-status=open]").first().getByRole("button", { name: "Confirm" }),
+    );
     await expect(card(page)).toContainText("Send it back");
     await press(page, page.getByRole("button", { name: "Request changes" }));
     await expect(card(page)).toContainText("The message is already written");
@@ -52,7 +61,10 @@ for (const [device, viewport] of Object.entries({ laptop: { width: 1280, height:
     await press(page, page.locator("[data-tour=page-top]").first().getByRole("button", { name: "Check now" }));
     await next(page, "Open the rate sheet");
 
-    await page.locator("[data-tour=rates-loan]").getByLabel(/Lowest APR/).fill("9.77");
+    await page
+      .locator("[data-tour=rates-loan]")
+      .getByLabel(/Lowest APR/)
+      .fill("9.77");
     await press(page, page.locator("[data-tour=rates-loan]").getByRole("button", { name: "Preview the change" }));
     await expect(card(page)).toContainText("See which ads it affects");
     await press(page, page.getByRole("button", { name: "Cancel" }));
@@ -128,7 +140,10 @@ test("the tour survives closed dialogs, double clicks and stray clicks", async (
   await card(page).getByRole("button", { name: "Open the rate sheet" }).dblclick();
   await expectAt(page, "Try a rate change", /tab=rates$/, "Priya");
   await page.mouse.click(5, 5);
-  await page.locator("[data-tour=rates-loan]").getByLabel(/Lowest APR/).fill("9.77");
+  await page
+    .locator("[data-tour=rates-loan]")
+    .getByLabel(/Lowest APR/)
+    .fill("9.77");
   await press(page, page.locator("[data-tour=rates-loan]").getByRole("button", { name: "Preview the change" }));
   await expectAt(page, "See which ads it affects", /tab=rates$/);
   await card(page).getByRole("button", { name: "Back", includeHidden: true }).click();
@@ -153,7 +168,10 @@ test("closing the message without sending returns to the step before", async ({ 
   await next(page, "Skip this part");
   await next(page, "Open the queue");
   await press(page, page.locator("[data-tour-row] a").first());
-  await press(page, page.locator("[data-finding-card][data-status=open]").first().getByRole("button", { name: "Confirm" }));
+  await press(
+    page,
+    page.locator("[data-finding-card][data-status=open]").first().getByRole("button", { name: "Confirm" }),
+  );
   await press(page, page.getByRole("button", { name: "Request changes" }));
   await expect(card(page)).toContainText("The message is already written");
   await page.getByRole("dialog").getByRole("button", { name: "Cancel" }).click();
@@ -167,7 +185,9 @@ test("a page opened before a new release asks for a reload, and the tour then wo
   // Sends an action ID the server doesn't know, as a page from an older release would.
   await page.route("**/*", (route) => {
     const headers = route.request().headers();
-    return headers["next-action"] ? route.continue({ headers: { ...headers, "next-action": "0".repeat(42) } }) : route.continue();
+    return headers["next-action"]
+      ? route.continue({ headers: { ...headers, "next-action": "0".repeat(42) } })
+      : route.continue();
   });
   await page.getByRole("button", { name: "Take the 3-minute tour" }).click();
   await next(page, "Start as Maya, a marketer");

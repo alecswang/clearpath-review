@@ -20,7 +20,15 @@ interface CommentView {
   age: string;
 }
 
-export function Comments({ assetId, comments, reviewing }: { assetId: string; comments: CommentView[]; reviewing: boolean }) {
+export function Comments({
+  assetId,
+  comments,
+  reviewing,
+}: {
+  assetId: string;
+  comments: CommentView[];
+  reviewing: boolean;
+}) {
   const { busy, run } = useAction();
   const [body, setBody] = useState("");
   const [internal, setInternal] = useState(false);
@@ -29,15 +37,24 @@ export function Comments({ assetId, comments, reviewing }: { assetId: string; co
     <Card id="comments" className="scroll-mt-20">
       <div className="flex items-center justify-between gap-2 border-b border-line px-4 py-3">
         <h2 className="font-bold">Comments</h2>
-        {unread.length > 0 && <Button size="small" busy={busy} onClick={() => run(() => markRepliesRead(assetId, unread))}>Mark replies read</Button>}
+        {unread.length > 0 && (
+          <Button size="small" busy={busy} onClick={() => run(() => markRepliesRead(assetId, unread))}>
+            Mark replies read
+          </Button>
+        )}
       </div>
       {comments.length > 0 && (
         <ul className="divide-y divide-line">
           {comments.map((c) => (
             <li key={c.id} className={cn("px-4 py-3", c.internal && "bg-medium-soft/40")}>
               <p className="flex flex-wrap items-center gap-2 text-[0.8125rem]">
-                <span className="font-semibold">{c.author}</span><span className="text-muted">{c.age}</span>
-                {c.internal && <Badge tone="medium"><Lock className="size-3" aria-hidden /> Internal</Badge>}
+                <span className="font-semibold">{c.author}</span>
+                <span className="text-muted">{c.age}</span>
+                {c.internal && (
+                  <Badge tone="medium">
+                    <Lock className="size-3" aria-hidden /> Internal
+                  </Badge>
+                )}
                 {reviewing && c.needsReview && <Badge tone="accent">Unread</Badge>}
               </p>
               <p className="mt-0.5 text-sm break-words whitespace-pre-wrap">{c.body}</p>
@@ -46,13 +63,49 @@ export function Comments({ assetId, comments, reviewing }: { assetId: string; co
         </ul>
       )}
       <Saving when={busy}>
-      <form className="p-4" onSubmit={(e) => { e.preventDefault(); run(() => addComment({ assetId, body, internal, seen: unread }), () => { setBody(""); setInternal(false); }); }}>
-        <Textarea aria-label="Comment" rows={2} maxLength={4000} placeholder={internal ? "Only reviewers will see this" : reviewing ? "Write to the submitter" : "Write to the reviewer"} value={body} onChange={(e) => setBody(e.target.value)} />
-        <div className="mt-2 flex items-center justify-between gap-2">
-          {reviewing ? <label className="flex cursor-pointer items-center gap-2 text-sm"><input type="checkbox" className="size-4 accent-accent" checked={internal} disabled={busy} onChange={(e) => setInternal(e.target.checked)} /> Internal note</label> : <span />}
-          <Button type="submit" size="small" busy={busy} disabled={!body.trim()}>{internal ? "Save note" : "Comment"}</Button>
-        </div>
-      </form>
+        <form
+          className="p-4"
+          onSubmit={(e) => {
+            e.preventDefault();
+            run(
+              () => addComment({ assetId, body, internal, seen: unread }),
+              () => {
+                setBody("");
+                setInternal(false);
+              },
+            );
+          }}
+        >
+          <Textarea
+            aria-label="Comment"
+            rows={2}
+            maxLength={4000}
+            placeholder={
+              internal ? "Only reviewers will see this" : reviewing ? "Write to the submitter" : "Write to the reviewer"
+            }
+            value={body}
+            onChange={(e) => setBody(e.target.value)}
+          />
+          <div className="mt-2 flex items-center justify-between gap-2">
+            {reviewing ? (
+              <label className="flex cursor-pointer items-center gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  className="size-4 accent-accent"
+                  checked={internal}
+                  disabled={busy}
+                  onChange={(e) => setInternal(e.target.checked)}
+                />{" "}
+                Internal note
+              </label>
+            ) : (
+              <span />
+            )}
+            <Button type="submit" size="small" busy={busy} disabled={!body.trim()}>
+              {internal ? "Save note" : "Comment"}
+            </Button>
+          </div>
+        </form>
       </Saving>
     </Card>
   );

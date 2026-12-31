@@ -21,7 +21,13 @@ export type AssetRow = typeof assets.$inferSelect;
 
 /** How long reviews may take right now. */
 export async function reviewTimes(reader: Pick<Transaction, "select"> = db): Promise<ReviewTimes> {
-  const [times] = await reader.select({ reviewDays: settings.reviewDays, reopenedDays: settings.reopenedDays, shortestHours: settings.shortestHours }).from(settings);
+  const [times] = await reader
+    .select({
+      reviewDays: settings.reviewDays,
+      reopenedDays: settings.reopenedDays,
+      shortestHours: settings.shortestHours,
+    })
+    .from(settings);
   return times;
 }
 
@@ -31,11 +37,19 @@ export async function holdRules(tx: Transaction): Promise<void> {
 }
 
 /** Locks the asset. If the person's screen is out of date, stops with a clear message. */
-export async function lockAsset(tx: Transaction, assetId: string, expectedRev?: number, viewer?: Parameters<typeof canView>[0]): Promise<AssetRow> {
+export async function lockAsset(
+  tx: Transaction,
+  assetId: string,
+  expectedRev?: number,
+  viewer?: Parameters<typeof canView>[0],
+): Promise<AssetRow> {
   const [asset] = await tx.select().from(assets).where(eq(assets.id, assetId)).for("update");
   if (!asset || (viewer && !canView(viewer, asset))) throw new UserError("That ad doesn't exist.");
   if (expectedRev !== undefined && asset.rev !== expectedRev) {
-    throw new StaleError(`Someone changed this ad while you had it open. It's now marked "${STATUS_LABEL[asset.status]}", and nothing you did was saved.`, asset.status !== "in_review");
+    throw new StaleError(
+      `Someone changed this ad while you had it open. It's now marked "${STATUS_LABEL[asset.status]}", and nothing you did was saved.`,
+      asset.status !== "in_review",
+    );
   }
   return asset;
 }
@@ -49,12 +63,18 @@ export async function moveAsset(
   event: { actor: Actor; type: EventType; summary: string; data?: Record<string, unknown> },
 ): Promise<void> {
   if (!canMove(asset.status, to)) throw new UserError("That step isn't possible from the ad's current status.");
-  await tx.update(assets).set({ ...change, status: to, rev: asset.rev + 1 }).where(eq(assets.id, asset.id));
+  await tx
+    .update(assets)
+    .set({ ...change, status: to, rev: asset.rev + 1 })
+    .where(eq(assets.id, asset.id));
   await record(tx, { ...event, assetId: asset.id, data: { from: asset.status, to, ...event.data } });
 }
 
 export async function reviewerIds(tx: Transaction): Promise<string[]> {
-  const rows = await tx.select({ id: users.id }).from(users).where(inArray(users.role, ["reviewer", "lead"]));
+  const rows = await tx
+    .select({ id: users.id })
+    .from(users)
+    .where(inArray(users.role, ["reviewer", "lead"]));
   return rows.map((r) => r.id);
 }
 
@@ -65,12 +85,23 @@ async function fingerprintOf(tx: Transaction, body: string, uploadId: string | n
     if (!upload) throw new UserError("The uploaded file is missing. Upload it again.");
     file = upload.sha256;
   }
-  return createHash("sha256").update(JSON.stringify([body, file])).digest("hex");
+  return createHash("sha256")
+    .update(JSON.stringify([body, file]))
+    .digest("hex");
 }
 
 export async function addVersion(
   tx: Transaction,
-  input: { assetId: string; number: number; body: string; sourceUrl: string | null; uploadId: string | null; changeNote: string | null; createdById: string; submittedAt?: Date },
+  input: {
+    assetId: string;
+    number: number;
+    body: string;
+    sourceUrl: string | null;
+    uploadId: string | null;
+    changeNote: string | null;
+    createdById: string;
+    submittedAt?: Date;
+  },
 ): Promise<string> {
   const fingerprint = await fingerprintOf(tx, input.body, input.uploadId);
   await tx.insert(versions).values({ ...input, fingerprint });
@@ -117,9 +148,29 @@ export async function createAsset(
     roundStartedAt: now,
     dueAt: dueDate(now, input.launchDate, await reviewTimes(tx)),
   });
-  const fingerprint = await addVersion(tx, { assetId: id, number: 1, body: input.body, sourceUrl: input.sourceUrl, uploadId: input.uploadId, changeNote: null, createdById: submitter.id });
-  await startPrecheck(tx, id, options.imported ? { waitForClaude: false, reason: "Imported. Run the pre-check from the queue." } : { waitForClaude: true });
-  await record(tx, { actor: submitter, type: options.imported ? "imported" : "submitted", assetId: id, summary: options.imported ? "Imported from a CSV file" : "Submitted version 1", data: { version: 1, fingerprint } });
+  const fingerprint = await addVersion(tx, {
+    assetId: id,
+    number: 1,
+    body: input.body,
+    sourceUrl: input.sourceUrl,
+    uploadId: input.uploadId,
+    changeNote: null,
+    createdById: submitter.id,
+  });
+  await startPrecheck(
+    tx,
+    id,
+    options.imported
+      ? { waitForClaude: false, reason: "Imported. Run the pre-check from the queue." }
+      : { waitForClaude: true },
+  );
+  await record(tx, {
+    actor: submitter,
+    type: options.imported ? "imported" : "submitted",
+    assetId: id,
+    summary: options.imported ? "Imported from a CSV file" : "Submitted version 1",
+    data: { version: 1, fingerprint },
+  });
   if (reviewer) await recordAssignment(tx, id, reviewer);
   return { id, reviewerId: reviewer?.id ?? null };
 }
@@ -127,32 +178,73 @@ export async function createAsset(
 export async function createNextVersion(
   tx: Transaction,
   asset: AssetRow,
-  { launchDate, rushReason, ...input }: { rushReason: string | null; body: string; sourceUrl: string | null; uploadId: string | null; changeNote: string | null; launchDate: string | null },
+  {
+    launchDate,
+    rushReason,
+    ...input
+  }: {
+    rushReason: string | null;
+    body: string;
+    sourceUrl: string | null;
+    uploadId: string | null;
+    changeNote: string | null;
+    launchDate: string | null;
+  },
   actor: { id: string; name: string },
 ): Promise<void> {
-  if (asset.status !== "changes_requested") throw new UserError("You can send a new version once a reviewer asks for changes.");
-  const [previous] = await tx.select().from(versions).where(and(eq(versions.assetId, asset.id), eq(versions.number, asset.currentVersion)));
+  if (asset.status !== "changes_requested")
+    throw new UserError("You can send a new version once a reviewer asks for changes.");
+  const [previous] = await tx
+    .select()
+    .from(versions)
+    .where(and(eq(versions.assetId, asset.id), eq(versions.number, asset.currentVersion)));
   const number = asset.currentVersion + 1;
   const now = new Date();
   const fingerprint = await addVersion(tx, { ...input, assetId: asset.id, number, createdById: actor.id });
-  if (fingerprint === previous.fingerprint && launchDate === asset.launchDate) throw new UserError("Nothing changed since the last version. Edit the copy before you resubmit.");
+  if (fingerprint === previous.fingerprint && launchDate === asset.launchDate)
+    throw new UserError("Nothing changed since the last version. Edit the copy before you resubmit.");
   const times = await reviewTimes(tx);
   const reviewer = await keepOrPickReviewer(tx, asset);
   await moveAsset(
     tx,
     asset,
     "in_review",
-    { reviewerId: reviewer?.id ?? null, rushReason: launchDate && isRush(launchDate, times.reviewDays, now) ? rushReason : null, currentVersion: number, roundStartedAt: now, launchDate, dueAt: dueDate(now, launchDate, times), decidedAt: null, reopenedReason: null },
-    { actor, type: "resubmitted", summary: `Submitted version ${number}${launchDate && launchDate !== asset.launchDate ? `, launching ${formatDate(launchDate)}` : ""}`, data: { version: number, fingerprint } },
+    {
+      reviewerId: reviewer?.id ?? null,
+      rushReason: launchDate && isRush(launchDate, times.reviewDays, now) ? rushReason : null,
+      currentVersion: number,
+      roundStartedAt: now,
+      launchDate,
+      dueAt: dueDate(now, launchDate, times),
+      decidedAt: null,
+      reopenedReason: null,
+    },
+    {
+      actor,
+      type: "resubmitted",
+      summary: `Submitted version ${number}${launchDate && launchDate !== asset.launchDate ? `, launching ${formatDate(launchDate)}` : ""}`,
+      data: { version: number, fingerprint },
+    },
   );
   if (reviewer && reviewer.id !== asset.reviewerId) await recordAssignment(tx, asset.id, reviewer);
   await startPrecheck(tx, asset.id, { waitForClaude: true });
-  await notify(tx, reviewer ? [reviewer.id] : await reviewerIds(tx), `${asset.title}: version ${number} is ready to review`, `/assets/${asset.id}`);
+  await notify(
+    tx,
+    reviewer ? [reviewer.id] : await reviewerIds(tx),
+    `${asset.title}: version ${number} is ready to review`,
+    `/assets/${asset.id}`,
+  );
 }
 
 export async function readReviewState(tx: Transaction, asset: AssetRow) {
-  const current = await tx.select().from(findings).where(and(eq(findings.assetId, asset.id), eq(findings.versionNumber, asset.currentVersion)));
-  const waiting = await tx.select({ id: comments.id }).from(comments).where(and(eq(comments.assetId, asset.id), eq(comments.needsReview, true)));
+  const current = await tx
+    .select()
+    .from(findings)
+    .where(and(eq(findings.assetId, asset.id), eq(findings.versionNumber, asset.currentVersion)));
+  const waiting = await tx
+    .select({ id: comments.id })
+    .from(comments)
+    .where(and(eq(comments.assetId, asset.id), eq(comments.needsReview, true)));
   const check = (await precheckStates([asset.id], tx)).get(asset.id);
   return {
     status: asset.status,
@@ -189,14 +281,29 @@ async function saveDecision(
   tx: Transaction,
   asset: AssetRow,
   reviewer: { id: string; name: string },
-  input: { type: DecisionType; note: string | null; use: ApprovedUse | null; reviewerEdited: boolean; inGroup?: boolean },
+  input: {
+    type: DecisionType;
+    note: string | null;
+    use: ApprovedUse | null;
+    reviewerEdited: boolean;
+    inGroup?: boolean;
+  },
 ): Promise<void> {
   if (input.use?.duration === "ongoing") {
     const { first, last } = approvalWindow(asset.launchDate);
-    if (input.use.expiresAt < first) throw new UserError(asset.launchDate === first ? `This ad launches ${formatDate(first)}. Choose that day or later.` : "The last day has to be after today.");
-    if (input.use.expiresAt > last) throw new UserError(`An approval can last up to a year. Choose ${formatDate(last)} or earlier.`);
+    if (input.use.expiresAt < first)
+      throw new UserError(
+        asset.launchDate === first
+          ? `This ad launches ${formatDate(first)}. Choose that day or later.`
+          : "The last day has to be after today.",
+      );
+    if (input.use.expiresAt > last)
+      throw new UserError(`An approval can last up to a year. Choose ${formatDate(last)} or earlier.`);
   }
-  const [version] = await tx.select().from(versions).where(and(eq(versions.assetId, asset.id), eq(versions.number, asset.currentVersion)));
+  const [version] = await tx
+    .select()
+    .from(versions)
+    .where(and(eq(versions.assetId, asset.id), eq(versions.number, asset.currentVersion)));
   const now = new Date();
   await tx.insert(decisions).values({
     assetId: asset.id,
@@ -223,9 +330,20 @@ async function saveDecision(
       reviewerId: reviewer.id,
       decidedAt: now,
       reopenedReason: null,
-      ...(input.type === "approve" ? { approvedVersion: version.number, duration: input.use?.duration, expiresAt: input.use?.duration === "ongoing" ? input.use.expiresAt : null } : {}),
+      ...(input.type === "approve"
+        ? {
+            approvedVersion: version.number,
+            duration: input.use?.duration,
+            expiresAt: input.use?.duration === "ongoing" ? input.use.expiresAt : null,
+          }
+        : {}),
     },
-    { actor: reviewer, type: DECISION_EVENT[input.type], summary, data: { version: version.number, fingerprint: version.fingerprint, note: input.note } },
+    {
+      actor: reviewer,
+      type: DECISION_EVENT[input.type],
+      summary,
+      data: { version: version.number, fingerprint: version.fingerprint, note: input.note },
+    },
   );
   const outcome = {
     approve: input.reviewerEdited ? "approved with a reviewer's edits" : "approved",
@@ -247,40 +365,92 @@ export async function editAndApprove(
   const state = await readReviewState(tx, asset);
   if (state.mode === "running") throw new StaleError("The pre-check is still running.");
   if (state.repliesToRead) throw new StaleError("Read the submitter's replies first.");
-  const [version] = await tx.select().from(versions).where(and(eq(versions.assetId, asset.id), eq(versions.number, asset.currentVersion)));
-  if (version.uploadId) throw new UserError("This ad is a file, so its words can't be edited here. Request changes instead.");
+  const [version] = await tx
+    .select()
+    .from(versions)
+    .where(and(eq(versions.assetId, asset.id), eq(versions.number, asset.currentVersion)));
+  if (version.uploadId)
+    throw new UserError("This ad is a file, so its words can't be edited here. Request changes instead.");
   if (version.body === input.body) throw new UserError("You didn't change the copy. Use Approve instead.");
 
   const book = await loadRulebook(asset.product, tx);
   const dismissed = state.findings.filter((f) => f.status === "dismissed");
-  const fromCode = runCodeChecks(input.body, contextOf(asset), book.rules, book.rates).filter((f) => (f.severity === "high" || state.findings.some((c) => c.status === "confirmed" && c.ruleId === f.ruleId && c.quote?.toLowerCase() === f.quote?.toLowerCase())) && !dismissed.some((d) => sameProblem(d, f)));
-  const carried = state.findings.filter((f) => stillBlocksAfterEdit({ ...f, stillInCopy: f.quote !== null && locateQuote(input.body, f.quote) !== null }));
+  const fromCode = runCodeChecks(input.body, contextOf(asset), book.rules, book.rates).filter(
+    (f) =>
+      (f.severity === "high" ||
+        state.findings.some(
+          (c) => c.status === "confirmed" && c.ruleId === f.ruleId && c.quote?.toLowerCase() === f.quote?.toLowerCase(),
+        )) &&
+      !dismissed.some((d) => sameProblem(d, f)),
+  );
+  const carried = state.findings.filter((f) =>
+    stillBlocksAfterEdit({ ...f, stillInCopy: f.quote !== null && locateQuote(input.body, f.quote) !== null }),
+  );
   const problems = [...fromCode, ...carried];
-  if (problems.length) throw new UserError(`Your edit isn't saved yet. Still to fix: ${problems.map((p) => p.explanation).join(" ")}`);
+  if (problems.length)
+    throw new UserError(`Your edit isn't saved yet. Still to fix: ${problems.map((p) => p.explanation).join(" ")}`);
 
   const number = asset.currentVersion + 1;
-  await addVersion(tx, { assetId: asset.id, number, body: input.body, sourceUrl: version.sourceUrl, uploadId: null, changeNote: "Edited by the reviewer", createdById: reviewer.id });
+  await addVersion(tx, {
+    assetId: asset.id,
+    number,
+    body: input.body,
+    sourceUrl: version.sourceUrl,
+    uploadId: null,
+    changeNote: "Edited by the reviewer",
+    createdById: reviewer.id,
+  });
   await tx.update(assets).set({ currentVersion: number }).where(eq(assets.id, asset.id));
   await startPrecheck(tx, asset.id, { waitForClaude: false, reason: "The reviewer edited this version by hand." });
   // The reviewer has just answered these by editing, so they don't carry on to the approved version.
-  await tx.delete(findings).where(and(eq(findings.assetId, asset.id), eq(findings.versionNumber, number), eq(findings.carriedOver, true), sql`${findings.source} <> 'code'`, sql`${findings.quote} is null`));
+  await tx
+    .delete(findings)
+    .where(
+      and(
+        eq(findings.assetId, asset.id),
+        eq(findings.versionNumber, number),
+        eq(findings.carriedOver, true),
+        sql`${findings.source} <> 'code'`,
+        sql`${findings.quote} is null`,
+      ),
+    );
   await refreshRisk(tx, asset.id);
-  await saveDecision(tx, { ...asset, currentVersion: number }, reviewer, { type: "approve", note: input.note, use: input.use, reviewerEdited: true });
+  await saveDecision(tx, { ...asset, currentVersion: number }, reviewer, {
+    type: "approve",
+    note: input.note,
+    use: input.use,
+    reviewerEdited: true,
+  });
 }
 
 /** Sends an approved asset back to the queue, for example after a rate change. */
 export async function reopenAsset(tx: Transaction, asset: AssetRow, actor: Actor, reason: string): Promise<void> {
-  if (asset.status !== "approved") throw new StaleError("This ad isn't approved anymore, so there's nothing to send back.");
+  if (asset.status !== "approved")
+    throw new StaleError("This ad isn't approved anymore, so there's nothing to send back.");
   const now = new Date();
   const reviewer = await keepOrPickReviewer(tx, asset);
   await moveAsset(
     tx,
     asset,
     "in_review",
-    { reviewerId: reviewer?.id ?? null, reopenedReason: reason, roundStartedAt: now, dueAt: addBusinessDays(now, (await reviewTimes(tx)).reopenedDays), decidedAt: null },
+    {
+      reviewerId: reviewer?.id ?? null,
+      reopenedReason: reason,
+      roundStartedAt: now,
+      dueAt: addBusinessDays(now, (await reviewTimes(tx)).reopenedDays),
+      decidedAt: null,
+    },
     { actor, type: "reopened", summary: `Sent back to the queue. ${reason}` },
   );
   if (reviewer && reviewer.id !== asset.reviewerId) await recordAssignment(tx, asset.id, reviewer);
-  await startPrecheck(tx, asset.id, { waitForClaude: false, reason: "Reopened. Run the pre-check again if the copy changes." });
-  await notify(tx, [asset.submitterId, ...(reviewer ? [reviewer.id] : await reviewerIds(tx))], `${asset.title}: back in the queue. ${reason}`, `/assets/${asset.id}`);
+  await startPrecheck(tx, asset.id, {
+    waitForClaude: false,
+    reason: "Reopened. Run the pre-check again if the copy changes.",
+  });
+  await notify(
+    tx,
+    [asset.submitterId, ...(reviewer ? [reviewer.id] : await reviewerIds(tx))],
+    `${asset.title}: back in the queue. ${reason}`,
+    `/assets/${asset.id}`,
+  );
 }

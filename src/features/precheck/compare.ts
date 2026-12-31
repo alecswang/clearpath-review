@@ -20,13 +20,15 @@ const sameQuote = (a: { quote: string | null }, b: { quote: string | null }) => 
  * so new wording means the problem changed, such as a second missing notice. Claude's wording varies, so its quote decides.
  */
 export const sameProblem = (dismissed: FindingDraft, now: FindingDraft) =>
-  dismissed.ruleId === now.ruleId && sameQuote(dismissed, now) && (now.source !== "code" || dismissed.explanation === now.explanation);
+  dismissed.ruleId === now.ruleId &&
+  sameQuote(dismissed, now) &&
+  (now.source !== "code" || dismissed.explanation === now.explanation);
 
 /** Pairs findings about the same problem. Exact quotes pair first, then any left under the same rule. */
-export function pairFindings<A extends { ruleId: string; quote: string | null }, B extends { ruleId: string; quote: string | null }>(
-  earlier: A[],
-  current: B[],
-): Map<B, A> {
+function pairFindings<
+  A extends { ruleId: string; quote: string | null },
+  B extends { ruleId: string; quote: string | null },
+>(earlier: A[], current: B[]): Map<B, A> {
   const pairs = new Map<B, A>();
   const left = new Set(earlier);
   for (const matches of [sameQuote, () => true]) {
@@ -49,7 +51,12 @@ export function pairFindings<A extends { ruleId: string; quote: string | null },
  * - A finding from Claude or a reviewer isn't dropped just because it wasn't reported again.
  *   It stays while its words are still in the copy.
  */
-export function mergeFindings(earlier: EarlierFinding[], drafts: FindingDraft[], text: string, claudeRan: boolean): MergedFinding[] {
+export function mergeFindings(
+  earlier: EarlierFinding[],
+  drafts: FindingDraft[],
+  text: string,
+  claudeRan: boolean,
+): MergedFinding[] {
   const pairs = pairFindings(earlier, drafts);
   const paired = new Set(pairs.values());
 
@@ -69,7 +76,15 @@ export function mergeFindings(earlier: EarlierFinding[], drafts: FindingDraft[],
     const place = item.quote ? locateQuote(text, item.quote) : null;
     const stillApplies = item.quote ? place !== null || item.fromImage : keepsWithoutQuote(item.source, claudeRan);
     if (!stillApplies) continue;
-    merged.push({ ...item, quote: place?.quote ?? item.quote, start: place?.start ?? null, end: place?.end ?? null, status: "open", dismissReason: null, carriedOver: true });
+    merged.push({
+      ...item,
+      quote: place?.quote ?? item.quote,
+      start: place?.start ?? null,
+      end: place?.end ?? null,
+      status: "open",
+      dismissReason: null,
+      carriedOver: true,
+    });
   }
   return merged;
 }

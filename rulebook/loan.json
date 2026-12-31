@@ -4,9 +4,7 @@
     "title": "Rates are stated as an APR",
     "problem": "Rate isn't called an APR",
     "description": "A stated borrowing rate must be called an annual percentage rate. ClearPath accepts the abbreviation \"APR\".",
-    "products": [
-      "loan"
-    ],
+    "products": ["loan"],
     "scope": "all",
     "kind": "code",
     "checkName": "apr_label",
@@ -24,9 +22,7 @@
     "title": "Payment details come with full terms",
     "problem": "Payment details missing or wrong",
     "description": "A payment amount, number of payments, repayment period or finance charge amount means the ad must also state the repayment terms and the APR. An APR alone doesn't trigger this.",
-    "products": [
-      "loan"
-    ],
+    "products": ["loan"],
     "scope": "all",
     "kind": "code",
     "checkName": "trigger_terms_closed_end",

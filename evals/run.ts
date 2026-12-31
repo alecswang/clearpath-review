@@ -22,16 +22,26 @@ async function check(ad: LabeledAd, withClaude: boolean): Promise<Result> {
   if (!withClaude) return { ad, code, all: code, error: null };
   try {
     const file = ad.image ? { data: await readFile(ad.image), mimeType: "image/png" as const } : null;
-    const { answer } = await runClaudeChecks({ text: ad.text, context: ad.context, rules, rates, codeFindings: code, file });
+    const { answer } = await runClaudeChecks({
+      text: ad.text,
+      context: ad.context,
+      rules,
+      rates,
+      codeFindings: code,
+      file,
+    });
     return { ad, code, all: [...code, ...toFindings(answer, ad.text, ad.context, rules, code)], error: null };
   } catch (error) {
     return { ad, code, all: code, error: error instanceof Error ? error.message : String(error) };
   }
 }
 
-const found = (ad: LabeledAd, findings: FindingDraft[]) => ad.expect.filter((id) => findings.some((f) => f.ruleId === id));
-const missed = (ad: LabeledAd, findings: FindingDraft[]) => ad.expect.filter((id) => !findings.some((f) => f.ruleId === id));
-const extra = (ad: LabeledAd, findings: FindingDraft[]) => [...new Set(findings.map((f) => f.ruleId))].filter((id) => !ad.expect.includes(id) && !ad.allow?.includes(id));
+const found = (ad: LabeledAd, findings: FindingDraft[]) =>
+  ad.expect.filter((id) => findings.some((f) => f.ruleId === id));
+const missed = (ad: LabeledAd, findings: FindingDraft[]) =>
+  ad.expect.filter((id) => !findings.some((f) => f.ruleId === id));
+const extra = (ad: LabeledAd, findings: FindingDraft[]) =>
+  [...new Set(findings.map((f) => f.ruleId))].filter((id) => !ad.expect.includes(id) && !ad.allow?.includes(id));
 
 function score(results: Result[], pick: (r: Result) => FindingDraft[]) {
   const expected = results.reduce((n, r) => n + r.ad.expect.length, 0);
@@ -48,14 +58,23 @@ function score(results: Result[], pick: (r: Result) => FindingDraft[]) {
 const withClaude = claudeIsConfigured() && !process.argv.includes("--code-only");
 if (!withClaude) console.log("Running code checks only.\n");
 const results: Result[] = [];
-for (let i = 0; i < ADS.length; i += 6) results.push(...(await Promise.all(ADS.slice(i, i + 6).map((ad) => check(ad, withClaude)))));
+for (let i = 0; i < ADS.length; i += 6)
+  results.push(...(await Promise.all(ADS.slice(i, i + 6).map((ad) => check(ad, withClaude)))));
 
 for (const r of results) {
   const [gone, more] = [missed(r.ad, r.all), extra(r.ad, r.all)];
-  const notes = [gone.length && `missed ${gone.join(", ")}`, more.length && `extra ${more.join(", ")}`, r.error].filter(Boolean);
+  const notes = [gone.length && `missed ${gone.join(", ")}`, more.length && `extra ${more.join(", ")}`, r.error].filter(
+    Boolean,
+  );
   console.log(`${notes.length ? "x" : "ok"}  ${r.ad.name}${notes.length ? `: ${notes.join("; ")}` : ""}`);
 }
-const summary = { model: withClaude ? MODEL : null, ads: ADS.length, codeOnly: score(results, (r) => r.code), withClaude: withClaude ? score(results, (r) => r.all) : null, failedCalls: results.filter((r) => r.error).length };
+const summary = {
+  model: withClaude ? MODEL : null,
+  ads: ADS.length,
+  codeOnly: score(results, (r) => r.code),
+  withClaude: withClaude ? score(results, (r) => r.all) : null,
+  failedCalls: results.filter((r) => r.error).length,
+};
 console.log(`\n${JSON.stringify(summary, null, 2)}`);
 await writeFile(
   "evals/results.json",

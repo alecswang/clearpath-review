@@ -4,9 +4,7 @@
     "title": "Fee and rate claims come with full terms",
     "problem": "Rate or fee without full terms",
     "description": "Stating a rate or fee, including \"no annual fee\", means the ad must also state the APR and the annual fee.",
-    "products": [
-      "card"
-    ],
+    "products": ["card"],
     "scope": "all",
     "kind": "code",
     "checkName": "trigger_terms_card",
@@ -24,9 +22,7 @@
     "title": "Intro rates say intro, when they end and what comes next",
     "problem": "Intro rate is missing its terms",
     "description": "The word \"intro\" must sit beside each promotional rate. The end of the period and the later APR must be close by, not in a footnote.",
-    "products": [
-      "card"
-    ],
+    "products": ["card"],
     "scope": "all",
     "kind": "code",
     "checkName": "intro_rate",
@@ -44,9 +40,7 @@
     "title": "\"No interest\" says \"if paid in full\"",
     "problem": "\"No interest\" without its conditions",
     "description": "A deferred interest offer must say \"if paid in full\" before the period, and say interest is charged from the purchase date if it isn't.",
-    "products": [
-      "card"
-    ],
+    "products": ["card"],
     "scope": "all",
     "kind": "code",
     "checkName": "deferred_interest",

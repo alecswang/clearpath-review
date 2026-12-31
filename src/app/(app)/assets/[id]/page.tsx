@@ -35,7 +35,10 @@ export const maxDuration = 300;
 const backLink = "mb-3 inline-flex items-center gap-1 text-sm font-semibold text-accent hover:underline";
 
 const Fact = ({ label, children }: { label: string; children: ReactNode }) => (
-  <div><dt className="text-xs text-muted">{label}</dt><dd className="flex min-h-7 items-center text-sm font-semibold">{children}</dd></div>
+  <div>
+    <dt className="text-xs text-muted">{label}</dt>
+    <dd className="flex min-h-7 items-center text-sm font-semibold">{children}</dd>
+  </div>
 );
 
 export default async function AssetPage({ params }: PageProps<"/assets/[id]">) {
@@ -55,20 +58,35 @@ export default async function AssetPage({ params }: PageProps<"/assets/[id]">) {
   const unread = detail.comments.filter((c) => c.needsReview).length;
   const confirmed = findings.filter((f) => f.status === "confirmed");
   const blockers = canAnswer
-    ? approvalBlockers({ status: asset.status, submitterId: asset.submitterId, findings, repliesToRead: unread, mode: precheck.mode, outdated: precheck.outdated }, user.id)
+    ? approvalBlockers(
+        {
+          status: asset.status,
+          submitterId: asset.submitterId,
+          findings,
+          repliesToRead: unread,
+          mode: precheck.mode,
+          outdated: precheck.outdated,
+        },
+        user.id,
+      )
     : [];
   const mayRevise = !reviewing && asset.status === "changes_requested";
   const reviewers = canAnswer ? await listReviewers() : [];
-  const lastRequest = detail.decisions.findLast((d) => d.type === "request_changes" && d.versionNumber === asset.currentVersion - 1);
+  const lastRequest = detail.decisions.findLast(
+    (d) => d.type === "request_changes" && d.versionNumber === asset.currentVersion - 1,
+  );
   const stillThere = findings.filter((f) => f.carriedOver && f.status !== "dismissed").length;
   const pageIssues = detail.placements.flatMap(({ issue }) => (issue?.kind === "changed" ? [issue] : []));
   const wrongPages = pageIssues.length;
   const one = wrongPages === 1;
   // After a rate change a page can say exactly what was approved and still be wrong.
   const pageProblem = `${one ? "A live page" : `${wrongPages} live pages`} ${
-    notAllowedLive(asset) ? `still ${one ? "shows" : "show"} this ad.`
-    : pageIssues.some((issue) => issue.wording) ? `${one ? "doesn't" : "don't"} match the copy you approved.`
-    : `${one ? "breaks" : "break"} today's rules or rates.`}`;
+    notAllowedLive(asset)
+      ? `still ${one ? "shows" : "show"} this ad.`
+      : pageIssues.some((issue) => issue.wording)
+        ? `${one ? "doesn't" : "don't"} match the copy you approved.`
+        : `${one ? "breaks" : "break"} today's rules or rates.`
+  }`;
   // One strip says it all when the ad came back because of that page.
   const sentBackForPage = canAnswer && wrongPages > 0 && Boolean(asset.reopenedReason?.startsWith(LIVE_PAGE_REASON));
   const finished = isFinished(asset);
@@ -79,22 +97,48 @@ export default async function AssetPage({ params }: PageProps<"/assets/[id]">) {
       {detail.placements.length === 0 && <p className="mb-4 text-sm">No live pages added yet.</p>}
       <div className="divide-y divide-line">
         {detail.placements.map(({ placement, issue }) => (
-          <LivePage key={placement.id} canAct={reviewing} adStatus={asset.status} page={{ id: placement.id, url: placement.url, status: placement.lastStatus, scanned: placement.lastScannedAt && describeAge(placement.lastScannedAt), issue }} />
+          <LivePage
+            key={placement.id}
+            canAct={reviewing}
+            adStatus={asset.status}
+            page={{
+              id: placement.id,
+              url: placement.url,
+              status: placement.lastStatus,
+              scanned: placement.lastScannedAt && describeAge(placement.lastScannedAt),
+              issue,
+            }}
+          />
         ))}
       </div>
-      {asset.status === "approved" && <div className="mt-4 border-t border-line pt-4"><WatchPage assets={[{ id: asset.id, title: asset.title }]} /></div>}
+      {asset.status === "approved" && (
+        <div className="mt-4 border-t border-line pt-4">
+          <WatchPage assets={[{ id: asset.id, title: asset.title }]} />
+        </div>
+      )}
     </div>
   );
   const changes = previous && <VersionCompare from={previous} to={version} />;
-  const commentViews = detail.comments.map((c) => ({ id: c.id, author: c.author, body: c.body, internal: c.internal, needsReview: c.needsReview, age: describeAge(c.createdAt) }));
+  const commentViews = detail.comments.map((c) => ({
+    id: c.id,
+    author: c.author,
+    body: c.body,
+    internal: c.internal,
+    needsReview: c.needsReview,
+    age: describeAge(c.createdAt),
+  }));
 
   const expiry = approvalWindow(asset.launchDate);
   return (
     <>
       {reviewing ? (
-        <BackToQueue className={backLink}><ArrowLeft className="size-4" aria-hidden /> Queue</BackToQueue>
+        <BackToQueue className={backLink}>
+          <ArrowLeft className="size-4" aria-hidden /> Queue
+        </BackToQueue>
       ) : (
-        <Link href="/assets" className={backLink}><ArrowLeft className="size-4" aria-hidden /> My ads</Link>
+        <Link href="/assets" className={backLink}>
+          <ArrowLeft className="size-4" aria-hidden /> My ads
+        </Link>
       )}
       <header className="mb-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -104,42 +148,110 @@ export default async function AssetPage({ params }: PageProps<"/assets/[id]">) {
             {asset.currentVersion > 1 && <Badge>Version {asset.currentVersion}</Badge>}
           </div>
           {reviewing && asset.status === "approved" && <SendBack assetId={asset.id} />}
-          {!reviewing && (underReview || asset.status === "changes_requested") && <Withdraw assetId={asset.id} rev={asset.rev} />}
+          {!reviewing && (underReview || asset.status === "changes_requested") && (
+            <Withdraw assetId={asset.id} rev={asset.rev} />
+          )}
           {!reviewing && (asset.status === "approved" || closed) && (
             <div className="flex flex-wrap gap-2">
               {asset.status === "approved" && !finished && !version.file && <CopyText text={version.body} />}
-              <Link href={`/submit?from=${asset.id}`} className={buttonStyle()}>Start a new ad from this</Link>
+              <Link href={`/submit?from=${asset.id}`} className={buttonStyle()}>
+                Start a new ad from this
+              </Link>
             </div>
           )}
         </div>
         <dl className="mt-3 grid grid-cols-2 gap-x-6 gap-y-2 sm:flex sm:flex-wrap sm:gap-x-8">
-          {canAnswer && <Fact label="Risk"><RiskScore score={asset.riskScore} reasons={asset.riskReasons} pending={precheck.mode === "running"} /></Fact>}
-          {underReview && asset.dueAt && <Fact label="Decision due"><span className={cn(overdue && "text-high")}>{describeDue(asset.dueAt, now)}</span></Fact>}
+          {canAnswer && (
+            <Fact label="Risk">
+              <RiskScore score={asset.riskScore} reasons={asset.riskReasons} pending={precheck.mode === "running"} />
+            </Fact>
+          )}
+          {underReview && asset.dueAt && (
+            <Fact label="Decision due">
+              <span className={cn(overdue && "text-high")}>{describeDue(asset.dueAt, now)}</span>
+            </Fact>
+          )}
           {asset.launchDate && <Fact label="Launch">{formatDate(asset.launchDate)}</Fact>}
           <Fact label="How long it runs">{DURATION_LABEL[asset.duration]}</Fact>
           <Fact label="Product">{PRODUCT_LABEL[asset.product]}</Fact>
           <Fact label="Where it runs">{CHANNEL_LABEL[asset.channel]}</Fact>
           <Fact label="Who sees it">{AUDIENCE_LABEL[asset.audience]}</Fact>
-          <Fact label="Submitted by">{detail.submitterName}{detail.affiliateName && ` (${detail.affiliateName})`}</Fact>
-          {canAnswer ? <Fact label="Reviewer"><ReviewerPicker assetId={asset.id} reviewerId={asset.reviewerId} reviewers={reviewers.filter((r) => r.id !== asset.submitterId)} userId={user.id} /></Fact> : detail.reviewerName && <Fact label="Reviewer">{detail.reviewerName}</Fact>}
-          {asset.status === "approved" && asset.expiresAt && <Fact label="OK to use until"><span className={cn(daysUntil(asset.expiresAt) <= 14 && "text-medium")}>{formatDate(asset.expiresAt)}</span></Fact>}
+          <Fact label="Submitted by">
+            {detail.submitterName}
+            {detail.affiliateName && ` (${detail.affiliateName})`}
+          </Fact>
+          {canAnswer ? (
+            <Fact label="Reviewer">
+              <ReviewerPicker
+                assetId={asset.id}
+                reviewerId={asset.reviewerId}
+                reviewers={reviewers.filter((r) => r.id !== asset.submitterId)}
+                userId={user.id}
+              />
+            </Fact>
+          ) : (
+            detail.reviewerName && <Fact label="Reviewer">{detail.reviewerName}</Fact>
+          )}
+          {asset.status === "approved" && asset.expiresAt && (
+            <Fact label="OK to use until">
+              <span className={cn(daysUntil(asset.expiresAt) <= 14 && "text-medium")}>
+                {formatDate(asset.expiresAt)}
+              </span>
+            </Fact>
+          )}
         </dl>
-        {asset.reopenedReason && !sentBackForPage && <p className="mt-3 rounded-md bg-medium-soft px-4 py-2.5 text-sm"><strong>Back in the queue.</strong> {asset.reopenedReason}</p>}
-        {canAnswer && wrongPages > 0 && <p className="mt-3 rounded-md bg-high-soft px-4 py-2.5 text-sm"><strong>{pageProblem}</strong> See the Live pages tab before you decide.{sentBackForPage && ` ${asset.reopenedReason!.replace(LIVE_PAGE_REASON, "Reason given: ")}`}</p>}
-        {asset.rushReason && underReview && <p className="mt-3 rounded-md bg-medium-soft px-4 py-2.5 text-sm"><strong>Why it can&apos;t wait:</strong> {asset.rushReason}</p>}
-        {version.changeNote && underReview && <p className="mt-3 rounded-md bg-accent-soft px-4 py-2.5 text-sm"><strong>What changed:</strong> {version.changeNote}</p>}
+        {asset.reopenedReason && !sentBackForPage && (
+          <p className="mt-3 rounded-md bg-medium-soft px-4 py-2.5 text-sm">
+            <strong>Back in the queue.</strong> {asset.reopenedReason}
+          </p>
+        )}
+        {canAnswer && wrongPages > 0 && (
+          <p className="mt-3 rounded-md bg-high-soft px-4 py-2.5 text-sm">
+            <strong>{pageProblem}</strong> See the Live pages tab before you decide.
+            {sentBackForPage && ` ${asset.reopenedReason!.replace(LIVE_PAGE_REASON, "Reason given: ")}`}
+          </p>
+        )}
+        {asset.rushReason && underReview && (
+          <p className="mt-3 rounded-md bg-medium-soft px-4 py-2.5 text-sm">
+            <strong>Why it can&apos;t wait:</strong> {asset.rushReason}
+          </p>
+        )}
+        {version.changeNote && underReview && (
+          <p className="mt-3 rounded-md bg-accent-soft px-4 py-2.5 text-sm">
+            <strong>What changed:</strong> {version.changeNote}
+          </p>
+        )}
         {canAnswer && lastRequest?.note && (
           <details className="mt-3 rounded-md border border-line bg-surface px-4 py-2.5 text-sm">
-            <summary className="cursor-pointer font-semibold">Changes requested on version {lastRequest.versionNumber}{detail.fixed.length + stillThere > 0 && `: ${detail.fixed.length} fixed, ${stillThere} still there`}</summary>
+            <summary className="cursor-pointer font-semibold">
+              Changes requested on version {lastRequest.versionNumber}
+              {detail.fixed.length + stillThere > 0 && `: ${detail.fixed.length} fixed, ${stillThere} still there`}
+            </summary>
             <p className="mt-2 whitespace-pre-wrap">{lastRequest.note}</p>
           </details>
         )}
         {!underReview && lastDecision?.note && (
-          <div className="mt-3 rounded-md border border-line bg-surface px-4 py-3 text-sm"><strong>{lastDecision.by} wrote:</strong><p className="mt-1 whitespace-pre-wrap">{lastDecision.note}</p></div>
+          <div className="mt-3 rounded-md border border-line bg-surface px-4 py-3 text-sm">
+            <strong>{lastDecision.by} wrote:</strong>
+            <p className="mt-1 whitespace-pre-wrap">{lastDecision.note}</p>
+          </div>
         )}
-        {!reviewing && underReview && <p className="mt-3 rounded-md bg-accent-soft px-4 py-2.5 text-sm">{detail.reviewerName ? `${detail.reviewerName} is reviewing your ad.` : "Your ad is in the queue."} You&apos;ll get a notification when there&apos;s a decision or a question.</p>}
-        {!reviewing && finished && <p className="mt-3 rounded-md bg-accent-soft px-4 py-2.5 text-sm"><strong>This one-time ad has already run.</strong> To use it again, start a new ad from it.</p>}
-        {!reviewing && asset.status === "approved" && lastDecision?.reviewerEdited && <p className="mt-3 rounded-md bg-good-soft px-4 py-2.5 text-sm"><strong>Approved with edits.</strong> Use this version. Open &ldquo;What changed&rdquo; to see the edits.</p>}
+        {!reviewing && underReview && (
+          <p className="mt-3 rounded-md bg-accent-soft px-4 py-2.5 text-sm">
+            {detail.reviewerName ? `${detail.reviewerName} is reviewing your ad.` : "Your ad is in the queue."}{" "}
+            You&apos;ll get a notification when there&apos;s a decision or a question.
+          </p>
+        )}
+        {!reviewing && finished && (
+          <p className="mt-3 rounded-md bg-accent-soft px-4 py-2.5 text-sm">
+            <strong>This one-time ad has already run.</strong> To use it again, start a new ad from it.
+          </p>
+        )}
+        {!reviewing && asset.status === "approved" && lastDecision?.reviewerEdited && (
+          <p className="mt-3 rounded-md bg-good-soft px-4 py-2.5 text-sm">
+            <strong>Approved with edits.</strong> Use this version. Open &ldquo;What changed&rdquo; to see the edits.
+          </p>
+        )}
       </header>
 
       {mayRevise && (
@@ -151,10 +263,32 @@ export default async function AssetPage({ params }: PageProps<"/assets/[id]">) {
             nextNumber={asset.currentVersion + 1}
             minDate={today()}
             // A launch date that has passed starts empty, so the submitter picks a new one.
-            details={{ duration: asset.duration, title: asset.title, product: asset.product, channel: asset.channel, audience: asset.audience, launchDate: asset.launchDate && daysUntil(asset.launchDate) >= 0 ? asset.launchDate : "" }}
-            toFix={findings.map((f) => ({ id: f.id, title: f.ruleTitle, severity: f.severity, explanation: f.explanation, suggestion: f.suggestion }))}
-            copy={{ body: version.body, sourceUrl: version.sourceUrl, uploadId: version.uploadId, fileName: version.file?.name ?? null }}
-            disclosures={wordingFor(wording, { product: asset.product, audience: asset.audience, isAffiliate: asset.affiliateId !== null })}
+            details={{
+              duration: asset.duration,
+              title: asset.title,
+              product: asset.product,
+              channel: asset.channel,
+              audience: asset.audience,
+              launchDate: asset.launchDate && daysUntil(asset.launchDate) >= 0 ? asset.launchDate : "",
+            }}
+            toFix={findings.map((f) => ({
+              id: f.id,
+              title: f.ruleTitle,
+              severity: f.severity,
+              explanation: f.explanation,
+              suggestion: f.suggestion,
+            }))}
+            copy={{
+              body: version.body,
+              sourceUrl: version.sourceUrl,
+              uploadId: version.uploadId,
+              fileName: version.file?.name ?? null,
+            }}
+            disclosures={wordingFor(wording, {
+              product: asset.product,
+              audience: asset.audience,
+              isAffiliate: asset.affiliateId !== null,
+            })}
           />
           <h2 className="mt-8 mb-3 text-lg font-bold">The version that was reviewed</h2>
         </div>
@@ -170,8 +304,27 @@ export default async function AssetPage({ params }: PageProps<"/assets/[id]">) {
         listFindings={!mayRevise}
         multipleVersions={asset.currentVersion > 1}
         findingsTitle={reviewing ? "Findings" : "Marked by the reviewer"}
-        findingsEmpty={reviewing ? (underReview ? (precheck.mode === "code_only" && !precheck.outdated ? "The code checks found nothing" : "") : "No findings on this version") : ""}
-        status={canAnswer && <PrecheckStatus assetId={asset.id} mode={precheck.mode} reason={precheck.reason} outdated={precheck.outdated} count={findings.length} canRun />}
+        findingsEmpty={
+          reviewing
+            ? underReview
+              ? precheck.mode === "code_only" && !precheck.outdated
+                ? "The code checks found nothing"
+                : ""
+              : "No findings on this version"
+            : ""
+        }
+        status={
+          canAnswer && (
+            <PrecheckStatus
+              assetId={asset.id}
+              mode={precheck.mode}
+              reason={precheck.reason}
+              outdated={precheck.outdated}
+              count={findings.length}
+              canRun
+            />
+          )
+        }
         addFinding={canAnswer && <AddFinding assetId={asset.id} rules={detail.rules} />}
         changes={changes}
         pages={pages}
@@ -191,7 +344,9 @@ export default async function AssetPage({ params }: PageProps<"/assets/[id]">) {
           openOther={findings.filter((f) => f.status === "open" && f.severity !== "high").length}
           hasReplies={unread > 0}
           confirmed={confirmed.map((f) => f.id)}
-          toFix={findings.filter((f) => f.status !== "dismissed").map((f) => ({ id: f.id, title: f.ruleTitle, explanation: f.explanation, suggestion: f.suggestion }))}
+          toFix={findings
+            .filter((f) => f.status !== "dismissed")
+            .map((f) => ({ id: f.id, title: f.ruleTitle, explanation: f.explanation, suggestion: f.suggestion }))}
           feedback={draftFeedback(confirmed)}
           defaultExpiry={expiry.usual}
           minExpiry={expiry.first}

@@ -15,7 +15,7 @@ export function daysUntil(dateString: string, from = today()): number {
 
 export function addBusinessDays(date: Date, days: number): Date {
   let result = date;
-  for (let left = days; left > 0; ) {
+  for (let left = days; left > 0;) {
     result = addDays(result, 1);
     const weekday = new Intl.DateTimeFormat("en-US", { timeZone: ZONE, weekday: "short" }).format(result);
     if (weekday !== "Sat" && weekday !== "Sun") left -= 1;
@@ -25,11 +25,22 @@ export function addBusinessDays(date: Date, days: number): Date {
 
 export const formatDate = (value: Date | string) =>
   typeof value === "string"
-    ? new Intl.DateTimeFormat("en-US", { timeZone: "UTC", month: "short", day: "numeric", year: "numeric" }).format(new Date(`${value}T00:00:00Z`))
-    : new Intl.DateTimeFormat("en-US", { timeZone: ZONE, month: "short", day: "numeric", year: "numeric" }).format(value);
+    ? new Intl.DateTimeFormat("en-US", { timeZone: "UTC", month: "short", day: "numeric", year: "numeric" }).format(
+        new Date(`${value}T00:00:00Z`),
+      )
+    : new Intl.DateTimeFormat("en-US", { timeZone: ZONE, month: "short", day: "numeric", year: "numeric" }).format(
+        value,
+      );
 
 export const formatDateTime = (value: Date) =>
-  new Intl.DateTimeFormat("en-US", { timeZone: ZONE, month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZoneName: "short" }).format(value);
+  new Intl.DateTimeFormat("en-US", {
+    timeZone: ZONE,
+    month: "short",
+    day: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+    timeZoneName: "short",
+  }).format(value);
 
 /** "2 days overdue", "due in 5 hours", "due tomorrow" */
 export function describeDue(due: Date, now = new Date()): string {

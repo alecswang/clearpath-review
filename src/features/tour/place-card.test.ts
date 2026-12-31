@@ -4,7 +4,10 @@ import { placeCard, type Box } from "./place-card";
 const screen = { width: 1440, height: 900 };
 const card = { width: 340, height: 200 };
 const overlaps = (at: { left: number; top: number }, box: Box, size = card) =>
-  at.left < box.left + box.width && at.left + size.width > box.left && at.top < box.top + box.height && at.top + size.height > box.top;
+  at.left < box.left + box.width &&
+  at.left + size.width > box.left &&
+  at.top < box.top + box.height &&
+  at.top + size.height > box.top;
 
 describe("placeCard", () => {
   it.each<[string, Box]>([
@@ -41,6 +44,13 @@ describe("placeCard", () => {
 
   it("keeps clear of the control inside a dialog that fills a phone screen", () => {
     const send = { left: 288, top: 576, width: 74, height: 48 };
-    expect(placeCard({ left: 6, top: 120, width: 378, height: 540 }, { width: 344, height: 240 }, { width: 390, height: 780 }, send).top).toBe(12);
+    expect(
+      placeCard(
+        { left: 6, top: 120, width: 378, height: 540 },
+        { width: 344, height: 240 },
+        { width: 390, height: 780 },
+        send,
+      ).top,
+    ).toBe(12);
   });
 });

@@ -28,7 +28,11 @@ export interface CurrentUser {
 
 /** Demo sign-in. It proves which sample person was picked, not who the visitor is. */
 export async function signInAs(userId: string): Promise<void> {
-  const token = await new SignJWT({}).setProtectedHeader({ alg: "HS256" }).setSubject(userId).setExpirationTime("30d").sign(secret());
+  const token = await new SignJWT({})
+    .setProtectedHeader({ alg: "HS256" })
+    .setSubject(userId)
+    .setExpirationTime("30d")
+    .sign(secret());
   (await cookies()).set(COOKIE, token, {
     httpOnly: true,
     sameSite: "lax",
@@ -57,7 +61,12 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
 });
 
 export const isReviewer = (user: { role: Role }) => user.role === "reviewer" || user.role === "lead";
-const HOME: Record<Role, string> = { marketer: "/submit", affiliate: "/submit", reviewer: "/queue", lead: "/dashboard" };
+const HOME: Record<Role, string> = {
+  marketer: "/submit",
+  affiliate: "/submit",
+  reviewer: "/queue",
+  lead: "/dashboard",
+};
 /** The page each role starts on, and where the logo goes. */
 export const homePath = (user: { role: Role }) => HOME[user.role];
 

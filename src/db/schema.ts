@@ -17,7 +17,8 @@ import type {
   AssetStatus,
   Audience,
   Channel,
-  DecisionType, Duration,
+  DecisionType,
+  Duration,
   FindingSource,
   FindingStatus,
   PrecheckMode,
@@ -53,7 +54,9 @@ export const users = pgTable("users", {
 
 export const uploads = pgTable("uploads", {
   id: id(),
-  ownerId: text("owner_id").notNull().references(() => users.id),
+  ownerId: text("owner_id")
+    .notNull()
+    .references(() => users.id),
   storageKey: text("storage_key").notNull(),
   sha256: text("sha256").notNull(),
   fileName: text("file_name").notNull(),
@@ -71,7 +74,9 @@ export const assets = pgTable(
     channel: text("channel").$type<Channel>().notNull(),
     audience: text("audience").$type<Audience>().notNull(),
     affiliateId: text("affiliate_id").references(() => affiliates.id),
-    submitterId: text("submitter_id").notNull().references(() => users.id),
+    submitterId: text("submitter_id")
+      .notNull()
+      .references(() => users.id),
     reviewerId: text("reviewer_id").references(() => users.id),
     status: text("status").$type<AssetStatus>().notNull(),
     launchDate: date("launch_date", { mode: "string" }),
@@ -102,7 +107,9 @@ export const versions = pgTable(
   "versions",
   {
     id: id(),
-    assetId: text("asset_id").notNull().references(() => assets.id, { onDelete: "cascade" }),
+    assetId: text("asset_id")
+      .notNull()
+      .references(() => assets.id, { onDelete: "cascade" }),
     number: integer("number").notNull(),
     body: text("body").notNull(),
     sourceUrl: text("source_url"),
@@ -110,7 +117,9 @@ export const versions = pgTable(
     changeNote: text("change_note"),
     /** SHA-256 of the copy and the uploaded file. An approval covers this exact content and nothing else. */
     fingerprint: text("fingerprint").notNull(),
-    createdById: text("created_by_id").notNull().references(() => users.id),
+    createdById: text("created_by_id")
+      .notNull()
+      .references(() => users.id),
     submittedAt: at("submitted_at").notNull().defaultNow(),
   },
   (t) => [uniqueIndex("versions_asset_number_idx").on(t.assetId, t.number)],
@@ -120,7 +129,9 @@ export const prechecks = pgTable(
   "prechecks",
   {
     id: id(),
-    versionId: uuid("version_id").notNull().references(() => versions.id, { onDelete: "cascade" }),
+    versionId: uuid("version_id")
+      .notNull()
+      .references(() => versions.id, { onDelete: "cascade" }),
     mode: text("mode").$type<PrecheckMode>().notNull(),
     reason: text("reason"),
     model: text("model"),
@@ -135,7 +146,9 @@ export const findings = pgTable(
   "findings",
   {
     id: id(),
-    assetId: text("asset_id").notNull().references(() => assets.id, { onDelete: "cascade" }),
+    assetId: text("asset_id")
+      .notNull()
+      .references(() => assets.id, { onDelete: "cascade" }),
     versionNumber: integer("version_number").notNull(),
     ruleId: text("rule_id").notNull(),
     source: text("source").$type<FindingSource>().notNull(),
@@ -161,9 +174,13 @@ export const comments = pgTable(
   "comments",
   {
     id: id(),
-    assetId: text("asset_id").notNull().references(() => assets.id, { onDelete: "cascade" }),
+    assetId: text("asset_id")
+      .notNull()
+      .references(() => assets.id, { onDelete: "cascade" }),
     versionNumber: integer("version_number").notNull(),
-    authorId: text("author_id").notNull().references(() => users.id),
+    authorId: text("author_id")
+      .notNull()
+      .references(() => users.id),
     body: text("body").notNull(),
     internal: boolean("internal").notNull().default(false),
     /** Set on submitter comments until a reviewer marks them read. Approval waits for this. */
@@ -177,9 +194,13 @@ export const decisions = pgTable(
   "decisions",
   {
     id: id(),
-    assetId: text("asset_id").notNull().references(() => assets.id, { onDelete: "cascade" }),
+    assetId: text("asset_id")
+      .notNull()
+      .references(() => assets.id, { onDelete: "cascade" }),
     versionNumber: integer("version_number").notNull(),
-    reviewerId: text("reviewer_id").notNull().references(() => users.id),
+    reviewerId: text("reviewer_id")
+      .notNull()
+      .references(() => users.id),
     type: text("type").$type<DecisionType>().notNull(),
     note: text("note"),
     /** Copied from the version at the moment of the decision. */
@@ -254,10 +275,17 @@ export const placements = pgTable(
   "placements",
   {
     id: id(),
-    assetId: text("asset_id").notNull().references(() => assets.id, { onDelete: "cascade" }),
-    affiliateId: text("affiliate_id").notNull().references(() => affiliates.id),
+    assetId: text("asset_id")
+      .notNull()
+      .references(() => assets.id, { onDelete: "cascade" }),
+    affiliateId: text("affiliate_id")
+      .notNull()
+      .references(() => affiliates.id),
     url: text("url").notNull(),
-    lastStatus: text("last_status").$type<"never" | "match" | "accepted" | "changed" | "unreachable">().notNull().default("never"),
+    lastStatus: text("last_status")
+      .$type<"never" | "match" | "accepted" | "changed" | "unreachable">()
+      .notNull()
+      .default("never"),
     lastScannedAt: at("last_scanned_at"),
     /** Set when a reviewer stops watching. The row stays, because its past issues count toward the dashboard. */
     removedAt: at("removed_at"),
@@ -270,8 +298,12 @@ export const issues = pgTable(
   "issues",
   {
     id: id(),
-    placementId: uuid("placement_id").notNull().references(() => placements.id, { onDelete: "cascade" }),
-    assetId: text("asset_id").notNull().references(() => assets.id, { onDelete: "cascade" }),
+    placementId: uuid("placement_id")
+      .notNull()
+      .references(() => placements.id, { onDelete: "cascade" }),
+    assetId: text("asset_id")
+      .notNull()
+      .references(() => assets.id, { onDelete: "cascade" }),
     kind: text("kind").$type<"changed" | "unreachable">().notNull(),
     summary: text("summary").notNull(),
     liveText: text("live_text"),
@@ -289,7 +321,9 @@ export const issues = pgTable(
     createdAt: createdAt(),
   },
   (t) => [
-    uniqueIndex("issues_one_open_idx").on(t.placementId).where(sql`${t.status} = 'open'`),
+    uniqueIndex("issues_one_open_idx")
+      .on(t.placementId)
+      .where(sql`${t.status} = 'open'`),
     index("issues_asset_idx").on(t.assetId),
   ],
 );
@@ -326,7 +360,9 @@ export const notifications = pgTable(
   "notifications",
   {
     id: id(),
-    userId: text("user_id").notNull().references(() => users.id),
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id),
     text: text("text").notNull(),
     href: text("href").notNull(),
     readAt: at("read_at"),
