@@ -86,6 +86,22 @@ describe("promises and payments", () => {
   });
 });
 
+describe("wording lenders often use", () => {
+  it("leaves ordinary fine print alone", () => {
+    for (const ad of ["Fixed and adjustable-rate mortgages with APRs from 6.25% to 8.75%.", "Choose fixed or adjustable.", "Our loans:\n- Fixed-rate mortgages\n- Adjustable-rate mortgages", "Rate type\tFixed or adjustable"]) expect(ids(ad + MTG_ID, { product: "mortgage" }), ad).toEqual([]);
+    expect(ids(`Adjustable-rate mortgages with a fixed payment you can count on.${MTG_ID}`, { product: "mortgage" })).toEqual(["MTG-FIXED"]);
+    for (const ad of ["APR\t8.99% - 29.99%\nAutopay discount\t0.25%\nOrigination fee\t1% - 6%", "Autopay discount: 0.25%\nOrigination fee: 1% to 6%", "The lowest rates require excellent credit.", "Not all applicants qualify for the lowest rate."]) expect(ids(ad), ad).toEqual([]);
+    expect(ids("Late fee: up to $25\nAnnual fee: $0\nRegular APR: 19.99% to 29.99% variable", { product: "card" })).toEqual([]);
+    for (const ad of ["Get the lowest rates available!", "Qualify for the lowest rate today."]) expect(ids(ad), ad).toEqual(["ALL-SUPERLATIVE"]);
+    for (const ad of ["I'm a ClearPath affiliate and may be paid if you apply through my link.", "I review loans and get paid when you apply."]) expect(ids(ad, { isAffiliate: true }), ad).toEqual([]);
+  });
+  it("doesn't use the example's term for another loan", () => {
+    const table = "Loan amount\tMonthly payment\n$5,000\t$252.02\n$15,000\t$394.93\n\nExample: a $10,000 loan with a 36-month term and a 14.99% APR has 36 monthly payments of $346.60. APRs range from 8.99% to 29.99%.";
+    expect(ids(table)).toEqual([]);
+    expect(ids(table.replace("$394.93", "$94.93"))).toEqual(["LOAN-TRIGGER-TERMS"]);
+  });
+});
+
 describe("tables and lists", () => {
   const card = { product: "card" as const };
   const mortgage = { product: "mortgage" as const };

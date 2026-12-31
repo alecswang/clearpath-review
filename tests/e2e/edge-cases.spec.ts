@@ -432,3 +432,47 @@ test("a file and wording added at the same time both stay", async ({ browser }) 
   await expect(maya.getByRole("button", { name: "Submit for review" })).toBeEnabled({ timeout: 10_000 });
   await expect(maya.getByLabel("Words in the ad")).toHaveValue(/^My typed ad text\.\s+\S/);
 });
+
+test("nothing typed during a slow save gets lost", async ({ browser }) => {
+  const slow = (page: Page) => page.route("**/*", async (route) => {
+    if (route.request().method() === "POST") await new Promise((done) => setTimeout(done, 1500));
+    await route.continue();
+  });
+  const dana = await as(browser, "Dana Brooks");
+  await dana.goto("/assets/CP-1005");
+  await slow(dana);
+  const comment = dana.getByLabel("Comment", { exact: true });
+  await comment.fill("First thought.");
+  await dana.getByRole("button", { name: "Comment", exact: true }).click();
+  await expect(comment).toHaveAttribute("readonly");
+  await expect(dana.getByText("First thought.").first()).toBeVisible();
+  await expect(comment).not.toHaveAttribute("readonly");
+  await expect(comment).toHaveValue("");
+
+  // A window stays until its save is done, so it can't close the next one.
+  const priya = await as(browser, "Priya Shah");
+  await priya.goto("/rules");
+  await priya.getByRole("button", { name: "Add a rule" }).click();
+  await priya.getByLabel("Problem", { exact: true }).fill("Promises a gift");
+  await priya.keyboard.press("Escape");
+  await expect(priya.getByLabel("Problem", { exact: true })).toHaveValue("Promises a gift");
+  await priya.getByLabel("Phrases to flag").fill("free toaster");
+  await priya.getByLabel("Why it's a problem").fill("There is no gift.");
+  await priya.getByLabel("What to write instead").fill("Leave the gift out.");
+  await slow(priya);
+  await priya.getByRole("dialog").getByRole("button", { name: "Add rule" }).click();
+  await priya.keyboard.press("Escape");
+  await expect(priya.getByLabel("Problem", { exact: true })).toHaveAttribute("readonly");
+  await expect(priya.getByRole("button", { name: "Cancel" })).toBeDisabled();
+  await expect(priya.getByRole("dialog")).toHaveCount(0);
+  await expect(priya.getByText("Rule added.", { exact: false })).toBeVisible();
+
+  // Rates can't change between the preview and the save.
+  await priya.goto("/rules?tab=rates");
+  const loan = priya.locator("[data-tour=rates-loan]");
+  await loan.getByLabel("Highest APR").fill("30.99");
+  await loan.getByRole("button", { name: "Preview the change" }).click();
+  await expect(loan.getByLabel("Lowest APR")).toHaveAttribute("readonly");
+  await priya.getByRole("dialog").getByRole("button", { name: "Cancel" }).click();
+  await expect(loan.getByLabel("Lowest APR")).not.toHaveAttribute("readonly");
+});

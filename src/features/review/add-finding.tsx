@@ -32,7 +32,7 @@ export function AddFinding({ assetId, rules }: { assetId: string; rules: { id: s
   return (
     <>
       <Button size="small" look="quiet" onMouseDown={(e) => e.preventDefault()} onClick={start}><Plus className="size-3.5" aria-hidden /> Add a finding</Button>
-      <Dialog open={open} onOpenChange={setOpen} title="Add a finding">
+      <Dialog busy={busy} open={open} onOpenChange={setOpen} title="Add a finding">
         <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); save(); }}>
           <Field id="rule" label="Rule"><Select id="rule" required value={draft.rule} onChange={set("rule")}><option value="" disabled>Choose a rule</option>{rules.map((r) => <option key={r.id} value={r.id}>{r.title}</option>)}</Select></Field>
           <Field id="severity" label="Severity"><Select id="severity" value={draft.severity} onChange={set("severity")}><option value="high">High, blocks approval</option><option value="medium">Medium</option><option value="low">Low</option></Select></Field>

@@ -5,7 +5,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
 import { Badge, StatusBadge } from "@/components/ui/badge";
-import { buttonStyle } from "@/components/ui/button";
+import { buttonStyle } from "@/components/ui/button-style";
 import { LivePage, WatchPage } from "@/features/affiliates/live-pages";
 import { HistoryList } from "@/features/audit/history-list";
 import { NextVersionForm } from "@/features/intake/next-version-form";

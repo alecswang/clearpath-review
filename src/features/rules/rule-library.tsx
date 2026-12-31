@@ -84,7 +84,7 @@ function EditRule({ rule, onClose }: { rule: Rule; onClose: () => void }) {
       () => { toast.success("Saved. Ads in the queue are marked so you can check them again."); onClose(); },
     );
   return (
-    <Dialog open onOpenChange={(open) => !open && onClose()} title={rule.title} description={rule.description}>
+    <Dialog busy={busy} losesText open onOpenChange={(open) => !open && onClose()} title={rule.title} description={rule.description}>
       <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); save(); }}>
         <Field id="rule-severity" label="Severity" hint="High-severity findings block approval until they're fixed or dismissed.">
           <Select id="rule-severity" value={severity} onChange={(e) => setSeverity(e.target.value as Severity)}><option value="high">High</option><option value="medium">Medium</option><option value="low">Low</option></Select>
@@ -94,7 +94,7 @@ function EditRule({ rule, onClose }: { rule: Rule; onClose: () => void }) {
             <Textarea id="phrases" rows={8} value={phrases} onChange={(e) => setPhrases(e.target.value)} />
           </Field>
         )}
-        <label className="flex cursor-pointer items-center gap-2 text-sm font-semibold"><input type="checkbox" className="size-4 accent-accent" checked={enabled} onChange={(e) => setEnabled(e.target.checked)} /> Use this rule in pre-checks</label>
+        <label className="flex cursor-pointer items-center gap-2 text-sm font-semibold"><input type="checkbox" className="size-4 accent-accent" checked={enabled} disabled={busy} onChange={(e) => setEnabled(e.target.checked)} /> Use this rule in pre-checks</label>
         <div className="flex justify-end gap-2"><Button onClick={onClose}>Cancel</Button><Button type="submit" look="primary" busy={busy}>Save rule</Button></div>
       </form>
     </Dialog>
@@ -119,7 +119,7 @@ function AddRule({ onClose }: { onClose: () => void }) {
     );
   };
   return (
-    <Dialog open onOpenChange={(open) => !open && onClose()} title="Add a rule" description="Code looks for these phrases in every new ad.">
+    <Dialog busy={busy} losesText open onOpenChange={(open) => !open && onClose()} title="Add a rule" description="Code looks for these phrases in every new ad.">
       <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); save(new FormData(e.currentTarget)); }}>
         <Field id="new-problem" label="Problem"><Input id="new-problem" name="problem" placeholder="Promises instant funding" required maxLength={80} /></Field>
         <Field id="new-phrases" label="Phrases to flag, one on each line"><Textarea id="new-phrases" name="phrases" rows={3} placeholder={"instant funding\nmoney in minutes"} required /></Field>

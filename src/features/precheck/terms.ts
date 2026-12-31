@@ -230,7 +230,7 @@ export interface FeeRange extends Span {
 /** "no fees", "no origination fee", "1% to 6% origination fee", "origination fees from 1% to 6%" */
 export function originationFees(text: string): FeeRange[] {
   const range = String.raw`(\d{1,2}(?:\.\d+)?)\s?%?(?:\s?(?:-|\u2013|to|and)\s?(\d{1,2}(?:\.\d+)?))?\s?%`;
-  const pattern = new RegExp(String.raw`\b(?:no|zero|without an?|never an?)[\s-]+(?:[\w-]+\s+(?:or|and)\s+)?origination[\s-]+fees?\b|\$\s?0\s+origination\s+fees?\b|\borigination\s+fees?\s*(?::|\bis\b|\bof\b)?\s*\$\s?0\b(?![.,]?\d)|\b(?:no|zero)\s+fees\b(?!\s+(?:to|for|when|if)\b)|${range}\s+origination fees?\b|\borigination fees?\s*:?\s*(?:(?:of|is|are|from|between|range|ranges|ranging|starting at|up to|just|only|as low as)\s+)*${range}`, "gi");
+  const pattern = new RegExp(String.raw`\b(?:no|zero|without an?|never an?)[\s-]+(?:[\w-]+\s+(?:or|and)\s+)?origination[\s-]+fees?\b|\$\s?0\s+origination\s+fees?\b|\borigination\s+fees?\s*(?::|\bis\b|\bof\b)?\s*\$\s?0\b(?![.,]?\d)|\b(?:no|zero)\s+fees\b(?!\s+(?:to|for|when|if)\b)|${range}[^\S\n]+origination fees?\b|\borigination fees?\s*:?\s*(?:(?:of|is|are|from|between|range|ranges|ranging|starting at|up to|just|only|as low as)\s+)*${range}`, "gi");
   return [...text.matchAll(pattern)].map((m) => {
     const low = Number(m[1] ?? m[3] ?? 0);
     return { start: m.index, end: m.index + m[0].length, quote: m[0], low, high: Number(m[2] ?? m[4] ?? low) };
@@ -240,7 +240,7 @@ export function originationFees(text: string): FeeRange[] {
 /** "no annual fee", "$0 annual fee", "annual fee of $95" */
 export function annualFees(text: string): FeeMention[] {
   const pattern =
-    /\b(?:no|zero|without an?|never an?)[\s-]+(?:annual|yearly|membership)[\s-]+(?:membership\s+)?fees?\b|\bannual\s+(?:membership\s+)?fees?\s*(?:is|:)?\s*(?:none|zero|waived)\b|\$\s?(\d[\d,]*)\s+(?:annual|yearly|membership)\s+(?:membership\s+)?fees?\b|\bannual\s+(?:membership\s+)?fees?\s*(?:of|is|:)?\s*\$\s?(\d[\d,]*)/gi;
+    /\b(?:no|zero|without an?|never an?)[\s-]+(?:annual|yearly|membership)[\s-]+(?:membership\s+)?fees?\b|\bannual\s+(?:membership\s+)?fees?\s*(?:is|:)?\s*(?:none|zero|waived)\b|\$\s?(\d[\d,]*)[^\S\n]+(?:annual|yearly|membership)\s+(?:membership\s+)?fees?\b|\bannual\s+(?:membership\s+)?fees?\s*(?:of|is|:)?\s*\$\s?(\d[\d,]*)/gi;
   const named = [...text.matchAll(pattern)].map((m) => ({
     start: m.index,
     end: m.index + m[0].length,

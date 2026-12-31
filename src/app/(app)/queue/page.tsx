@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { buttonStyle } from "@/components/ui/button";
+import { buttonStyle } from "@/components/ui/button-style";
 import { PageHeader } from "@/components/ui/layout";
 import { listDecided, listQueue, nextInQueue } from "@/features/queue/queries";
 import { QueueBoard } from "@/features/queue/queue-board";

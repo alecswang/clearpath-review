@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { buttonStyle } from "@/components/ui/button";
+import { buttonStyle } from "@/components/ui/button-style";
 import { Card, EmptyState, PageHeader } from "@/components/ui/layout";
 import { BarList, ColumnChart } from "@/features/dashboard/charts";
 import { getDashboard } from "@/features/dashboard/queries";

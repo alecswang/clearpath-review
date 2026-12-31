@@ -42,12 +42,21 @@ function isAnsweredNo(text: string, start: number): boolean {
   return sentence.quote.endsWith("?") && /^\s*(?:A:\s*)?no\s*[.,!:;\u2013\u2014-]/i.test(text.slice(sentence.end));
 }
 
+/** "The lowest rates require excellent credit" is fine print, not a claim to be the lowest. */
+function isLimited(text: string, start: number): boolean {
+  const sentence = sentenceAt(text, start);
+  const after = text.slice(start, sentence.end);
+  const before = text.slice(sentence.start, start);
+  return /^(?:lowest|best)\s+(?:rates?|aprs?)\s+(?:(?:is|are)\s+)?(?:requires?|reserved|(?:only\s+)?(?:available|offered)\s+(?:only\s+)?(?:to|for)|go(?:es)?\s+to)\b/i.test(after)
+    || (/^(?:lowest|best)\s+(?:rates?|aprs?)\b/i.test(after) && /\b(?:not (?:all|every(?:one)?)|may not|must|(?:is|are) required)\b[^.!?\n]*\b(?:qualify|eligible|receive|get)\b/i.test(before));
+}
+
 const phraseForbidden: Check = ({ text, rule }) => {
   const spans: Span[] = [];
   // Longer phrases first, so "mortgage counselor" isn't also reported as "counselor".
   for (const phrase of [...(rule.params.phrases ?? [])].sort((a, b) => b.length - a.length)) {
     for (const span of findPhrase(text, phrase)) {
-      if (isNegated(text, span.start) || isAnsweredNo(text, span.start)) continue;
+      if (isNegated(text, span.start) || isAnsweredNo(text, span.start) || isLimited(text, span.start)) continue;
       if (spans.some((s) => span.start < s.end && span.end > s.start)) continue;
       spans.push(span);
     }
@@ -86,7 +95,7 @@ const prescreenNotice: Check = ({ text }) => {
 };
 
 const AFFILIATE_DISCLOSURE =
-  /\b(?:earn|receive|get|paid|pays?)\b[^.!?\n]{0,40}\b(?:commissions?|compensation|fee)\b|\bcompensat(?:ed|es?|ion)\b|\bpays?\s+(?:us|me)\b|\b(?:we|i)(?:['\u2019](?:re|m)|\s+(?:may|can|might|get|are|am|be))+\s+paid\b(?!\s+(?:off|back|down))|\bpaid (?:partner(?:ship)?|promotion|advertisement)\b|\bsponsored\b|\badvertiser disclosure\b|(?:^|\s)#(?:ad|sponsored)\b|\baffiliate (?:links?|partner|commission)\b/i;
+  /\b(?:earn|receive|get|paid|pays?)\b[^.!?\n]{0,40}\b(?:commissions?|compensation|fee)\b|\bcompensat(?:ed|es?|ion)\b|\bpays?\s+(?:us|me)\b|\b(?:we|i)(?:['\u2019](?:re|m)|\s+(?:may|can|might|get|are|am|be))+\s+paid\b(?!\s+(?:off|back|down))|\bpaid (?:partner(?:ship)?|promotion|advertisement)\b|\b(?:may|might|can|get|am|are)\s+(?:be\s+|get\s+)?paid\s+(?:if|when|for each|by ClearPath)\b|\bsponsored\b|\badvertiser disclosure\b|(?:^|\s)#(?:ad|sponsored)\b|\baffiliate (?:links?|partner|commission)\b/i;
 
 const affiliateDisclosure: Check = ({ text }) =>
   AFFILIATE_DISCLOSURE.test(text)
@@ -109,7 +118,9 @@ function lowestPayment(sentence: string, text: string, sheet: RateSheetTerms): n
     return found.length && /\b(?:up to|as much as)\s+\$/i.test(from) && sheet.amountMin !== undefined ? [...found, sheet.amountMin] : found;
   }, rest);
   const aprs = near((from) => rateMentions(from).filter((rate) => rate.kind === "apr").map((rate) => rate.low));
-  const months = near((from) => repaymentPeriods(from).map((period) => period.highMonths));
+  const periods = (from: string) => repaymentPeriods(from).map((period) => period.highMonths);
+  // The example's term says nothing about another loan either, so the longest term stands in for it.
+  const months = near(periods, rest).length || !periods(text).length || !sheet.termMaxMonths ? near(periods, rest) : [sheet.termMaxMonths];
   return amounts.length && aprs.length && months.length ? monthlyPayment(Math.min(...amounts), Math.min(...aprs), Math.max(...months)) : null;
 }
 
@@ -218,7 +229,9 @@ const deferredInterest: Check = ({ text, rates: sheet }) => {
 
 const fixedWithAdjustable: Check = ({ text }) => {
   const adjustable = /\badjustable\b|\bARMs?\b|\bvariable[\s-]rate\b/.exec(text) ?? /\badjustable\b|\bvariable[\s-]rate\b/i.exec(text);
-  const fixed = /\bfixed\b/i.exec(text);
+  // "Fixed and adjustable-rate mortgages" names two kinds of loan. So does a list with "Fixed-rate mortgages" on its own line.
+  const others = text.replace(/\bfixed(?:[\s-]rate)?(?:\s+(?:loans?|mortgages?))?\s*(?:,|\/|&|\band\b|\bor\b)\s*(?:an?\s+)?(?:adjustable|variable|ARMs?)\b|\b(?:adjustable|variable)(?:[\s-]rate)?(?:\s+(?:loans?|mortgages?))?\s*(?:,|\/|&|\band\b|\bor\b)\s*(?:an?\s+)?fixed\b|\bfixed[\s-]rate\s+(?:loans|mortgages)\b|^[^\S\n]*[-*\u2022]?[^\S\n]*(?:\d{1,2}[\s-]year\s+)?fixed(?:[\s-]rate)?(?:\s+(?:loan|mortgage))?[^\S\n]*$/gim, (words) => " ".repeat(words.length));
+  const fixed = /\bfixed\b/i.exec(others);
   if (!adjustable || !fixed) return [];
   const firstUse = sentenceAt(text, fixed.index).quote;
   const saysHowLong = /\bfixed\b[^.!?\n]{0,30}\b\d{1,2}[\s-]*(?:years?|months?)\b|\b\d{1,2}[\s-]*(?:years?|months?)\b[^.!?\n]{0,20}\bfixed\b/i.test(firstUse);

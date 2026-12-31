@@ -6,6 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/field";
 import { Card } from "@/components/ui/layout";
+import { Saving } from "@/components/ui/saving";
 import { useAction } from "@/components/use-action";
 import { cn } from "@/lib/utils";
 import { addComment, markRepliesRead } from "./actions";
@@ -44,13 +45,15 @@ export function Comments({ assetId, comments, reviewing }: { assetId: string; co
           ))}
         </ul>
       )}
+      <Saving when={busy}>
       <form className="p-4" onSubmit={(e) => { e.preventDefault(); run(() => addComment({ assetId, body, internal, seen: unread }), () => { setBody(""); setInternal(false); }); }}>
         <Textarea aria-label="Comment" rows={2} maxLength={4000} placeholder={internal ? "Only reviewers will see this" : reviewing ? "Write to the submitter" : "Write to the reviewer"} value={body} onChange={(e) => setBody(e.target.value)} />
         <div className="mt-2 flex items-center justify-between gap-2">
-          {reviewing ? <label className="flex cursor-pointer items-center gap-2 text-sm"><input type="checkbox" className="size-4 accent-accent" checked={internal} onChange={(e) => setInternal(e.target.checked)} /> Internal note</label> : <span />}
+          {reviewing ? <label className="flex cursor-pointer items-center gap-2 text-sm"><input type="checkbox" className="size-4 accent-accent" checked={internal} disabled={busy} onChange={(e) => setInternal(e.target.checked)} /> Internal note</label> : <span />}
           <Button type="submit" size="small" busy={busy} disabled={!body.trim()}>{internal ? "Save note" : "Comment"}</Button>
         </div>
       </form>
+      </Saving>
     </Card>
   );
 }

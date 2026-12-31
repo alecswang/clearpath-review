@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { Card } from "@/components/ui/layout";
+import { Saving } from "@/components/ui/saving";
 import { useAction } from "@/components/use-action";
 import { PRODUCT_LABEL, type Product, type RateSheetTerms } from "@/lib/types";
 import { plural } from "@/lib/utils";
@@ -42,12 +43,13 @@ export function RateSheet({ product, terms, version, changed, canEdit }: { produ
         <h2 className="text-lg font-bold">{PRODUCT_LABEL[product]}</h2>
         <p title={`Changed ${changed}`} className="text-[0.8125rem] text-muted">Version {version}</p>
       </div>
+      <Saving when={busy}>
       <form className="mt-4" onSubmit={(e) => { e.preventDefault(); run(() => previewRates(input), setAffected); }}>
         <div className="grid grid-cols-2 items-end gap-x-4 gap-y-3">
           {fields.map((f) => (
             <label key={f.key} className="text-sm">
               <span className="mb-1 block font-semibold">{f.label} <span className="font-normal text-muted">({f.unit})</span></span>
-              <input type="text" inputMode="decimal" required readOnly={!canEdit} value={draft[f.key]} onChange={(e) => setDraft({ ...draft, [f.key]: e.target.value })} className="h-10 w-full rounded-md border border-line-strong bg-surface px-3 text-base tabular-nums read-only:border-line read-only:bg-subtle" />
+              <input type="text" inputMode="decimal" required readOnly={!canEdit || busy} value={draft[f.key]} onChange={(e) => setDraft({ ...draft, [f.key]: e.target.value })} className="h-10 w-full rounded-md border border-line-strong bg-surface px-3 text-base tabular-nums read-only:border-line read-only:bg-subtle" />
             </label>
           ))}
         </div>
@@ -58,7 +60,8 @@ export function RateSheet({ product, terms, version, changed, canEdit }: { produ
           </div>
         )}
       </form>
-      <Dialog open={affected !== null} onOpenChange={(open) => !open && setAffected(null)} wide title={affected?.length ? `${plural(affected.length, "approved ad")} will go back to the queue` : "No approved ads are affected"} description={affected?.length ? "Their copy won't match the new rates, so their approval ends when you save." : "Every approved ad still matches. New pre-checks will use the new rates."}>
+      </Saving>
+      <Dialog busy={busy} open={affected !== null} onOpenChange={(open) => !open && setAffected(null)} wide title={affected?.length ? `${plural(affected.length, "approved ad")} will go back to the queue` : "No approved ads are affected"} description={affected?.length ? "Their copy won't match the new rates, so their approval ends when you save." : "Every approved ad still matches. New pre-checks will use the new rates."}>
         {affected && affected.length > 0 && (
           <ul className="max-h-72 divide-y divide-line overflow-y-auto rounded-md border border-line">
             {affected.map((a) => <li key={a.id} className="px-3 py-2 text-sm"><p className="font-semibold">{a.title} <span className="font-normal text-muted">{a.id}</span></p><p className="text-muted">{a.problem}</p></li>)}

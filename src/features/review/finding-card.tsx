@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { Badge, SeverityBadge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input, Textarea } from "@/components/ui/field";
+import { Saving } from "@/components/ui/saving";
 import { useAction } from "@/components/use-action";
 import { cn } from "@/lib/utils";
 import { answerFinding } from "./actions";
@@ -65,6 +66,7 @@ export function FindingCard({ finding, number, active, canAnswer, showChange, on
     return () => window.removeEventListener("keydown", onKey);
   });
   const cancel = () => {
+    if (busy) return;
     const opener = `[data-opens="${mode}"]`;
     requestAnimationFrame(() => ref.current?.querySelector<HTMLElement>(opener)?.focus({ preventScroll: true }));
     setFix(finding.suggestion ?? "");
@@ -100,6 +102,7 @@ export function FindingCard({ finding, number, active, canAnswer, showChange, on
             )}
 
             {mode === "edit" && (
+              <Saving when={busy}>
               <form className="mt-2" onKeyDown={onEscape} onSubmit={(e) => { e.preventDefault(); answer("confirmed", { suggestion: fix }); }}>
                 <label htmlFor={`fix-${finding.id}`} className="text-sm font-semibold">Suggested fix</label>
                 <Textarea id={`fix-${finding.id}`} rows={3} value={fix} onChange={(e) => setFix(e.target.value)} className="mt-1" autoFocus />
@@ -108,15 +111,17 @@ export function FindingCard({ finding, number, active, canAnswer, showChange, on
                   <Button size="small" look="quiet" onClick={cancel}>Cancel</Button>
                 </div>
               </form>
+              </Saving>
             )}
 
             {mode === "dismiss" && (
+              <Saving when={busy}>
               <form className="mt-3" onKeyDown={onEscape} onSubmit={(e) => { e.preventDefault(); answer("dismissed", { reason }); }}>
                 <label htmlFor={`why-${finding.id}`} className="text-sm font-semibold">Why isn&apos;t this a problem?</label>
                 <Input id={`why-${finding.id}`} value={reason} onChange={(e) => setReason(e.target.value)} className="mt-1" autoFocus required maxLength={1000} />
                 <div className="mt-2 flex flex-wrap gap-1.5">
                   {QUICK_REASONS.map((r) => (
-                    <button key={r} type="button" onClick={() => setReason(r)} className="rounded-full border border-line-strong px-2.5 py-1 text-xs hover:bg-subtle">{r}</button>
+                    <button key={r} type="button" disabled={busy} onClick={() => setReason(r)} className="rounded-full border border-line-strong px-2.5 py-1 text-xs hover:bg-subtle">{r}</button>
                   ))}
                 </div>
                 <div className="mt-3 flex gap-2">
@@ -124,6 +129,7 @@ export function FindingCard({ finding, number, active, canAnswer, showChange, on
                   <Button size="small" look="quiet" onClick={cancel}>Cancel</Button>
                 </div>
               </form>
+              </Saving>
             )}
 
             {mode === "view" && (

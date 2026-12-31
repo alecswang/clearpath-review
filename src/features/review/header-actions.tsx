@@ -29,7 +29,7 @@ export function Withdraw({ assetId, rev }: { assetId: string; rev: number }) {
   return (
     <>
       <Button look="quiet" className="max-sm:-ml-4" onClick={() => setOpen(true)}>Withdraw</Button>
-      <Dialog open={open} onOpenChange={setOpen} title="Withdraw this ad?" description="It won't be reviewed. You can't undo this, but you can submit it again as a new ad.">
+      <Dialog busy={busy} open={open} onOpenChange={setOpen} title="Withdraw this ad?" description="It won't be reviewed. You can't undo this, but you can submit it again as a new ad.">
         <div className="flex justify-end gap-2">
           <Button onClick={() => setOpen(false)}>Keep it</Button>
           <Button look="danger" busy={busy} onClick={() => run(() => withdrawAsset(assetId, rev), () => { setOpen(false); toast.success("Withdrawn."); })}>Withdraw</Button>
@@ -57,7 +57,7 @@ export function SendBack({ assetId }: { assetId: string }) {
   return (
     <>
       <Button onClick={() => setOpen(true)}>Send back to the queue</Button>
-      <Dialog open={open} onOpenChange={setOpen} title="Send back to the queue" description="The approval ends now, and the submitter is told why.">
+      <Dialog busy={busy} open={open} onOpenChange={setOpen} title="Send back to the queue" description="The approval ends now, and the submitter is told why.">
         <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); run(() => sendBackToQueue(assetId, reason), () => { setOpen(false); toast.success("Back in the queue."); }); }}>
           <Field id="back-reason" label="Reason"><Textarea id="back-reason" rows={3} value={reason} onChange={(e) => setReason(e.target.value)} required minLength={5} /></Field>
           <div className="flex justify-end gap-2"><Button onClick={() => setOpen(false)}>Cancel</Button><Button type="submit" look="primary" busy={busy}>Send back</Button></div>

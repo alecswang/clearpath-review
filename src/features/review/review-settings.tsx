@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/field";
 import { Card } from "@/components/ui/layout";
+import { Saving } from "@/components/ui/saving";
 import { useAction } from "@/components/use-action";
 import { cn, plural } from "@/lib/utils";
 import { saveReviewTimes, setTakesAds } from "./actions";
@@ -51,6 +52,7 @@ export function ReviewSettings({ reviewers, times, userId, canEdit }: { reviewer
           <h2 className="font-bold">How long a review may take</h2>
           <p className="text-[0.8125rem] text-muted">{canEdit ? "New ads use these times." : "Only the compliance lead can change these."}</p>
         </div>
+        <Saving when={busy}>
         <form className="space-y-4 p-4" onSubmit={(e) => { e.preventDefault(); run(() => saveReviewTimes(next), () => toast.success("Saved. New ads use these times.")); }}>
           {TIMES.map((t) => (
             <Field key={t.key} id={t.key} label={`${t.label} (${t.unit})`} hint={t.hint}>
@@ -59,6 +61,7 @@ export function ReviewSettings({ reviewers, times, userId, canEdit }: { reviewer
           ))}
           {canEdit && <Button type="submit" look={dirty ? "primary" : "secondary"} busy={busy} disabled={!dirty}>Save times</Button>}
         </form>
+        </Saving>
       </Card>
     </div>
   );

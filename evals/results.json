@@ -78,7 +78,7 @@
       "extra": [
         {
           "rule": "ALL-NET-IMPRESSION",
-          "why": "The ad states one flat rate, as if every borrower gets it, but the current rate sheet runs from 8.99% to 29.99% APR. Many readers could be offered a much higher rate than the ad leads them to expect."
+          "why": "The ad states one flat rate, as if every personal loan costs 9.99%, but the current rate sheet runs from 8.99% to 29.99% APR. Many readers in a general audience could be offered a much higher rate than the ad leads them to expect."
         }
       ]
     },
@@ -139,7 +139,7 @@
       "extra": [
         {
           "rule": "ALL-UNSUPPORTED-CLAIM",
-          "why": "This is a specific speed claim, and it needs evidence on file showing that applicants typically finish in about five minutes."
+          "why": "This is a specific speed claim, and it needs evidence on file showing that applicants typically finish in that time."
         }
       ]
     },

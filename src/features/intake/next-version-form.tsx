@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/field";
 import { Card } from "@/components/ui/layout";
+import { Saving } from "@/components/ui/saving";
 import { useAction } from "@/components/use-action";
 import { submitNextVersion } from "./actions";
 import { CopySource, type CopyValue } from "./copy-source";
@@ -60,6 +61,7 @@ export function NextVersionForm({ assetId, rev, nextNumber, minDate, reviewDays,
   const rush = launchDate !== details.launchDate && launchDate >= minDate && isRush(launchDate, reviewDays);
   const needsReason = rush && !rushReason.trim();
   return (
+    <Saving when={sending.busy}>
     <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
       <Card className="min-w-0 p-5 sm:p-6">
         <h2 className="mb-4 text-lg font-bold">Send version {nextNumber}</h2>
@@ -95,5 +97,6 @@ export function NextVersionForm({ assetId, rev, nextNumber, minDate, reviewDays,
       <PrecheckPanel result={draftCheck.result} stale={draftCheck.isStale(draft)} busy={draftCheck.busy} disclosures={disclosures} copy={copy.body} onCopy={(body) => setCopy((now) => ({ ...now, body }))} />
       </div>
     </div>
+    </Saving>
   );
 }

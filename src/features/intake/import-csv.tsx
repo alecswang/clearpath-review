@@ -12,6 +12,7 @@ import { CSV_COLUMNS, DURATION_COLUMN, REASON_COLUMN, parseTracker, readCsvBytes
 
 export function ImportCsv({ templateDate, reviewDays }: { templateDate: string; reviewDays: number }) {
   const { busy, run } = useAction();
+  const checking = useAction();
   const picker = useRef<HTMLInputElement>(null);
   const [open, setOpen] = useState(false);
   const [rows, setRows] = useState<CsvRow[]>([]);
@@ -26,17 +27,17 @@ export function ImportCsv({ templateDate, reviewDays }: { templateDate: string; 
     setError(parsed.error);
     setFound(new Map());
     const ready = parsed.rows.filter((r) => r.asset);
-    if (ready.length) run(() => checkRows(ready.map((r) => r.asset!)), (problems) => setFound(new Map(ready.map((r, i) => [r.line, problems[i]]))));
+    if (ready.length) checking.run(() => checkRows(ready.map((r) => r.asset!)), (problems) => setFound(new Map(ready.map((r, i) => [r.line, problems[i]]))));
   };
   const template = `data:text/csv;charset=utf-8,${encodeURIComponent(`${CSV_COLUMNS.join(",")},${DURATION_COLUMN},${REASON_COLUMN}\nSpring card email,Credit card,Email,General public,${templateDate},"Earn 2% cash back on groceries and gas.",One time,\n`)}`;
 
   return (
     <>
       <Button onClick={() => { setRows([]); setError(null); setOpen(true); }}><FileSpreadsheet className="size-4" aria-hidden /> Import from Excel</Button>
-      <Dialog open={open} onOpenChange={setOpen} wide title="Import from Excel" description="Save your tracker as a CSV file, then choose it here.">
+      <Dialog busy={busy} open={open} onOpenChange={setOpen} wide title="Import from Excel" description="Save your tracker as a CSV file, then choose it here.">
         <input ref={picker} type="file" accept=".csv,text/csv,.xlsx,.xls" className="sr-only" tabIndex={-1} aria-hidden onChange={(e) => { void read(e.target.files?.[0]); e.target.value = ""; }} />
         <div className="flex flex-wrap items-center gap-3">
-          <Button onClick={() => picker.current?.click()}>{rows.length ? "Choose another file" : "Choose a CSV file"}</Button>
+          <Button disabled={checking.busy} onClick={() => picker.current?.click()}>{rows.length ? "Choose another file" : "Choose a CSV file"}</Button>
           <a href={template} download="clearpath-tracker-template.csv" className="text-sm font-semibold text-accent hover:underline">Download the template</a>
         </div>
         {error && <p role="alert" className="mt-4 rounded-md bg-high-soft p-3 text-sm text-high">{error}</p>}
@@ -52,7 +53,7 @@ export function ImportCsv({ templateDate, reviewDays }: { templateDate: string; 
             </ul>
             <div className="mt-4 flex flex-wrap items-center justify-end gap-3">
               {good.length < rows.length && <p className="text-sm text-muted">{plural(rows.length - good.length, "row")} with problems won&apos;t be imported.</p>}
-              <Button look="primary" busy={busy} disabled={good.length === 0} onClick={() => run(() => importAssets(good), ({ count }) => { setOpen(false); toast.success(`Imported ${plural(count, "ad")}. ${count === 1 ? "It's" : "They're"} in the review queue.`); })}>Import {plural(good.length, "ad")}</Button>
+              <Button look="primary" busy={busy || checking.busy} disabled={good.length === 0} onClick={() => run(() => importAssets(good), ({ count }) => { setOpen(false); toast.success(`Imported ${plural(count, "ad")}. ${count === 1 ? "It's" : "They're"} in the review queue.`); })}>Import {plural(good.length, "ad")}</Button>
             </div>
           </>
         )}

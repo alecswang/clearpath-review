@@ -237,7 +237,7 @@ export function QueueBoard({ waiting, decided, defaultExpiry, minExpiry, maxExpi
         </ul>
         </>
       )}
-      <Dialog open={approving} onOpenChange={setApproving} title={`Approve ${plural(selected.length, "ad")}`}>
+      <Dialog busy={busy} open={approving} onOpenChange={setApproving} title={`Approve ${plural(selected.length, "ad")}`}>
         <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); approve(); }}>
           <ul className="max-h-60 divide-y divide-line overflow-y-auto rounded-md border border-line text-sm">
             {selected.map((r) => <li key={r.id} className="flex justify-between gap-3 px-3 py-2"><span className="min-w-0 font-semibold wrap-anywhere">{r.title}</span><span className="shrink-0 text-muted">{DURATION_LABEL[r.duration]}</span></li>)}

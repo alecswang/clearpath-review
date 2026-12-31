@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { StatusBadge } from "@/components/ui/badge";
-import { buttonStyle } from "@/components/ui/button";
+import { buttonStyle } from "@/components/ui/button-style";
 import { Card, EmptyState, PageHeader } from "@/components/ui/layout";
 import { Input } from "@/components/ui/field";
 import { listMine } from "@/features/queue/queries";

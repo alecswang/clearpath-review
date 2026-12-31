@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Field, Input, invalid, Select } from "@/components/ui/field";
 import { Card } from "@/components/ui/layout";
+import { Saving } from "@/components/ui/saving";
 import { useAction } from "@/components/use-action";
 import { addDays, toDateString } from "@/lib/dates";
 import { AUDIENCE_LABEL, CHANNEL_LABEL, DURATION_LABEL, PRODUCT_LABEL, USUAL_DURATION, type Audience, type Channel, type Product } from "@/lib/types";
@@ -102,6 +103,7 @@ export function SubmitForm({ userId, start, minDate, reviewDays, isAffiliate, wo
   const disclosures = wordingFor(wording, { product: (details.product || null) as Product | null, audience: details.audience as Audience, isAffiliate });
 
   return (
+    <Saving when={sending.busy}>
     <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
       <Card className="min-w-0 p-5 sm:p-6">
         <form noValidate onSubmit={(e) => { e.preventDefault(); if (validate(newAsset)) submit(); }}>
@@ -162,5 +164,6 @@ export function SubmitForm({ userId, start, minDate, reviewDays, isAffiliate, wo
         onCopy={(body) => setCopy((now) => ({ ...now, body }))}
       />
     </div>
+    </Saving>
   );
 }
