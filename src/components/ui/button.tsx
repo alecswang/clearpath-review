@@ -9,7 +9,7 @@ export const buttonStyle = cva(
     variants: {
       look: {
         primary: "bg-accent text-white hover:bg-accent-dark",
-        secondary: "border border-line-strong bg-surface text-ink hover:bg-page",
+        secondary: "border border-line-strong bg-surface text-ink hover:bg-subtle",
         quiet: "text-accent hover:bg-accent-soft",
         danger: "border border-high/40 bg-surface text-high hover:bg-high-soft",
       },

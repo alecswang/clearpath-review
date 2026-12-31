@@ -63,7 +63,7 @@ export function CopySource({ value, onChange, error }: { value: CopyValue; onCha
         <div
           onDragOver={(e) => e.preventDefault()}
           onDrop={(e) => { e.preventDefault(); if (!busy) upload(e.dataTransfer.files[0]); }}
-          className="mb-3 flex flex-wrap items-center justify-between gap-3 rounded-md border border-dashed border-line-strong bg-page/60 p-4"
+          className="mb-3 flex flex-wrap items-center justify-between gap-3 rounded-md border border-dashed border-line-strong bg-subtle/60 p-4"
         >
           <input ref={picker} type="file" className="sr-only" tabIndex={-1} aria-hidden accept="image/png,image/jpeg,image/webp,application/pdf" onChange={(e) => { upload(e.target.files?.[0]); e.target.value = ""; }} />
           {value.uploadId ? (

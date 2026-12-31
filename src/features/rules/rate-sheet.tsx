@@ -47,7 +47,7 @@ export function RateSheet({ product, terms, version, changed, canEdit }: { produ
           {fields.map((f) => (
             <label key={f.key} className="text-sm">
               <span className="mb-1 block font-semibold">{f.label} <span className="font-normal text-muted">({f.unit})</span></span>
-              <input type="text" inputMode="decimal" required readOnly={!canEdit} value={draft[f.key]} onChange={(e) => setDraft({ ...draft, [f.key]: e.target.value })} className="h-10 w-full rounded-md border border-line-strong bg-surface px-3 text-base tabular-nums read-only:border-line read-only:bg-page" />
+              <input type="text" inputMode="decimal" required readOnly={!canEdit} value={draft[f.key]} onChange={(e) => setDraft({ ...draft, [f.key]: e.target.value })} className="h-10 w-full rounded-md border border-line-strong bg-surface px-3 text-base tabular-nums read-only:border-line read-only:bg-subtle" />
             </label>
           ))}
         </div>

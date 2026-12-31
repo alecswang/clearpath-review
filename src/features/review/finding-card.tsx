@@ -100,7 +100,7 @@ export function FindingCard({ finding, number, active, canAnswer, showChange, on
                 <Input id={`why-${finding.id}`} value={reason} onChange={(e) => setReason(e.target.value)} className="mt-1" autoFocus required maxLength={1000} />
                 <div className="mt-2 flex flex-wrap gap-1.5">
                   {QUICK_REASONS.map((r) => (
-                    <button key={r} type="button" onClick={() => setReason(r)} className="rounded-full border border-line-strong px-2.5 py-1 text-xs hover:bg-page">{r}</button>
+                    <button key={r} type="button" onClick={() => setReason(r)} className="rounded-full border border-line-strong px-2.5 py-1 text-xs hover:bg-subtle">{r}</button>
                   ))}
                 </div>
                 <div className="mt-3 flex gap-2">
@@ -127,7 +127,7 @@ export function FindingCard({ finding, number, active, canAnswer, showChange, on
                 )}
                 <details className="group ml-auto text-[0.8125rem] open:ml-0 open:w-full">
                   <summary className="flex min-h-10 list-none px-1 sm:min-h-8 items-center gap-1 text-muted hover:text-ink [&::-webkit-details-marker]:hidden"><CircleHelp className="size-3.5" aria-hidden /> Why</summary>
-                  <div className="rounded-md bg-page p-3">
+                  <div className="rounded-md bg-subtle p-3">
                     <p>{finding.ruleDescription}</p>
                     <p className="mt-1">
                       {finding.citationUrl ? <a href={finding.citationUrl} target="_blank" rel="noreferrer" className="font-semibold text-accent underline">{finding.citation}</a> : <span className="font-semibold">{finding.citation}</span>}

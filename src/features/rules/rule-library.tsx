@@ -38,7 +38,7 @@ export function RuleLibrary({ rules, canEdit }: { rules: Rule[]; canEdit: boolea
       </div>
       {GROUPS.map((group) => ({ ...group, rules: shown.filter(group.has) })).filter((group) => group.rules.length > 0).map((group) => (
       <section key={group.label}>
-      <h2 className="border-b border-line bg-page/60 px-4 py-2 text-sm font-bold">{group.label}</h2>
+      <h2 className="border-b border-line bg-subtle/60 px-4 py-2 text-sm font-bold">{group.label}</h2>
       <ul className="divide-y divide-line border-b border-line">
         {group.rules.map((rule) => (
           <li key={rule.id} className="flex items-start justify-between gap-4 px-4 py-4">

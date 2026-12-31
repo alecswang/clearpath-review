@@ -48,7 +48,7 @@ export default async function MyAssetsPage({ searchParams }: PageProps<"/assets"
         {items.length === 0 && <EmptyState title={search ? `Nothing matches "${search}"` : "Nothing here"}>{search ? "Try another name, or look in another tab." : "Ads you submit show up here with their status."}</EmptyState>}
         <ul>
           {items.map(({ asset, reviewerName }) => (
-            <li key={asset.id} className="grid grid-cols-[1fr_auto] items-center gap-x-4 gap-y-1 border-b border-line px-4 py-3 last:border-0 hover:bg-page/60 md:grid-cols-[minmax(0,1fr)_10rem_16rem]">
+            <li key={asset.id} className="grid grid-cols-[1fr_auto] items-center gap-x-4 gap-y-1 border-b border-line px-4 py-3 last:border-0 hover:bg-subtle/60 md:grid-cols-[minmax(0,1fr)_10rem_16rem]">
               <div className="min-w-0">
                 <Link href={`/assets/${asset.id}`} className="font-semibold hover:text-accent hover:underline">{asset.title}</Link>
                 <p className="text-[0.8125rem] text-muted">{asset.id} · {PRODUCT_LABEL[asset.product]} · {CHANNEL_LABEL[asset.channel]}{asset.currentVersion > 1 && ` · Version\u00a0${asset.currentVersion}`}</p>

@@ -66,11 +66,11 @@ export function FileView({ file }: { file: { id: string; name: string; mimeType:
   return (
     <figure>
       {file.mimeType === "application/pdf" ? (
-        <iframe src={src} title={file.name} className="h-[32rem] w-full rounded border border-line bg-page" />
+        <iframe src={src} title={file.name} className="h-[32rem] w-full rounded border border-line bg-subtle" />
       ) : (
         // A plain img, because these files are private and served through a permission check.
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={src} alt={`The uploaded ad, ${file.name}. Its words are listed below.`} className="w-full rounded border border-line bg-page" />
+        <img src={src} alt={`The uploaded ad, ${file.name}. Its words are listed below.`} className="w-full rounded border border-line bg-subtle" />
       )}
       <figcaption className="mt-2 flex flex-wrap justify-between gap-2 text-[0.8125rem] text-muted">
         <span>{file.name}</span>

@@ -31,7 +31,7 @@ export function Dialog({ open, onOpenChange, title, description, wide, children 
               <Radix.Title className="text-lg font-bold">{title}</Radix.Title>
               {description && <Radix.Description className="mt-1 text-sm text-muted">{description}</Radix.Description>}
             </div>
-            <Radix.Close className="-mt-1 -mr-1 rounded p-2 text-muted hover:bg-page" aria-label="Close">
+            <Radix.Close className="-mt-1 -mr-1 rounded p-2 text-muted hover:bg-subtle" aria-label="Close">
               <X className="size-4" />
             </Radix.Close>
           </div>

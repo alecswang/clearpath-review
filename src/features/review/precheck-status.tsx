@@ -14,7 +14,7 @@ export function PrecheckStatus({ assetId, mode, reason, outdated, count, canRun 
   );
   if (mode === "running") {
     return (
-      <p role="status" className="flex items-center gap-2 border-b border-line bg-page/70 px-4 py-2.5 text-sm">
+      <p role="status" className="flex items-center gap-2 border-b border-line bg-subtle/70 px-4 py-2.5 text-sm">
         <AutoRefresh />
         <LoaderCircle className="size-4 shrink-0 animate-spin text-accent" aria-hidden /> Claude is still checking.
       </p>

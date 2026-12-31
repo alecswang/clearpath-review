@@ -162,7 +162,7 @@ export function QueueBoard({ waiting, decided, defaultExpiry }: { waiting: Queue
         </div>
         <ul>
           {rows.map((row) => (
-            <li key={row.id} data-tour-row={row.id} className="flex items-stretch border-b border-line last:border-0 hover:bg-page/60">
+            <li key={row.id} data-tour-row={row.id} className="flex items-stretch border-b border-line last:border-0 hover:bg-subtle/60">
               {canPick && (
                 <label className="flex w-11 shrink-0 cursor-pointer items-center justify-center">
                   <input type="checkbox" className="size-4 accent-accent" checked={picked.has(row.id)} onChange={() => toggle(row.id)} aria-label={`Select ${row.title}`} />
