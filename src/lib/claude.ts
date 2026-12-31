@@ -14,6 +14,17 @@ let client: Anthropic | undefined;
 
 type Content = Anthropic.Beta.BetaContentBlockParam[];
 
+/** Now and then an answer arrives cut off, and the client can't read it. Asking again fixes that. It has already retried failed requests itself. */
+async function askAgainIfUnreadable<T>(ask: () => Promise<T>): Promise<T> {
+  try {
+    return await ask();
+  } catch (error) {
+    if (!(error instanceof Anthropic.AnthropicError) || error instanceof Anthropic.APIError) throw error;
+    console.warn("Claude's answer couldn't be read. Asking once more.");
+    return ask();
+  }
+}
+
 /** Asks Claude for an answer in a fixed shape, and throws ClaudeUnavailable if it can't get one. */
 export async function askClaude<T>(input: {
   system: string;
@@ -26,7 +37,7 @@ export async function askClaude<T>(input: {
   client ??= new Anthropic({ timeout: 100_000, maxRetries: 1 });
 
   try {
-    const response = await client.beta.messages.parse({
+    const response = await askAgainIfUnreadable(() => client!.beta.messages.parse({
       model: MODEL,
       max_tokens: input.maxTokens,
       // If a safety filter declines an ad by mistake, the API retries it on another Claude model.
@@ -35,7 +46,7 @@ export async function askClaude<T>(input: {
       system: [{ type: "text", text: input.system, cache_control: { type: "ephemeral" } }],
       messages: [{ role: "user", content: input.content }],
       output_config: { effort: input.effort, format: betaZodOutputFormat(input.schema) },
-    });
+    }));
     if (response.stop_reason === "refusal") throw new ClaudeUnavailable("Claude declined to read this one.");
     if (response.stop_reason !== "end_turn" || response.parsed_output == null) {
       throw new ClaudeUnavailable("Claude's answer was incomplete.");
