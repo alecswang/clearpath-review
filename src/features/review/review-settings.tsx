@@ -32,13 +32,13 @@ export function ReviewSettings({ reviewers, times, userId, canEdit }: { reviewer
       <Card>
         <div className="border-b border-line px-4 py-3">
           <h2 className="font-bold">Who gets new ads</h2>
-          <p className="text-[0.8125rem] text-muted">Each new ad goes to the person with the fewest waiting.{!canEdit && " You can turn yourself on or off."}</p>
+          <p className="text-[0.8125rem] text-muted">Each new ad goes to the person with the fewest waiting.{!canEdit && " Only the compliance lead can change this."}</p>
         </div>
         <ul className="divide-y divide-line">
           {reviewers.map((r) => (
             <li key={r.id}>
-              <label className={cn("flex items-center gap-3 px-4 py-3 text-sm", !(canEdit || r.id === userId) && "text-muted")}>
-                <input type="checkbox" className="size-4 accent-accent" checked={r.takesAds} disabled={busy || !(canEdit || r.id === userId)} onChange={(e) => change(r.id, r.name, e.target.checked)} />
+              <label className={cn("flex items-center gap-3 px-4 py-3 text-sm", !canEdit && "text-muted")}>
+                <input type="checkbox" className="size-4 accent-accent" checked={r.takesAds} disabled={busy || !canEdit} onChange={(e) => change(r.id, r.name, e.target.checked)} />
                 <span className="flex-1 font-semibold">{r.name}{r.id === userId && <span className="font-normal text-muted"> (you)</span>}</span>
                 <span className="text-muted tabular-nums">{r.waiting} waiting</span>
               </label>

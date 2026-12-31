@@ -80,8 +80,7 @@ export async function saveReviewTimes(input: ReviewTimes): Promise<ActionResult>
 /** Turns new ads on or off for a reviewer. Turning them off hands that person's waiting ads to the others. */
 export async function setTakesAds(reviewerId: string, takesAds: boolean): Promise<ActionResult<{ moved: number; stuck: number }>> {
   return runAction(async () => {
-    const user = await requireActor(REVIEWERS);
-    if (user.role !== "lead" && user.id !== reviewerId) throw new UserError("Only the compliance lead can change this for someone else.");
+    const user = await requireActor(["lead"]);
     const result = await db.transaction(async (tx) => {
       const [person] = await tx.update(users).set({ takesAds }).where(and(eq(users.id, reviewerId), inArray(users.role, REVIEWERS), ne(users.takesAds, takesAds))).returning();
       if (!person) return { moved: 0, stuck: 0 };

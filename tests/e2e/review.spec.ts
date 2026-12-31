@@ -190,11 +190,11 @@ test("new ads go to whoever has the fewest waiting, and move on when someone is 
   await priya.getByLabel("Luis Romero").click();
   await expect(priya.getByText("Luis Romero gets new ads again.")).toBeVisible();
 
-  // Dana can only change themselves.
+  // Only the lead can change this.
   const dana = await as(browser, "Dana Brooks");
   await dana.goto(settings);
   await expect(dana.getByLabel("Luis Romero")).toBeDisabled();
-  await expect(dana.getByLabel("Dana Brooks")).toBeEnabled();
+  await expect(dana.getByLabel("Dana Brooks")).toBeDisabled();
   await expect(dana.getByRole("button", { name: "Save times" })).toBeHidden();
 });
 
