@@ -90,3 +90,10 @@ test("an ad can't be approved on a pre-check from before a rate change", async (
   await dana.getByRole("button", { name: "Run again" }).click();
   await expect(dana.getByText("The rules or rates changed since the pre-check.", { exact: false })).toBeHidden();
 });
+
+test("a live page that still shows the old rate stops counting as a match", async () => {
+  const sql = postgres(TEST_DATABASE);
+  // The rate change in the test before this one started the scan.
+  await expect.poll(async () => (await sql`select count(*)::int as n from issues i join placements p on p.id = i.placement_id join assets a on a.id = i.asset_id where i.status = 'open' and a.product = 'loan' and i.violations::text like '%ALL-RATE-SHEET%'`)[0].n, { timeout: 15_000 }).toBeGreaterThan(0);
+  await sql.end();
+});

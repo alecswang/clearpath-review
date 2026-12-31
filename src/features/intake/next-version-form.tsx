@@ -53,7 +53,7 @@ export function NextVersionForm({ assetId, rev, nextNumber, minDate, details, to
   const unchanged = copy.body.trim() === initial.body.trim() && copy.uploadId === initial.uploadId && launchDate === details.launchDate;
   return (
     <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
-      <Card className="p-5 sm:p-6">
+      <Card className="min-w-0 p-5 sm:p-6">
         <h2 className="mb-4 text-lg font-bold">Send version {nextNumber}</h2>
         <CopySource key={formKey} onBusy={setReading} value={copy} onChange={setCopy} />
         <div className="mt-4 grid gap-4 sm:grid-cols-[minmax(0,1fr)_12rem]">

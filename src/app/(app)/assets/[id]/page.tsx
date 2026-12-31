@@ -124,7 +124,7 @@ export default async function AssetPage({ params }: PageProps<"/assets/[id]">) {
           </details>
         )}
         {!underReview && lastDecision?.note && (
-          <div className="mt-3 rounded-md border border-line bg-surface px-4 py-3 text-sm"><strong>{detail.reviewerName ?? "The reviewer"} wrote:</strong><p className="mt-1 whitespace-pre-wrap">{lastDecision.note}</p></div>
+          <div className="mt-3 rounded-md border border-line bg-surface px-4 py-3 text-sm"><strong>{lastDecision.by} wrote:</strong><p className="mt-1 whitespace-pre-wrap">{lastDecision.note}</p></div>
         )}
         {!reviewing && underReview && <p className="mt-3 rounded-md bg-accent-soft px-4 py-2.5 text-sm">{detail.reviewerName ? `${detail.reviewerName} is reviewing your ad.` : "Your ad is in the queue."} You&apos;ll get a notification when there&apos;s a decision or a question.</p>}
         {!reviewing && finished && <p className="mt-3 rounded-md bg-accent-soft px-4 py-2.5 text-sm"><strong>This one-time ad has already run.</strong> To use it again, start a new ad from it.</p>}
@@ -169,7 +169,7 @@ export default async function AssetPage({ params }: PageProps<"/assets/[id]">) {
 
       {canAnswer && (
         <DecisionBar
-          key={`${asset.id}-${asset.rev}-${confirmed.length}`}
+          key={`decide-${asset.id}-${asset.currentVersion}`}
           assetId={asset.id}
           rev={asset.rev}
           version={asset.currentVersion}
@@ -178,7 +178,8 @@ export default async function AssetPage({ params }: PageProps<"/assets/[id]">) {
           blockers={blockers}
           openOther={findings.filter((f) => f.status === "open" && f.severity !== "high").length}
           hasReplies={unread > 0}
-          confirmedCount={confirmed.length}
+          confirmed={confirmed.map((f) => f.id)}
+          toFix={findings.filter((f) => f.status !== "dismissed").map((f) => ({ id: f.id, title: f.ruleTitle, explanation: f.explanation, suggestion: f.suggestion }))}
           feedback={draftFeedback(confirmed)}
           defaultExpiry={toDateString(addDays(now, 180))}
           minExpiry={toDateString(addDays(now, 1))}

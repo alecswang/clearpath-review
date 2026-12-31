@@ -18,6 +18,7 @@ export function toRow(item: AssetListItem, userId: string): QueueRow {
     submitter: item.submitterName,
     affiliate: item.affiliateName,
     reviewer: item.reviewerName,
+    duration: item.asset.duration,
     body: item.body,
     mine: asset.reviewerId === userId,
     status: asset.status,

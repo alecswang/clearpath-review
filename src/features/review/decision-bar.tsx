@@ -14,7 +14,7 @@ import { approveWithEdits, decideAsset } from "./actions";
 
 type Open = "approve" | "changes" | "edit" | "reject" | null;
 
-export function DecisionBar({ assetId, rev, version, body, isFile, blockers, openOther, hasReplies, confirmedCount, feedback, defaultExpiry, minExpiry, maxExpiry, duration: startingDuration, ownWork }: {
+export function DecisionBar({ assetId, rev, version, body, isFile, blockers, openOther, hasReplies, confirmed, toFix, feedback, defaultExpiry, minExpiry, maxExpiry, duration: startingDuration, ownWork }: {
   assetId: string;
   rev: number;
   version: number;
@@ -24,7 +24,9 @@ export function DecisionBar({ assetId, rev, version, body, isFile, blockers, ope
   /** Medium and low findings nobody has answered. They don't block approval. */
   openOther: number;
   hasReplies: boolean;
-  confirmedCount: number;
+  /** The confirmed findings on this person's screen. The message is written from them. */
+  confirmed: string[];
+  toFix: { id: string; title: string; explanation: string; suggestion: string | null }[];
   feedback: string;
   defaultExpiry: string;
   minExpiry: string;
@@ -36,8 +38,9 @@ export function DecisionBar({ assetId, rev, version, body, isFile, blockers, ope
   const { busy, run } = useAction();
   const [open, setOpen] = useState<Open>(null);
   // Each dialog keeps what was typed, so closing one by accident loses nothing.
-  const [notes, setNotes] = useState({ approve: "", changes: feedback, edit: "", reject: "" });
-  const note = open ? notes[open] : "";
+  const [notes, setNotes] = useState<{ approve: string; changes: string | null; edit: string; reject: string }>({ approve: "", changes: null, edit: "", reject: "" });
+  // Until someone edits the message, it follows the confirmed findings.
+  const note = open ? (notes[open] ?? feedback) : "";
   const setNote = (value: string) => open && setNotes({ ...notes, [open]: value });
   const [copy, setCopy] = useState(body);
   const [duration, setDuration] = useState(startingDuration);
@@ -52,7 +55,7 @@ export function DecisionBar({ assetId, rev, version, body, isFile, blockers, ope
     });
   const close = (next: boolean) => !next && setOpen(null);
   const blocked = blockers.length > 0;
-  const mainIsChanges = confirmedCount > 0;
+  const mainIsChanges = confirmed.length > 0;
 
   const useFields = (
     <div className="grid gap-4 sm:grid-cols-2">
@@ -98,7 +101,7 @@ export function DecisionBar({ assetId, rev, version, body, isFile, blockers, ope
       </Dialog>
 
       <Dialog open={open === "changes"} onOpenChange={close} wide title="Request changes">
-        <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); finish(() => decideAsset({ type: "request_changes", assetId, rev, note }, queuePlace.after(assetId)), "Changes requested."); }}>
+        <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); finish(() => decideAsset({ type: "request_changes", assetId, rev, note, confirmed }, queuePlace.after(assetId)), "Changes requested."); }}>
           <Field id="changes-note" label="Message to the submitter"><Textarea id="changes-note" rows={12} value={note} onChange={(e) => setNote(e.target.value)} required minLength={5} /></Field>
           <div className="flex justify-end gap-2"><Button onClick={() => setOpen(null)}>Cancel</Button><Button type="submit" look="primary" busy={busy} data-tour="send">Send</Button></div>
         </form>
@@ -114,6 +117,14 @@ export function DecisionBar({ assetId, rev, version, body, isFile, blockers, ope
       <Dialog open={open === "edit"} onOpenChange={close} wide title="Edit and approve" description={`Your edit becomes version ${version + 1}, and the code checks run on it before it's approved.`}>
         <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); finish(() => approveWithEdits({ assetId, rev, body: copy, note, use }, queuePlace.after(assetId)), "Edited and approved."); }}>
           <Field id="edit-copy" label="Ad text"><Textarea id="edit-copy" rows={12} value={copy} onChange={(e) => setCopy(e.target.value)} className="font-copy" required /></Field>
+          {toFix.length > 0 && (
+            <details className="rounded-md border border-line px-4 py-2.5 text-sm">
+              <summary className="font-semibold">Findings to fix <span className="font-normal text-muted">{toFix.length}</span></summary>
+              <ul className="mt-2 space-y-3">
+                {toFix.map((f) => <li key={f.id}><p><strong>{f.title}.</strong> {f.explanation}</p>{f.suggestion && <p className="mt-1 border-l-2 border-accent pl-3">{f.suggestion}</p>}</li>)}
+              </ul>
+            </details>
+          )}
           {useFields}
           <Field id="edit-note" label="Note (optional)"><Input id="edit-note" value={note} onChange={(e) => setNote(e.target.value)} /></Field>
           <div className="flex justify-end gap-2"><Button onClick={() => setOpen(null)}>Cancel</Button><Button type="submit" look="primary" busy={busy} disabled={copy.trim() === body.trim()}>Save and approve</Button></div>

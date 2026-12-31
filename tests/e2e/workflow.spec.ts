@@ -208,3 +208,36 @@ test("a CSV saved by Excel on Windows keeps its punctuation", async ({ browser }
   await maya.getByRole("link", { name: "Windows file" }).click();
   await expect(maya.getByText("Don\u2019t wait \u2013 see the card.").first()).toBeVisible();
 });
+
+test("a message keeps its text and the right name when two reviewers share an ad", async ({ browser }) => {
+  const dana = await as(browser, "Dana Brooks");
+  const maya = await as(browser, "Maya Chen");
+  const path = await submitAd(maya, "Shared ad", "Act now for the best loan. Guaranteed approval.");
+  await dana.goto(path);
+  await precheckDone(dana);
+  await dana.getByLabel("Reviewer").selectOption({ label: await dana.getByLabel("Reviewer").locator("option", { hasText: "Luis" }).first().innerText() });
+  const cards = dana.locator("[data-finding-card]");
+  await cards.first().getByRole("button", { name: "Confirm" }).press("Enter");
+  await expect(cards.first().getByRole("button", { name: "Undo" })).toBeFocused();
+  await dana.getByRole("button", { name: "Request changes" }).click();
+  await dana.getByLabel("Message to the submitter").fill("Please rewrite the first line.");
+  await dana.keyboard.press("Escape");
+  await cards.nth(1).getByRole("button", { name: "Confirm" }).click();
+  await expect(cards.nth(1).getByRole("button", { name: "Undo" })).toBeVisible();
+  await dana.getByRole("button", { name: "Request changes" }).click();
+  await expect(dana.getByLabel("Message to the submitter")).toHaveValue("Please rewrite the first line.");
+
+  // Luis takes one back while Dana's message is open.
+  const luis = await as(browser, "Luis Romero");
+  await luis.goto(path);
+  await luis.locator("[data-status=confirmed]").first().getByRole("button", { name: "Undo" }).click();
+  await expect(luis.locator("[data-status=confirmed]")).toHaveCount(1);
+  await dana.getByRole("button", { name: "Send", exact: true }).click();
+  await expect(dana.getByText("Check your message, then send it again.", { exact: false })).toBeVisible();
+  await expect(dana.getByLabel("Message to the submitter")).toHaveValue("Please rewrite the first line.");
+  await expect(dana.locator("[data-status=confirmed]")).toHaveCount(1);
+  await dana.getByRole("button", { name: "Send", exact: true }).click();
+  await expect(dana.getByText("Changes requested.", { exact: false })).toBeVisible();
+  await maya.goto(path);
+  await expect(maya.getByText("Dana Brooks wrote:")).toBeVisible();
+});

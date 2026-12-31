@@ -43,7 +43,8 @@ export function ReviewWorkspace({ body, file, findings, fixed, canAnswer, listFi
   useEffect(() => {
     if (!canAnswer) return;
     const onKey = (event: KeyboardEvent) => {
-      const target = event.target as HTMLElement;
+      const target = event.target;
+      if (!(target instanceof Element)) return;
       if (event.metaKey || event.ctrlKey || event.altKey || target.closest("input, textarea, select, [role=dialog]")) return;
       const step = event.key === "j" ? 1 : event.key === "k" ? -1 : 0;
       if (!step || findings.length === 0) return;
@@ -94,7 +95,7 @@ export function ReviewWorkspace({ body, file, findings, fixed, canAnswer, listFi
           {findings.length > 0 ? (
             <ul>
               {findings.map((finding, i) => (
-                <FindingCard key={`${finding.id}-${finding.status}`} finding={finding} number={i + 1} active={active === finding.id} canAnswer={canAnswer} showChange={canAnswer && multipleVersions} onPick={() => pick(finding.id)} onNext={() => { const next = [...findings.slice(i + 1), ...findings.slice(0, i)].find((f) => f.status === "open"); if (next) pick(next.id); }} />
+                <FindingCard key={finding.id} finding={finding} number={i + 1} active={active === finding.id} canAnswer={canAnswer} showChange={canAnswer && multipleVersions} onPick={() => pick(finding.id)} onNext={() => { const next = [...findings.slice(i + 1), ...findings.slice(0, i)].find((f) => f.status === "open"); if (next) pick(next.id); }} />
               ))}
             </ul>
           ) : (

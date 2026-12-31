@@ -38,7 +38,7 @@ export const fillWhenReady = (page: Page, text: string) =>
 
 export const finding = (page: Page, title: string) => page.locator("[data-finding-card]").filter({ hasText: title });
 /** Waits until Claude's part has finished or given up. */
-export const precheckDone = (page: Page) => expect(page.getByText("Claude is still reading")).toBeHidden({ timeout: 30_000 });
+export const precheckDone = (page: Page) => expect(page.getByText(/^Claude is still/)).toBeHidden({ timeout: 30_000 });
 
 /** The database behind this run's server. See playwright.config.ts. */
 const PORT = process.env.E2E_PORT ?? "3101";

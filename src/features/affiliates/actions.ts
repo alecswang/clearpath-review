@@ -13,7 +13,7 @@ import { runAction, type ActionResult } from "@/lib/action-result";
 import { parsePublicUrl } from "@/lib/safe-fetch";
 import { UserError } from "@/lib/errors";
 import { requireActor } from "@/lib/session";
-import { readLivePage, SAMPLE_PREFIX, scanAll, scanPlacement, type ScanResult } from "./scan";
+import { pageError, readLivePage, SAMPLE_PREFIX, scanAll, scanPlacement, type ScanResult } from "./scan";
 
 const refresh = () => revalidatePath("/", "layout");
 
@@ -23,7 +23,7 @@ export async function addPlacement(assetId: string, address: string): Promise<Ac
     const url = parsePublicUrl(z.string().max(2000).parse(address)).toString();
     // An address with a typo is caught here, before it's watched and reported to reviewers.
     await readLivePage(url).catch((error) => {
-      throw error instanceof UserError ? new UserError(`${error.message.replace(/ Check the address.*| Upload the file.*/, "")} Check the address. The page isn't being watched yet.`) : error;
+      throw error instanceof UserError ? new UserError(`${pageError(error.message)} Check the address. The page isn't being watched yet.`) : error;
     });
     const id = await db.transaction(async (tx) => {
       const asset = await lockAsset(tx, assetId);

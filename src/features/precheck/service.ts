@@ -130,9 +130,16 @@ export async function savePrecheck(
 
   const merged = mergeFindings(earlier, drafts, version.body, input.mode === "full");
   const fresh = merged.filter((item) => !handled.some((h) => h.status === "dismissed" ? sameProblem(h, item) : h.ruleId === item.ruleId && (h.quote ?? "") === (item.quote ?? "")));
+  // A finding that comes back unchanged keeps its id, so a reviewer can answer it while Claude is still checking.
+  const before = existing.filter((f) => !handled.includes(f));
+  const sameAs = (f: FindingDraft) => {
+    const at = before.findIndex((old) => old.ruleId === f.ruleId && old.quote === f.quote && old.start === f.start && old.source === f.source);
+    return at === -1 ? undefined : before.splice(at, 1)[0].id;
+  };
   if (fresh.length) {
     await tx.insert(findings).values(
       fresh.map((f) => ({
+        id: sameAs(f),
         assetId,
         versionNumber: version.number,
         ruleId: f.ruleId,
@@ -216,6 +223,9 @@ export async function precheckStates(assetIds: string[], reader: Reader = db): P
   if (assetIds.length === 0) return new Map();
   const [current] = await reader.select().from(settings);
   const sheets = new Map((await reader.select({ product: rateSheets.product, version: max(rateSheets.version) }).from(rateSheets).groupBy(rateSheets.product)).map((s) => [s.product, s.version]));
+  const book = await reader.select({ products: rulesTable.products, updatedAt: rulesTable.updatedAt }).from(rulesTable);
+  /** Another product's rule change doesn't matter here. The margin covers a check that was already running when the rule changed. */
+  const rulesChanged = (product: Product, since: Date) => book.some((rule) => rule.products.includes(product) && rule.updatedAt.getTime() > since.getTime() - 5 * 60_000);
   const rows = await reader
     .selectDistinctOn([assets.id], { assetId: assets.id, product: assets.product, precheck: prechecks })
     .from(assets)
@@ -232,7 +242,7 @@ export async function precheckStates(assetIds: string[], reader: Reader = db): P
           mode: stalled ? "code_only" : precheck.mode,
           reason: stalled ? "Claude's check didn't finish." : precheck.reason,
           createdAt: precheck.createdAt,
-          outdated: precheck.rulebookVersion !== current.rulebookVersion || precheck.rateSheetVersion !== sheets.get(product),
+          outdated: (precheck.rulebookVersion !== current.rulebookVersion && rulesChanged(product, precheck.createdAt)) || precheck.rateSheetVersion !== sheets.get(product),
         },
       ];
     }),

@@ -14,7 +14,7 @@ export interface PageComparison {
   matches: boolean;
   /** Approved sentences that aren't on the live page. */
   missing: string[];
-  /** Problems on the live page that the approved copy doesn't have. */
+  /** Problems on the live page that weren't in the copy when it was approved. A rate that went out of date since counts. */
   violations: PageViolation[];
 }
 
@@ -29,7 +29,7 @@ const hasSentence = (page: string, core: string) =>
  * A hash of the page can't do this, because a site's menus and footers are part of the page.
  * So every approved sentence has to be there, and anything extra goes through the code checks.
  */
-export function comparePage(page: string, approved: string, context: AssetContext, rules: Rule[], rates: RateSheetTerms): PageComparison {
+export function comparePage(page: string, approved: string, context: AssetContext, rules: Rule[], rates: RateSheetTerms, ratesAtApproval = rates): PageComparison {
   const missing = sentences(approved)
     .map((s) => s.quote)
     .filter((quote) => {
@@ -37,7 +37,7 @@ export function comparePage(page: string, approved: string, context: AssetContex
       return core.length > 2 && !hasSentence(page, core);
     });
   const key = (f: { ruleId: string; quote: string | null }) => `${f.ruleId}|${(f.quote ?? "").toLowerCase()}`;
-  const known = new Set(runCodeChecks(approved, context, rules, rates).map(key));
+  const known = new Set(runCodeChecks(approved, context, rules, ratesAtApproval).map(key));
   const violations = runCodeChecks(page, context, rules, rates)
     .filter((f) => !known.has(key(f)))
     .map(({ ruleId, severity, quote, explanation }) => ({ ruleId, severity, quote, explanation }));

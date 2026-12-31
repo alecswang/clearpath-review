@@ -1,7 +1,7 @@
 import "server-only";
-import { and, eq, isNotNull, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, isNotNull, sql } from "drizzle-orm";
 import { db } from "@/db/client";
-import { assets, issues, placements, samplePages, versions } from "@/db/schema";
+import { assets, decisions, issues, placements, rateSheets, samplePages, versions } from "@/db/schema";
 import { notify, record, type Actor } from "@/features/audit/record";
 import { contextOf, loadRulebook } from "@/features/precheck/service";
 import { reviewerIds } from "@/features/review/workflow";
@@ -14,6 +14,9 @@ import { comparePage, describeDifference, type PageComparison } from "./compare-
 export const SAMPLE_PREFIX = "/sites/";
 
 /** Sample sites live inside this app, so they're read from the database instead of over the internet. */
+/** The same errors show on the submit form, where pasting or uploading is an option. Here it isn't. */
+export const pageError = (message: string) => message.replace(/ (?:Check the address|Upload the file).*/, "");
+
 export async function readLivePage(url: string): Promise<string> {
   if (!url.startsWith(SAMPLE_PREFIX)) return fetchPageText(url);
   const [page] = await db.select().from(samplePages).where(eq(samplePages.slug, url.slice(SAMPLE_PREFIX.length)));
@@ -24,6 +27,20 @@ export async function readLivePage(url: string): Promise<string> {
 const NOT_ALLOWED_LIVE: AssetStatus[] = ["changes_requested", "rejected", "withdrawn"];
 
 export type ScanResult = "match" | "changed" | "unreachable";
+
+/** The rates in force when the live version was approved. */
+async function ratesAtApproval({ id, product, approvedVersion }: typeof assets.$inferSelect) {
+  const [approval] = await db.select({ at: decisions.createdAt }).from(decisions).where(and(eq(decisions.assetId, id), eq(decisions.versionNumber, approvedVersion!), eq(decisions.type, "approve"))).orderBy(desc(decisions.createdAt)).limit(1);
+  const sheets = await db.select().from(rateSheets).where(eq(rateSheets.product, product)).orderBy(desc(rateSheets.version));
+  return (sheets.find((sheet) => approval && sheet.createdAt <= approval.at) ?? sheets.at(-1))?.terms;
+}
+
+/** Scans the pages of these ads, for example after a rate change. */
+export async function scanPagesOf(assetIds: string[], actor: Actor): Promise<void> {
+  if (assetIds.length === 0) return;
+  const rows = await db.select({ id: placements.id }).from(placements).where(inArray(placements.assetId, assetIds));
+  for (const { id } of rows) await scanPlacement(id, actor).catch((error) => console.error("Scan failed", id, error));
+}
 
 /** Reads one live page, compares it with the approved version, and opens or updates an issue. */
 export async function scanPlacement(placementId: string, actor: Actor): Promise<ScanResult> {
@@ -42,13 +59,13 @@ export async function scanPlacement(placementId: string, actor: Actor): Promise<
     page = await readLivePage(placement.url);
   } catch (error) {
     if (!(error instanceof UserError)) throw error;
-    problem = error.message;
+    problem = pageError(error.message);
   }
 
   let comparison: PageComparison | null = null;
   if (page !== null) {
     const book = await loadRulebook(asset.product);
-    comparison = comparePage(page, body, contextOf(asset), book.rules, book.rates);
+    comparison = comparePage(page, body, contextOf(asset), book.rules, book.rates, await ratesAtApproval(asset));
     // An ad that was turned down after its approval has to come off the page, even word for word.
     if (NOT_ALLOWED_LIVE.includes(asset.status)) {
       const total = sentences(body).length;

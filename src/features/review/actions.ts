@@ -184,7 +184,7 @@ export async function addComment(input: z.infer<typeof newComment>): Promise<Act
         internal,
         needsReview: !fromReviewer && asset.status === "in_review",
       });
-      await record(tx, { actor: user, assetId: asset.id, type: "commented", summary: internal ? "Added an internal note" : "Added a comment", internal });
+      await record(tx, { actor: user, assetId: asset.id, type: "commented", summary: internal ? "Added an internal note" : "Added a comment", data: { text: comment.body }, internal });
       if (internal) return;
       // Answering the submitter means their replies have been read.
       if (fromReviewer) await tx.update(comments).set({ needsReview: false }).where(and(eq(comments.assetId, asset.id), eq(comments.needsReview, true)));
@@ -221,7 +221,7 @@ const approvedUse = z.discriminatedUnion("duration", [z.object({ duration: z.lit
 
 const decision = z.discriminatedUnion("type", [
   z.object({ type: z.literal("approve"), assetId: z.string(), rev: z.number().int(), note: z.string().trim().max(4000), use: approvedUse }),
-  z.object({ type: z.literal("request_changes"), assetId: z.string(), rev: z.number().int(), note: z.string().trim().min(5, "Tell the submitter what to change.").max(8000) }),
+  z.object({ type: z.literal("request_changes"), assetId: z.string(), rev: z.number().int(), note: z.string().trim().min(5, "Tell the submitter what to change.").max(8000), confirmed: z.array(z.uuid()).max(500) }),
   z.object({ type: z.literal("reject"), assetId: z.string(), rev: z.number().int(), note: z.string().trim().min(5, "Tell the submitter why.").max(4000) }),
 ]);
 
@@ -235,6 +235,10 @@ export async function decideAsset(input: z.infer<typeof decision>, order: string
     await db.transaction(async (tx) => {
       await holdRules(tx);
       const asset = await lockAsset(tx, choice.assetId, choice.rev);
+      if (choice.type === "request_changes") {
+        const now = await tx.select({ id: findings.id }).from(findings).where(and(eq(findings.assetId, asset.id), eq(findings.versionNumber, asset.currentVersion), eq(findings.status, "confirmed")));
+        if (now.length !== choice.confirmed.length || now.some((f) => !choice.confirmed.includes(f.id))) throw new StaleError("Someone changed which findings are confirmed while you had this open. Check your message, then send it again.");
+      }
       await decide(tx, asset, user, { type: choice.type, note: choice.note || null, use: choice.type === "approve" ? choice.use : null });
     });
     refresh();
@@ -284,7 +288,7 @@ export async function approveFastLane(input: z.infer<typeof batch>): Promise<Act
         approved += 1;
       } catch (error) {
         if (!(error instanceof UserError)) throw error;
-        skipped.push(`${item.id}: ${error.message}`);
+        skipped.push(item.id);
       }
     }
     refresh();

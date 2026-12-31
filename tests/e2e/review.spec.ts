@@ -135,6 +135,8 @@ test("a reviewer can filter to clean ads and approve them together, but not ads 
   await dana.getByLabel("Select Paperless statements post").check();
   await dana.getByLabel("Select Autopay setup email").check();
   await approve.click();
+  await expect(dana.getByRole("dialog").getByText("Paperless statements post")).toBeVisible();
+  await dana.getByRole("dialog").getByRole("button", { name: "Approve" }).click();
   await expect(dana.getByText("Approved 2 ads")).toBeVisible();
   await expect(dana.getByLabel("Select Autopay setup email")).toBeHidden();
 });

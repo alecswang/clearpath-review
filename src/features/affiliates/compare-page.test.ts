@@ -23,6 +23,12 @@ describe("comparePage", () => {
     compare("Personal loans from 8.99% APR for you. ".repeat(38_000));
     expect(Date.now() - start).toBeLessThan(5_000);
   });
+  it("flags a rate that went out of date after the approval", () => {
+    const copy = "Personal loans from 8.99% APR.";
+    const rates = { ...STARTING_RATES.loan, aprMin: 9.49 };
+    expect(comparePage(copy, copy, context, STARTING_RULES, rates, STARTING_RATES.loan).violations.map((v) => v.ruleId)).toContain("ALL-RATE-SHEET");
+    expect(comparePage(copy, copy, context, STARTING_RULES, STARTING_RATES.loan).violations).toEqual([]);
+  });
   it("reports removed sentences and new problems", () => {
     const result = compare("Guaranteed approval! Check your rate in minutes. We may earn a commission if you apply through our link.");
     expect(result.matches).toBe(false);

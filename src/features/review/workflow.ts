@@ -18,6 +18,8 @@ export type AssetRow = typeof assets.$inferSelect;
 
 /** Reviewers aim to decide within this many business days, or a day before launch if that's sooner. */
 const REVIEW_DAYS = 3;
+/** An ad that lost its approval may still be running, so it can't wait as long. */
+const REOPENED_DAYS = 1;
 
 export function dueDate(submittedAt: Date, launchDate: string | null): Date {
   const standard = addBusinessDays(submittedAt, REVIEW_DAYS);
@@ -208,7 +210,8 @@ async function saveDecision(
     asset,
     DECISION_STATUS[input.type],
     {
-      reviewerId: asset.reviewerId ?? reviewer.id,
+      // Whoever decides carries on with the ad, so a new version goes to the person who asked for it.
+      reviewerId: reviewer.id,
       decidedAt: now,
       reopenedReason: null,
       ...(input.type === "approve" ? { approvedVersion: version.number, duration: input.use?.duration, expiresAt: input.use?.duration === "ongoing" ? input.use.expiresAt : null } : {}),
@@ -241,7 +244,7 @@ export async function editAndApprove(
 
   const book = await loadRulebook(asset.product, tx);
   const dismissed = state.findings.filter((f) => f.status === "dismissed");
-  const fromCode = runCodeChecks(input.body, contextOf(asset), book.rules, book.rates).filter((f) => f.severity === "high" && !dismissed.some((d) => sameProblem(d, f)));
+  const fromCode = runCodeChecks(input.body, contextOf(asset), book.rules, book.rates).filter((f) => (f.severity === "high" || state.findings.some((c) => c.status === "confirmed" && c.ruleId === f.ruleId && c.quote === f.quote)) && !dismissed.some((d) => sameProblem(d, f)));
   const carried = state.findings.filter((f) => stillBlocksAfterEdit({ ...f, stillInCopy: f.quote !== null && locateQuote(input.body, f.quote) !== null }));
   const problems = [...fromCode, ...carried];
   if (problems.length) throw new UserError(`Your edit isn't saved yet. Still to fix: ${problems.map((p) => p.explanation).join(" ")}`);
@@ -264,7 +267,7 @@ export async function reopenAsset(tx: Transaction, asset: AssetRow, actor: Actor
     tx,
     asset,
     "in_review",
-    { reopenedReason: reason, roundStartedAt: now, dueAt: dueDate(now, null), decidedAt: null },
+    { reopenedReason: reason, roundStartedAt: now, dueAt: addBusinessDays(now, REOPENED_DAYS), decidedAt: null },
     { actor, type: "reopened", summary: `Sent back to the queue. ${reason}` },
   );
   await startPrecheck(tx, asset.id, { waitForClaude: false, reason: "Reopened. Run the pre-check again if the copy changes." });

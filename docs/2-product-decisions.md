@@ -38,7 +38,7 @@ The app can't stop someone from publishing an ad that was never submitted, and i
 - **Nobody approves their own ad.** That includes the lead.
 - **Dismissing a finding needs a reason. Confirming one doesn't.** Dismissing is the riskier choice, and the reasons show which rules need work.
 - **Rejected is final.** A marketer can submit a new ad. "Request changes" is there for everything fixable.
-- **Reviews are due in three business days,** or the day before launch if that's sooner. I picked that number, and ClearPath should set its own.
+- **Reviews are due in three business days,** or the day before launch if that's sooner. An ad that lost its approval is due in one, because it may still be running. I picked that number, and ClearPath should set its own.
 
 ## What I left out
 

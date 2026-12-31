@@ -82,14 +82,15 @@ export function LivePage({ page, canAct, approved }: { page: PageView; canAct: b
 
 export function WatchPage({ assets }: { assets: { id: string; title: string }[] }) {
   const { busy, run } = useAction();
-  const [assetId, setAssetId] = useState(assets[0]?.id ?? "");
+  const [assetId, setAssetId] = useState(assets.length === 1 ? assets[0].id : "");
   const [url, setUrl] = useState("");
   if (assets.length === 0) return null;
   return (
     <form className="flex flex-wrap items-end gap-2" onSubmit={(e) => { e.preventDefault(); run(() => addPlacement(assetId, url), ({ result }) => { setUrl(""); toast[result === "match" ? "success" : "warning"](RESULT[result]); }); }}>
       {assets.length > 1 && (
-        <Select aria-label="Approved ad" value={assetId} onChange={(e) => setAssetId(e.target.value)} className="w-auto max-w-full">
-          {assets.map((a) => <option key={a.id} value={a.id}>Ad: {a.title}</option>)}
+        <Select aria-label="Approved ad" value={assetId} onChange={(e) => setAssetId(e.target.value)} className="w-auto max-w-full" required>
+          <option value="" disabled>Choose the ad</option>
+          {assets.map((a) => <option key={a.id} value={a.id}>{a.title}</option>)}
         </Select>
       )}
       <Input inputMode="url" aria-label="Live page address" placeholder="https:// address of the live page" value={url} onChange={(e) => setUrl(e.target.value)} className="min-w-52 flex-1" required />

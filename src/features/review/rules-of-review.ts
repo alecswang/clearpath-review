@@ -41,9 +41,9 @@ export function approvalBlockers(state: ReviewState, reviewerId: string): string
   else if (state.outdated) blockers.push("The rules or rates changed since the pre-check. Run it again.");
   const high = state.findings.filter((f) => f.severity === "high");
   const open = high.filter((f) => f.status === "open").length;
-  const confirmed = high.filter((f) => f.status === "confirmed").length;
+  const confirmed = state.findings.filter((f) => f.status === "confirmed").length;
   if (open) blockers.push(`${plural(open, "high-severity finding")} still ${open === 1 ? "needs" : "need"} your answer.`);
-  if (confirmed) blockers.push(`You confirmed ${plural(confirmed, "high-severity finding")}, so the copy has to change first.`);
+  if (confirmed) blockers.push(`You confirmed ${plural(confirmed, "finding")}, so the copy has to change first.`);
   if (state.repliesToRead) blockers.push(`${plural(state.repliesToRead, "reply", "replies")} from the submitter ${state.repliesToRead === 1 ? "is" : "are"} unread.`);
   return blockers;
 }
@@ -63,7 +63,7 @@ export function isFastLane(state: ReviewState & { riskScore: number; reopened: b
 
 /** After a reviewer edits the copy: which earlier findings still stand in the way. */
 export function stillBlocksAfterEdit(finding: { source: FindingSource; severity: Severity; status: FindingStatus; quote: string | null; stillInCopy: boolean }): boolean {
-  if (finding.severity !== "high" || finding.status === "dismissed") return false;
+  if (finding.status === "dismissed" || (finding.severity !== "high" && finding.status !== "confirmed")) return false;
   // Code checks run again on the new copy, so only judgment findings are carried here.
   if (finding.source === "code") return false;
   if (finding.quote) return finding.stillInCopy;

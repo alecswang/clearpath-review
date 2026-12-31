@@ -99,7 +99,7 @@ export function SubmitForm({ userId, start, minDate, isAffiliate, wording }: { u
 
   return (
     <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
-      <Card className="p-5 sm:p-6">
+      <Card className="min-w-0 p-5 sm:p-6">
         <form noValidate onSubmit={(e) => { e.preventDefault(); if (validate(newAsset)) submit(); }}>
           <div className="grid gap-4 sm:grid-cols-2">
             <Field id="title" label="Name" error={errors.title}>

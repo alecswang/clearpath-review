@@ -8,11 +8,13 @@ import { toast } from "sonner";
 import { AutoRefresh } from "@/components/auto-refresh";
 import { Badge, StatusBadge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Input, Select } from "@/components/ui/field";
+import { Dialog } from "@/components/ui/dialog";
+import { Field, Input, Select } from "@/components/ui/field";
 import { Card, EmptyState } from "@/components/ui/layout";
 import { useAction } from "@/components/use-action";
 import { approveFastLane, rerunPrechecks } from "@/features/review/actions";
-import type { AssetStatus, PrecheckMode, Product, RiskReason } from "@/lib/types";
+import type { AssetStatus, Duration, PrecheckMode, Product, RiskReason } from "@/lib/types";
+import { DURATION_LABEL } from "@/lib/types";
 import { cn, plural } from "@/lib/utils";
 import { queuePlace } from "./queue-place";
 import { RiskScore } from "./risk-score";
@@ -43,11 +45,12 @@ export interface QueueRow {
   fastLane: boolean;
   when: string;
   overdue: boolean;
+  duration: Duration;
 }
 
 type Tab = "review" | "decided";
 
-export function QueueBoard({ waiting, decided, defaultExpiry }: { waiting: QueueRow[]; decided: QueueRow[]; defaultExpiry: string }) {
+export function QueueBoard({ waiting, decided, defaultExpiry, minExpiry, maxExpiry }: { waiting: QueueRow[]; decided: QueueRow[]; defaultExpiry: string; minExpiry: string; maxExpiry: string }) {
   const router = useRouter();
   const { busy, run } = useAction();
   const params = useSearchParams();
@@ -56,6 +59,8 @@ export function QueueBoard({ waiting, decided, defaultExpiry }: { waiting: Queue
   const [product, setProduct] = useState(params.get("product") ?? "");
   const [owner, setOwner] = useState(params.get("reviewer") ?? "");
   const [clean, setClean] = useState(params.get("findings") === "none");
+  const [approving, setApproving] = useState(false);
+  const [expiresAt, setExpiresAt] = useState(defaultExpiry);
   const [picked, setPicked] = useState<Set<string>>(new Set());
 
   const source = tab === "decided" ? decided : waiting;
@@ -87,14 +92,27 @@ export function QueueBoard({ waiting, decided, defaultExpiry }: { waiting: Queue
   };
   const toggle = (id: string) => setPicked((old) => { const next = new Set(old); if (!next.delete(id)) next.add(id); return next; });
 
+  const allPicked = rows.length > 0 && selected.length === rows.length;
+  const pickAll = () => setPicked(allPicked ? new Set() : new Set(rows.map((r) => r.id)));
+
   const approve = () =>
-    run(() => approveFastLane({ items: selected.map(({ id, rev }) => ({ id, rev })), expiresAt: defaultExpiry }), ({ approved, skipped }) => {
+    run(() => approveFastLane({ items: selected.map(({ id, rev }) => ({ id, rev })), expiresAt }), ({ approved, skipped }) => {
+      const titles = selected.filter((r) => skipped.includes(r.id)).map((r) => r.title).join(", ");
+      setApproving(false);
       setPicked(new Set());
       if (approved) toast.success(`Approved ${plural(approved, "ad")}`);
-      if (skipped.length) toast.warning(`Skipped ${skipped.join(" ")}`, { duration: 9000 });
+      if (skipped.length) toast.warning(`Not approved, because something changed: ${titles}`, { duration: 9000 });
     });
   const recheck = () =>
-    run(() => rerunPrechecks(selected.slice(0, 20).map((r) => r.id)), ({ count }) => {
+    run(async () => {
+      let count = 0;
+      for (let i = 0; i < selected.length; i += 20) {
+        const result = await rerunPrechecks(selected.slice(i, i + 20).map((r) => r.id));
+        if (!result.ok) return result;
+        count += result.data.count;
+      }
+      return { ok: true as const, data: { count } };
+    }, ({ count }) => {
       setPicked(new Set());
       toast.success(`Checking ${plural(count, "ad")}`);
     });
@@ -143,7 +161,7 @@ export function QueueBoard({ waiting, decided, defaultExpiry }: { waiting: Queue
       {selected.length > 0 && (
         <div className="sticky top-14 z-10 flex flex-wrap items-center gap-3 border-b border-line bg-accent-soft px-4 py-2.5 text-sm">
           <span className="font-semibold">{selected.length} selected</span>
-          {canApprove && <Button look="primary" size="small" busy={busy} onClick={approve}>Approve {plural(selected.length, "ad")}</Button>}
+          {canApprove && <Button look="primary" size="small" busy={busy} onClick={() => setApproving(true)}>Approve {plural(selected.length, "ad")}</Button>}
           <Button size="small" busy={busy} onClick={recheck}><RotateCcw className="size-3.5" aria-hidden /> Run pre-check</Button>
           <Button look="quiet" size="small" onClick={() => setPicked(new Set())}>Clear</Button>
           {!canApprove && <span className="text-muted">You can approve ads together once they&apos;re fully checked with no problems found.</span>}
@@ -158,7 +176,13 @@ export function QueueBoard({ waiting, decided, defaultExpiry }: { waiting: Queue
         )
       ) : (
         <>
-        <div aria-hidden className={cn("hidden border-b border-line py-2 pr-4 text-xs font-semibold text-muted md:grid md:grid-cols-[minmax(0,1fr)_7rem_12rem_9rem_8rem] md:gap-x-4", canPick ? "pl-11" : "pl-4")}>
+        {canPick && (
+          <label className="flex cursor-pointer items-center gap-2 border-b border-line px-3.5 py-2 text-xs font-semibold text-muted md:hidden">
+            <input type="checkbox" className="size-4 accent-accent" checked={allPicked} onChange={pickAll} /> Select all
+          </label>
+        )}
+        <div className={cn("relative hidden border-b border-line py-2 pr-4 text-xs font-semibold text-muted md:grid md:grid-cols-[minmax(0,1fr)_7rem_12rem_9rem_8rem] md:gap-x-4", canPick ? "pl-11" : "pl-4")}>
+          {canPick && <input type="checkbox" className="absolute top-1/2 left-3.5 size-4 -translate-y-1/2 cursor-pointer accent-accent" checked={allPicked} onChange={pickAll} aria-label="Select all" />}
           <span>Ad</span><span>{canPick ? "Risk" : "Decision"}</span><span>{canPick && "Findings"}</span><span>{canPick ? "Due" : "Decided"}</span><span>Reviewer</span>
         </div>
         <ul>
@@ -190,6 +214,17 @@ export function QueueBoard({ waiting, decided, defaultExpiry }: { waiting: Queue
         </ul>
         </>
       )}
+      <Dialog open={approving} onOpenChange={setApproving} title={`Approve ${plural(selected.length, "ad")}`}>
+        <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); approve(); }}>
+          <ul className="max-h-60 divide-y divide-line overflow-y-auto rounded-md border border-line text-sm">
+            {selected.map((r) => <li key={r.id} className="flex justify-between gap-3 px-3 py-2"><span className="min-w-0 font-semibold wrap-anywhere">{r.title}</span><span className="shrink-0 text-muted">{DURATION_LABEL[r.duration]}</span></li>)}
+          </ul>
+          {selected.some((r) => r.duration === "ongoing") && (
+            <Field id="group-expires" label="Ongoing ads are OK to use until"><Input id="group-expires" type="date" min={minExpiry} max={maxExpiry} value={expiresAt} onChange={(e) => setExpiresAt(e.target.value)} required /></Field>
+          )}
+          <div className="flex justify-end gap-2"><Button onClick={() => setApproving(false)}>Cancel</Button><Button type="submit" look="primary" busy={busy}>Approve</Button></div>
+        </form>
+      </Dialog>
     </Card>
   );
 }
@@ -207,7 +242,7 @@ function Progress({ row }: { row: QueueRow }) {
             {row.high + row.otherFindings === 0 && "No findings"}
           </span>
           {row.mode === "code_only" && <span className="flex items-center gap-1 text-medium"><CircleAlert className="size-3.5" aria-hidden /> Code checks only</span>}
-          {row.outdated && <span className="text-medium">Rules changed, check again</span>}
+          {row.outdated && <span className="text-medium">Rules or rates changed, check again</span>}
         </>
       )}
       {row.replies > 0 && <span className="flex items-center gap-1 text-accent"><MessageSquare className="size-3.5" aria-hidden /> {plural(row.replies, "reply", "replies")}</span>}

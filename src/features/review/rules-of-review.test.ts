@@ -44,6 +44,13 @@ describe("isFastLane", () => {
   });
 });
 
+describe("confirmed findings", () => {
+  it("block approval at any severity until they're fixed or dismissed", () => {
+    expect(approvalBlockers({ ...clean, findings: [{ severity: "low", status: "confirmed" }] }, "dana")).toHaveLength(1);
+    expect(approvalBlockers({ ...clean, findings: [{ severity: "medium", status: "open" }] }, "dana")).toEqual([]);
+  });
+});
+
 describe("stillBlocksAfterEdit", () => {
   const finding = { source: "ai" as const, severity: "high" as const, status: "confirmed" as const, quote: "nobody is turned down", stillInCopy: true };
   it("blocks while the words remain", () => expect(stillBlocksAfterEdit(finding)).toBe(true));

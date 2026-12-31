@@ -29,6 +29,13 @@ export function FindingCard({ finding, number, active, canAnswer, showChange, on
   const [fix, setFix] = useState(finding.suggestion ?? "");
   const ref = useRef<HTMLLIElement>(null);
   const byKey = useRef(false);
+  const answered = useRef(false);
+
+  // The button that was pressed is gone once the answer shows, so the next one in the card takes the focus.
+  useEffect(() => {
+    if (answered.current && document.activeElement === document.body) ref.current?.querySelector<HTMLElement>("[data-answer]")?.focus({ preventScroll: true });
+    answered.current = false;
+  }, [finding.status]);
 
   useEffect(() => {
     if (active) ref.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
@@ -36,6 +43,7 @@ export function FindingCard({ finding, number, active, canAnswer, showChange, on
 
   const answer = (to: "confirmed" | "dismissed" | "open", extra: { reason?: string; suggestion?: string } = {}) =>
     run(() => answerFinding({ findingId: finding.id, from: finding.status, to, ...extra }), () => {
+      answered.current = true;
       setMode("view");
       setReason("");
       if (byKey.current) onNext();
@@ -46,7 +54,7 @@ export function FindingCard({ finding, number, active, canAnswer, showChange, on
   useEffect(() => {
     if (!waitingForKey) return;
     const onKey = (event: KeyboardEvent) => {
-      if (event.repeat || event.metaKey || event.ctrlKey || event.altKey || (event.target as HTMLElement).closest("input, textarea, select, [role=dialog]") || document.querySelector("[role=dialog]")) return;
+      if (event.repeat || event.metaKey || event.ctrlKey || event.altKey || !(event.target instanceof Element) || event.target.closest("input, textarea, select, [role=dialog]") || document.querySelector("[role=dialog]")) return;
       if (event.key !== "c" && event.key !== "d") return;
       event.preventDefault();
       byKey.current = true;
@@ -120,15 +128,15 @@ export function FindingCard({ finding, number, active, canAnswer, showChange, on
               <div className="mt-3 -ml-9 flex flex-wrap items-center gap-1 sm:ml-0 sm:gap-2">
                 {canAnswer && finding.status === "open" && (
                   <>
-                    <Button size="small" busy={busy} onClick={() => answer("confirmed")} data-tour="confirm"><Check className="size-3.5" aria-hidden /> Confirm</Button>
+                    <Button size="small" busy={busy} onClick={() => answer("confirmed")} data-tour="confirm" data-answer><Check className="size-3.5" aria-hidden /> Confirm</Button>
                     <Button size="small" disabled={busy} onClick={() => setMode("dismiss")}>Dismiss</Button>
-                    <Button size="small" look="quiet" disabled={busy} onClick={() => setMode("edit")}>Edit fix</Button>
+                    <Button size="small" look="quiet" disabled={busy} onClick={() => { setFix(finding.suggestion ?? ""); setMode("edit"); }}>Edit fix</Button>
                   </>
                 )}
                 {canAnswer && finding.status !== "open" && (
                   <>
                     {finding.status === "confirmed" && <Badge tone="good"><Check className="size-3" aria-hidden /> Confirmed</Badge>}
-                    <Button size="small" look="quiet" busy={busy} onClick={() => answer("open")}><Undo2 className="size-3.5" aria-hidden /> Undo</Button>
+                    <Button size="small" look="quiet" busy={busy} data-answer onClick={() => answer("open")}><Undo2 className="size-3.5" aria-hidden /> Undo</Button>
                   </>
                 )}
                 <details className="group ml-auto text-[0.8125rem] open:ml-0 open:w-full">

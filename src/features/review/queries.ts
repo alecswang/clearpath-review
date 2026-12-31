@@ -24,17 +24,18 @@ export async function getAssetDetail(id: string, user: CurrentUser) {
   const { asset } = row;
   const reviewing = isReviewer(user);
 
-  const [versionRows, findingRows, commentRows, eventRows, decisionRows, ruleRows, checks, pages] = await Promise.all([
+  const [versionRows, findingRows, commentRows, eventRows, decidedRows, ruleRows, checks, pages] = await Promise.all([
     db.select({ version: versions, upload: uploads }).from(versions).leftJoin(uploads, eq(uploads.id, versions.uploadId)).where(eq(versions.assetId, id)).orderBy(asc(versions.number)),
     db.select().from(findings).where(and(eq(findings.assetId, id), inArray(findings.versionNumber, [asset.currentVersion, asset.currentVersion - 1]))),
     db.select({ comment: comments, author: users.name }).from(comments).innerJoin(users, eq(users.id, comments.authorId)).where(eq(comments.assetId, id)).orderBy(asc(comments.createdAt)),
     db.select().from(events).where(eq(events.assetId, id)).orderBy(asc(events.id)),
-    db.select().from(decisions).where(eq(decisions.assetId, id)).orderBy(asc(decisions.createdAt)),
+    db.select({ decision: decisions, by: users.name }).from(decisions).innerJoin(users, eq(users.id, decisions.reviewerId)).where(eq(decisions.assetId, id)).orderBy(asc(decisions.createdAt)),
     db.select().from(rules),
     precheckStates([id]),
     listPlacements(id),
   ]);
 
+  const decided = decidedRows.map(({ decision, by }) => ({ ...decision, by }));
   const ruleById = new Map(ruleRows.map((rule) => [rule.id, rule]));
   const withRule = (f: (typeof findingRows)[number]) => {
     const rule = ruleById.get(f.ruleId);
@@ -46,8 +47,8 @@ export async function getAssetDetail(id: string, user: CurrentUser) {
   const current = findingRows.filter((f) => f.versionNumber === asset.currentVersion).sort(inReadingOrder);
   const earlier = findingRows.filter((f) => f.versionNumber === asset.currentVersion - 1).sort(inReadingOrder);
   // Marketers and affiliates see a finding only once a reviewer has confirmed it and sent the decision.
-  const decided = asset.status !== "in_review" && decisionRows.some((d) => d.versionNumber === asset.currentVersion);
-  const visible = reviewing ? current : !decided ? [] : current.filter((f) => f.status === "confirmed");
+  const answered = asset.status !== "in_review" && decided.some((d) => d.versionNumber === asset.currentVersion);
+  const visible = reviewing ? current : !answered ? [] : current.filter((f) => f.status === "confirmed");
 
   return {
     ...row,
@@ -57,7 +58,7 @@ export async function getAssetDetail(id: string, user: CurrentUser) {
     fixed: reviewing ? fixedFindings(earlier, current).map(withRule) : [],
     comments: commentRows.filter((c) => reviewing || !c.comment.internal).map(({ comment, author }) => ({ ...comment, author })),
     events: eventRows.filter((e) => reviewing || !e.internal),
-    decisions: decisionRows,
+    decisions: decided,
     rules: reviewing ? ruleRows.filter((r) => r.enabled && r.products.includes(asset.product)).map((r) => ({ id: r.id, title: r.problem })) : [],
     precheck: checks.get(id) ?? { mode: "code_only" as const, reason: null, createdAt: asset.createdAt, outdated: false },
     placements: pages,

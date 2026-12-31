@@ -2,11 +2,13 @@
 
 import { randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
+import { after } from "next/server";
 import { desc, eq } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db/client";
 import { rateSheets, rules, settings } from "@/db/schema";
-import { record } from "@/features/audit/record";
+import { scanPagesOf } from "@/features/affiliates/scan";
+import { record, SYSTEM } from "@/features/audit/record";
 import { reopenAsset } from "@/features/review/workflow";
 import { runAction, type ActionResult } from "@/lib/action-result";
 import { UserError } from "@/lib/errors";
@@ -76,10 +78,12 @@ export async function saveRates(input: z.infer<typeof rateChange>): Promise<Acti
         data: { product, before: current.terms, after: terms },
       });
       for (const { asset } of affected) await reopenAsset(tx, asset, user, "The rate sheet changed, so the advertised terms are out of date.");
-      return affected.length;
+      return affected.map(({ asset }) => asset.id);
     });
+    // Their live pages still show the old rates, so they shouldn't stay marked as matching.
+    after(() => scanPagesOf(reopened, SYSTEM));
     refresh();
-    return { reopened };
+    return { reopened: reopened.length };
   });
 }
 
