@@ -6,7 +6,7 @@ import { toast } from "sonner";
 import { Badge, SeverityBadge, type Tone } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
-import { Field, Input, Textarea } from "@/components/ui/field";
+import { Field, Input, Select, Textarea } from "@/components/ui/field";
 import { useAction } from "@/components/use-action";
 import type { Severity } from "@/lib/types";
 import { addPlacement, closeIssue, scanEverything, scanOne } from "./actions";
@@ -84,9 +84,9 @@ export function WatchPage({ assets }: { assets: { id: string; title: string }[] 
   return (
     <form className="flex flex-wrap items-end gap-2" onSubmit={(e) => { e.preventDefault(); run(() => addPlacement(assetId, url), ({ result }) => { setUrl(""); toast[result === "match" ? "success" : "warning"](RESULT[result]); }); }}>
       {assets.length > 1 && (
-        <select aria-label="Approved ad" value={assetId} onChange={(e) => setAssetId(e.target.value)} className="h-10 max-w-full rounded-md border border-line-strong bg-surface px-2 text-sm">
+        <Select aria-label="Approved ad" value={assetId} onChange={(e) => setAssetId(e.target.value)} className="w-auto max-w-full">
           {assets.map((a) => <option key={a.id} value={a.id}>{a.title}</option>)}
-        </select>
+        </Select>
       )}
       <Input type="url" aria-label="Live page address" placeholder="https:// address of the live page" value={url} onChange={(e) => setUrl(e.target.value)} className="min-w-52 flex-1" required />
       <Button type="submit" busy={busy}>Watch page</Button>

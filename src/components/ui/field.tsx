@@ -5,7 +5,7 @@ const control = "w-full rounded-md border border-line-strong bg-surface px-3 tex
 
 export const Input = ({ className, ...props }: ComponentProps<"input">) => <input className={cn(control, "h-10", className)} {...props} />;
 export const Textarea = ({ className, ...props }: ComponentProps<"textarea">) => <textarea className={cn(control, "py-2 leading-relaxed", className)} {...props} />;
-export const Select = ({ className, ...props }: ComponentProps<"select">) => <select className={cn(control, "h-10 pr-8", className)} {...props} />;
+export const Select = ({ className, ...props }: ComponentProps<"select">) => <select className={cn(control, "select-arrow h-10 pr-9", className)} {...props} />;
 
 /** A label, its control, and either a hint or an error below it. */
 export function Field({ id, label, hint, error, children, className }: { id: string; label: string; hint?: ReactNode; error?: string; children: ReactNode; className?: string }) {
