@@ -330,3 +330,29 @@ test("an approval lasts at least until launch, and a rejected ad's findings stop
   await expect(priya.getByText("Rejected.", { exact: false }).first()).toBeVisible();
   expect(await waiting()).toBe(before - 1);
 });
+
+test("every version can be read from the history", async ({ browser }) => {
+  const maya = await as(browser, "Maya Chen");
+  const address = await submitAd(maya, "Read me later", "Guaranteed approval for everyone.");
+  const dana = await as(browser, "Dana Brooks");
+  await dana.goto(address);
+  await precheckDone(dana);
+  await finding(dana, "Promises approval").getByRole("button", { name: "Confirm" }).click();
+  await dana.getByRole("button", { name: "Request changes" }).click();
+  await dana
+    .getByRole("dialog")
+    .getByRole("button", { name: /^Send|^Request/ })
+    .click();
+  await expect(dana.getByRole("dialog")).toHaveCount(0);
+
+  await maya.goto(address);
+  await maya.getByLabel("Ad text", { exact: true }).first().fill("See if you qualify today.");
+  await maya.getByRole("button", { name: /^Send version 2/ }).click();
+  await expect(maya.getByRole("button", { name: "What changed" })).toBeVisible();
+  await maya.getByRole("button", { name: "History" }).click();
+  await expect(maya.getByRole("region", { name: "Version 1" })).toBeHidden();
+  await maya.getByText("Read version 1").click();
+  await expect(maya.getByRole("region", { name: "Version 1" })).toContainText("Guaranteed approval for everyone.");
+  await maya.getByText("Read version 2").click();
+  await expect(maya.getByRole("region", { name: "Version 2" })).toContainText("See if you qualify today.");
+});

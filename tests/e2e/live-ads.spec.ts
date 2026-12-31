@@ -142,9 +142,12 @@ test("a live page keeps its issue once the ad has lost its approval", async ({ b
   await priya.getByRole("button", { name: "Preview the change" }).first().click();
   await priya.getByRole("dialog").getByRole("button", { name: /Save/ }).click();
   await expect(priya.getByRole("dialog")).toHaveCount(0);
-  await priya.goto("/live-ads");
   const guide = priya.locator("[data-tour=page-with-issue]").filter({ hasText: "LoanScout personal loan guide" });
-  await expect(guide.getByText("Not approved now")).toBeVisible();
+  // Saving rates checks the live pages in the background, so the result can take a moment.
+  await expect(async () => {
+    await priya.goto("/live-ads");
+    await expect(guide.getByText("Not approved now")).toBeVisible({ timeout: 1000 });
+  }).toPass({ timeout: 15_000 });
   await expect(guide.getByRole("region", { name: "On the page now" })).toHaveCount(0);
 
   const nina = await as(browser, "Nina Patel");

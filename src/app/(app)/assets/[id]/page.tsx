@@ -328,7 +328,7 @@ export default async function AssetPage({ params }: PageProps<"/assets/[id]">) {
         addFinding={canAnswer && <AddFinding assetId={asset.id} rules={detail.rules} />}
         changes={changes}
         pages={pages}
-        history={<HistoryList events={detail.events} />}
+        history={<HistoryList events={detail.events} versions={versions} />}
         below={<Comments assetId={asset.id} comments={commentViews} reviewing={reviewing} />}
       />
 
