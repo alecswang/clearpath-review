@@ -19,6 +19,8 @@ Open the app and select **Take the 3-minute tour**. It lights up each control an
 
 Everything in the app is sample data. The lead can reset it from the Dashboard.
 
+**Take the tour** and the role switcher stay in the top bar on every screen because this is a demo. In a real rollout, the tour would show up for new users and then move into a help menu, and people would sign in to their own role.
+
 ## Screens
 
 | Screen | What it's for |
