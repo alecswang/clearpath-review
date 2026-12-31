@@ -24,7 +24,7 @@ export function ReviewSettings({ reviewers, times, userId, canEdit }: { reviewer
   const change = (id: string, name: string, takesAds: boolean) =>
     run(() => setTakesAds(id, takesAds), ({ moved, stuck }) => {
       if (stuck) return toast.warning(`Nobody else takes new ads, so ${plural(stuck, "waiting ad")} stayed with ${name}. New ads won't have a reviewer.`, { duration: 9000 });
-      toast.success(takesAds ? `${name} gets new ads again.${moved ? ` ${plural(moved, "ad")} without a reviewer went to ${name}.` : ""}` : `${name} won't get new ads.${moved ? ` ${plural(moved, "waiting ad")} moved to the others.` : ""}`);
+      toast.success(takesAds ? `${name} gets new ads again.${moved ? ` ${plural(moved, "waiting ad")} went to ${name}.` : ""}` : `${name} won't get new ads.${moved ? ` ${plural(moved, "waiting ad")} moved to the others.` : ""}`);
     });
 
   return (

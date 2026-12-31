@@ -1,3 +1,4 @@
+import { notAllowedLive } from "@/features/affiliates/scan";
 import { ArrowLeft } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -60,7 +61,14 @@ export default async function AssetPage({ params }: PageProps<"/assets/[id]">) {
   const reviewers = canAnswer ? await listReviewers() : [];
   const lastRequest = detail.decisions.findLast((d) => d.type === "request_changes" && d.versionNumber === asset.currentVersion - 1);
   const stillThere = findings.filter((f) => f.carriedOver && f.status !== "dismissed").length;
-  const wrongPages = detail.placements.filter(({ issue }) => issue?.kind === "changed").length;
+  const pageIssues = detail.placements.flatMap(({ issue }) => (issue?.kind === "changed" ? [issue] : []));
+  const wrongPages = pageIssues.length;
+  const one = wrongPages === 1;
+  // After a rate change a page can say exactly what was approved and still be wrong.
+  const pageProblem = `${one ? "A live page" : `${wrongPages} live pages`} ${
+    notAllowedLive(asset) ? `still ${one ? "shows" : "show"} this ad.`
+    : pageIssues.some((issue) => issue.wording) ? `${one ? "doesn't" : "don't"} match the copy you approved.`
+    : `${one ? "breaks" : "break"} today's rules or rates.`}`;
   // One strip says it all when the ad came back because of that page.
   const sentBackForPage = canAnswer && wrongPages > 0 && Boolean(asset.reopenedReason?.startsWith(LIVE_PAGE_REASON));
   const finished = isFinished(asset);
@@ -71,7 +79,7 @@ export default async function AssetPage({ params }: PageProps<"/assets/[id]">) {
       {detail.placements.length === 0 && <p className="mb-4 text-sm">No live pages added yet.</p>}
       <div className="divide-y divide-line">
         {detail.placements.map(({ placement, issue }) => (
-          <LivePage key={placement.id} canAct={reviewing} approved={asset.status === "approved"} page={{ id: placement.id, url: placement.url, status: placement.lastStatus, scanned: placement.lastScannedAt && describeAge(placement.lastScannedAt), issue }} />
+          <LivePage key={placement.id} canAct={reviewing} adStatus={asset.status} page={{ id: placement.id, url: placement.url, status: placement.lastStatus, scanned: placement.lastScannedAt && describeAge(placement.lastScannedAt), issue }} />
         ))}
       </div>
       {asset.status === "approved" && <div className="mt-4 border-t border-line pt-4"><WatchPage assets={[{ id: asset.id, title: asset.title }]} /></div>}
@@ -117,12 +125,12 @@ export default async function AssetPage({ params }: PageProps<"/assets/[id]">) {
           {asset.status === "approved" && asset.expiresAt && <Fact label="OK to use until"><span className={cn(daysUntil(asset.expiresAt) <= 14 && "text-medium")}>{formatDate(asset.expiresAt)}</span></Fact>}
         </dl>
         {asset.reopenedReason && !sentBackForPage && <p className="mt-3 rounded-md bg-medium-soft px-4 py-2.5 text-sm"><strong>Back in the queue.</strong> {asset.reopenedReason}</p>}
-        {canAnswer && wrongPages > 0 && <p className="mt-3 rounded-md bg-high-soft px-4 py-2.5 text-sm"><strong>{wrongPages === 1 ? "A live page doesn't" : `${wrongPages} live pages don't`} match the copy you approved.</strong> See the Live pages tab before you decide.{sentBackForPage && ` ${asset.reopenedReason!.replace(LIVE_PAGE_REASON, "Reason given: ")}`}</p>}
+        {canAnswer && wrongPages > 0 && <p className="mt-3 rounded-md bg-high-soft px-4 py-2.5 text-sm"><strong>{pageProblem}</strong> See the Live pages tab before you decide.{sentBackForPage && ` ${asset.reopenedReason!.replace(LIVE_PAGE_REASON, "Reason given: ")}`}</p>}
         {asset.rushReason && underReview && <p className="mt-3 rounded-md bg-medium-soft px-4 py-2.5 text-sm"><strong>Why it can&apos;t wait:</strong> {asset.rushReason}</p>}
         {version.changeNote && underReview && <p className="mt-3 rounded-md bg-accent-soft px-4 py-2.5 text-sm"><strong>What changed:</strong> {version.changeNote}</p>}
         {canAnswer && lastRequest?.note && (
           <details className="mt-3 rounded-md border border-line bg-surface px-4 py-2.5 text-sm">
-            <summary className="cursor-pointer font-semibold">Changes requested on version {lastRequest.versionNumber}: {detail.fixed.length} fixed, {stillThere} still there</summary>
+            <summary className="cursor-pointer font-semibold">Changes requested on version {lastRequest.versionNumber}{detail.fixed.length + stillThere > 0 && `: ${detail.fixed.length} fixed, ${stillThere} still there`}</summary>
             <p className="mt-2 whitespace-pre-wrap">{lastRequest.note}</p>
           </details>
         )}

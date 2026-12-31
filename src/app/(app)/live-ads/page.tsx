@@ -33,7 +33,7 @@ export default async function LiveAdsPage() {
                 <LivePage
                   key={placement.id}
                   canAct
-                  approved={asset.status === "approved"}
+                  adStatus={asset.status}
                   page={{ id: placement.id, url: placement.url, status: placement.lastStatus, scanned: placement.lastScannedAt && describeAge(placement.lastScannedAt), asset: { id: asset.id, title: asset.title }, issue }}
                 />
               ))}

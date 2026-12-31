@@ -270,7 +270,7 @@ export async function editAndApprove(
 
 /** Sends an approved asset back to the queue, for example after a rate change. */
 export async function reopenAsset(tx: Transaction, asset: AssetRow, actor: Actor, reason: string): Promise<void> {
-  if (asset.status !== "approved") throw new UserError("Only an approved ad can go back to the queue.");
+  if (asset.status !== "approved") throw new StaleError("This ad isn't approved anymore, so there's nothing to send back.");
   const now = new Date();
   const reviewer = await keepOrPickReviewer(tx, asset);
   await moveAsset(

@@ -332,3 +332,42 @@ test("a live page keeps its issue once the ad has lost its approval", async ({ b
   await nina.getByRole("button", { name: "Read page" }).click();
   await expect(nina.getByLabel("Words in the ad")).toHaveValue(/LoanScout/);
 });
+
+test("an accepted live page is shown again when the ad goes back for review", async ({ browser }) => {
+  const priya = await as(browser, "Priya Shah");
+  await priya.goto("/dashboard");
+  await priya.getByRole("button", { name: "Reset sample data" }).click();
+  await priya.getByRole("button", { name: "Reset for everyone" }).click();
+  await expect(priya.getByText("The sample data is back to the start.")).toBeVisible();
+  await priya.goto("/live-ads");
+  const card = priya.locator("[data-tour=page-with-issue]").filter({ hasText: "CardWise everyday card review" });
+  const address = (await card.locator('a[href^="/assets/"]').getAttribute("href"))!;
+  await card.getByRole("button", { name: "Not a problem" }).click();
+  await priya.getByLabel("Reason").fill("The partner agreed this wording.");
+  await priya.getByRole("button", { name: "Close issue" }).click();
+  await expect(priya.getByText("Issue closed.")).toBeVisible();
+
+  const dana = await as(browser, "Dana Brooks");
+  for (const page of [priya, dana]) {
+    await page.goto(address);
+    await page.getByRole("button", { name: "Send back to the queue" }).click();
+    await page.getByLabel("Reason").fill("Second look needed.");
+  }
+  await priya.getByRole("button", { name: "Send back", exact: true }).click();
+  await expect(priya.getByText("A live page doesn't match the copy you approved.")).toBeVisible();
+
+  // The second person to send it back sees what happened instead of a stuck window.
+  await dana.getByRole("button", { name: "Send back", exact: true }).click();
+  await expect(dana.getByText("This ad isn't approved anymore", { exact: false })).toBeVisible();
+  await expect(dana.getByRole("dialog")).toHaveCount(0);
+
+  // A rejected ad isn't coming back, so the affiliate is told to take it down.
+  await priya.getByRole("button", { name: "Reject", exact: true }).click();
+  await priya.getByRole("dialog").getByRole("textbox").fill("This offer has ended.");
+  await priya.getByRole("dialog").getByRole("button", { name: "Reject", exact: true }).click();
+  await expect(priya.getByText("Rejected.", { exact: false }).first()).toBeVisible();
+  const omar = await as(browser, "Omar Haddad");
+  await omar.goto(address);
+  await omar.getByRole("button", { name: "Live pages" }).click();
+  await expect(omar.getByText("Take the ad down.", { exact: true })).toBeVisible();
+});

@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { Field, Input, Select, Textarea } from "@/components/ui/field";
 import { useAction } from "@/components/use-action";
+import type { AssetStatus } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { addPlacement, closeIssue, removePlacement, scanEverything, scanOne } from "./actions";
 import type { Line } from "./compare-page";
@@ -31,7 +32,9 @@ const STATUS: Record<PageView["status"], { label: string; tone: Tone }> = {
 };
 const RESULT = { match: "The page matches the approved copy.", accepted: "Nothing new. A reviewer already accepted how this page differs.", changed: "The page changed. See the issue.", unreachable: "Couldn't open the page." };
 
-export function LivePage({ page, canAct, approved }: { page: PageView; canAct: boolean; approved: boolean }) {
+export function LivePage({ page, canAct, adStatus }: { page: PageView; canAct: boolean; adStatus: AssetStatus }) {
+  const approved = adStatus === "approved";
+  const over = adStatus === "rejected" || adStatus === "withdrawn";
   const { busy, run } = useAction();
   const [closing, setClosing] = useState<"not_a_problem" | "back_to_queue" | null>(null);
   const [reason, setReason] = useState("");
@@ -69,7 +72,7 @@ export function LivePage({ page, canAct, approved }: { page: PageView; canAct: b
               </div>
             </div>
           )}
-          {!canAct && <p className="mt-2">{page.status === "unreachable" ? "Bring the page back, or ask the reviewer to stop watching it." : approved ? "Put the approved copy back." : "Take the ad down until it's approved again."}</p>}
+          {!canAct && <p className="mt-2">{page.status === "unreachable" ? "Bring the page back, or ask the reviewer to stop watching it." : approved ? "Put the approved copy back." : over ? "Take the ad down." : "Take the ad down until it's approved again."}</p>}
           {canAct && !approved && <p className="mt-2">This ad isn&apos;t approved now, so the issue stays open until the page is fixed or taken down.</p>}
           {canAct && approved && (
             <div className="mt-3 flex flex-wrap gap-2">
@@ -79,7 +82,7 @@ export function LivePage({ page, canAct, approved }: { page: PageView; canAct: b
           )}
         </div>
       )}
-      <Dialog open={removing} onOpenChange={setRemoving} title="Stop watching this page?" description="Daily checks will skip it, and any open issue on it closes. You can add it again later.">
+      <Dialog open={removing} onOpenChange={setRemoving} title="Stop watching this page?" description={`Daily checks will skip it, and any open issue on it closes. ${approved ? "You can add it again later." : "You can only add it again if this ad is approved."}`}>
         <div className="flex justify-end gap-2"><Button onClick={() => setRemoving(false)}>Cancel</Button><Button look="danger" busy={busy} onClick={() => run(() => removePlacement(page.id), () => { setRemoving(false); toast.success("Stopped watching the page."); })}>Stop watching</Button></div>
       </Dialog>
       <Dialog open={closing !== null} onOpenChange={(o) => !o && setClosing(null)} title={closing === "back_to_queue" ? "Send the ad back to the queue" : "Close this issue"} description={closing === "back_to_queue" ? "Its approval ends now, and someone reviews it again. This issue stays open until the page is fixed." : "The approval stays. If the page changes again, the next check opens a new issue."}>

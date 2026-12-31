@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { after } from "next/server";
-import { and, eq, inArray, isNull, ne } from "drizzle-orm";
+import { and, eq, inArray, isNull, ne, or } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db/client";
 import { assets, comments, findings, rules, settings, users, versions } from "@/db/schema";
@@ -85,12 +85,14 @@ export async function setTakesAds(reviewerId: string, takesAds: boolean): Promis
       if (!person) return { moved: 0, stuck: 0 };
       await record(tx, { actor: user, type: takesAds ? "reviewer_available" : "reviewer_away", summary: `${person.name} ${takesAds ? "takes" : "stopped taking"} new ads` });
       if (takesAds) {
-        // When nobody was taking ads, new ones piled up without a reviewer. The first person back gets them.
+        // While nobody was taking ads, they piled up with no reviewer or with someone who's away. The first person back gets them.
         const [other] = await tx.select({ id: users.id }).from(users).where(and(inArray(users.role, REVIEWERS), eq(users.takesAds, true), ne(users.id, reviewerId))).limit(1);
         if (other) return { moved: 0, stuck: 0 };
       }
       let count = 0;
-      const waiting = await tx.select().from(assets).where(and(takesAds ? isNull(assets.reviewerId) : eq(assets.reviewerId, reviewerId), eq(assets.status, "in_review"))).orderBy(assets.id).for("update");
+      // Ads the lead took on personally stay with the lead.
+      const away = tx.select({ id: users.id }).from(users).where(and(eq(users.role, "reviewer"), eq(users.takesAds, false)));
+      const waiting = await tx.select().from(assets).where(and(takesAds ? or(isNull(assets.reviewerId), inArray(assets.reviewerId, away)) : eq(assets.reviewerId, reviewerId), eq(assets.status, "in_review"))).orderBy(assets.id).for("update");
       for (const asset of waiting) {
         const next = await pickReviewer(tx, asset.submitterId);
         if (!next) break;
@@ -346,6 +348,7 @@ export async function approveFastLane(input: z.infer<typeof batch>): Promise<Act
         skipped.push(item.id);
       }
     }
+    await scanPagesOf(items.map((item) => item.id), SYSTEM);
     refresh();
     return { approved, skipped };
   });
@@ -381,6 +384,7 @@ export async function sendBackToQueue(assetId: string, reason: string): Promise<
     const user = await requireActor(REVIEWERS);
     const why = valid(z.string().trim().min(5, "Say why it needs another look.").max(500), reason);
     await db.transaction(async (tx) => reopenAsset(tx, await lockAsset(tx, assetId), user, why));
+    await scanPagesOf([assetId], SYSTEM);
     refresh();
     return undefined;
   });

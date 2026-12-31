@@ -110,9 +110,9 @@ export async function scanPlacement(placementId: string, actor: Actor): Promise<
       await tx.update(issues).set(details).where(eq(issues.id, open.id));
       return result;
     }
-    // A reviewer already said this same difference is fine.
+    // A reviewer already said this same difference is fine. That goes with the approval, so whoever reviews the ad again sees it.
     const [closed] = await tx.select().from(issues).where(and(eq(issues.placementId, placementId), isNotNull(issues.resolvedById))).orderBy(desc(issues.resolvedAt)).limit(1);
-    if (closed && issueKey(closed, body) === issueKey(details, body)) {
+    if (asset.status === "approved" && closed && issueKey(closed, body) === issueKey(details, body)) {
       await tx.update(placements).set({ lastStatus: "accepted" }).where(eq(placements.id, placementId));
       return "accepted";
     }

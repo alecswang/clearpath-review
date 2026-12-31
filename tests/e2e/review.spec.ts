@@ -199,7 +199,9 @@ test("new ads go to whoever has the fewest waiting, and move on when someone is 
   await submitAd(maya, "Nobody home email", "Check your rate today. Not all applicants will be approved.");
   await priya.reload();
   await priya.getByLabel("Luis Romero").click();
-  await expect(priya.getByText("1 ad without a reviewer went to Luis Romero.", { exact: false })).toBeVisible();
+  await expect(priya.getByText(/waiting ads went to Luis Romero\./)).toBeVisible();
+  await priya.reload();
+  expect(await waiting("Dana Brooks")).toBe(0);
   await priya.getByLabel("Dana Brooks").click();
   await expect(priya.getByText("Dana Brooks gets new ads again.")).toBeVisible();
 
