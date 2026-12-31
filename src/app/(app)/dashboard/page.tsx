@@ -64,7 +64,7 @@ export default async function DashboardPage() {
                       <td className="px-3 py-2.5 text-right tabular-nums max-sm:hidden">{r.found}</td>
                       <td className="px-3 py-2.5 text-right tabular-nums">{r.confirmed}</td>
                       <td className="px-3 py-2.5 text-right tabular-nums">{r.dismissed}{r.dismissedShare !== null && <span className="text-muted"> ({percent(r.dismissedShare)})</span>}</td>
-                      <td className="px-5 py-2.5 text-right tabular-nums max-sm:hidden">{r.found - r.confirmed - r.dismissed}</td>
+                      <td className="px-5 py-2.5 text-right tabular-nums max-sm:hidden">{r.waiting}</td>
                     </tr>
                   ))}
                 </tbody>

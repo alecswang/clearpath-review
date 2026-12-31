@@ -190,6 +190,19 @@ test("new ads go to whoever has the fewest waiting, and move on when someone is 
   await priya.getByLabel("Luis Romero").click();
   await expect(priya.getByText("Luis Romero gets new ads again.")).toBeVisible();
 
+  // With everyone away, a new ad has no reviewer until someone comes back.
+  for (const name of ["Luis Romero", "Dana Brooks"]) {
+    await priya.getByLabel(name).click();
+    await expect(priya.getByLabel(name)).not.toBeChecked();
+    await expect(priya.getByText(`${name} won't get new ads.`, { exact: false }).or(priya.getByText(`stayed with ${name}`, { exact: false })).first()).toBeVisible();
+  }
+  await submitAd(maya, "Nobody home email", "Check your rate today. Not all applicants will be approved.");
+  await priya.reload();
+  await priya.getByLabel("Luis Romero").click();
+  await expect(priya.getByText("1 ad without a reviewer went to Luis Romero.", { exact: false })).toBeVisible();
+  await priya.getByLabel("Dana Brooks").click();
+  await expect(priya.getByText("Dana Brooks gets new ads again.")).toBeVisible();
+
   // Only the lead can change this.
   const dana = await as(browser, "Dana Brooks");
   await dana.goto(settings);

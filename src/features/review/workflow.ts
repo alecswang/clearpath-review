@@ -15,7 +15,7 @@ import { dueDate, isRush, type ReviewTimes } from "./due-date";
 import { StaleError, UserError } from "@/lib/errors";
 import type { AssetStatus, Audience, Channel, DecisionType, Duration, Product } from "@/lib/types";
 import { STATUS_LABEL } from "@/lib/types";
-import { approvalBlockers, canMove, DECISION_STATUS, stillBlocksAfterEdit } from "./rules-of-review";
+import { approvalBlockers, approvalWindow, canMove, DECISION_STATUS, stillBlocksAfterEdit } from "./rules-of-review";
 
 export type AssetRow = typeof assets.$inferSelect;
 
@@ -191,6 +191,11 @@ async function saveDecision(
   reviewer: { id: string; name: string },
   input: { type: DecisionType; note: string | null; use: ApprovedUse | null; reviewerEdited: boolean; inGroup?: boolean },
 ): Promise<void> {
+  if (input.use?.duration === "ongoing") {
+    const { first, last } = approvalWindow(asset.launchDate);
+    if (input.use.expiresAt < first) throw new UserError(asset.launchDate === first ? `This ad launches ${formatDate(first)}. Choose that day or later.` : "The last day has to be after today.");
+    if (input.use.expiresAt > last) throw new UserError(`An approval can last up to a year. Choose ${formatDate(last)} or earlier.`);
+  }
   const [version] = await tx.select().from(versions).where(and(eq(versions.assetId, asset.id), eq(versions.number, asset.currentVersion)));
   const now = new Date();
   await tx.insert(decisions).values({

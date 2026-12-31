@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { approvalBlockers, canMove, isFastLane, isFinished, stillBlocksAfterEdit, type ReviewState } from "./rules-of-review";
+import { approvalWindow, approvalBlockers, canMove, isFastLane, isFinished, stillBlocksAfterEdit, type ReviewState } from "./rules-of-review";
 
 const clean: ReviewState = { status: "in_review", submitterId: "maya", findings: [], repliesToRead: 0, mode: "full", outdated: false };
 const fast = { ...clean, riskScore: 0, outdated: false, reopened: false };
@@ -72,5 +72,13 @@ describe("isFinished", () => {
   it("is never true for ongoing or unapproved ads", () => {
     expect(isFinished({ ...sent, duration: "ongoing" }, now)).toBe(false);
     expect(isFinished({ ...sent, status: "in_review" }, now)).toBe(false);
+  });
+});
+
+describe("approvalWindow", () => {
+  it("covers the launch and lasts up to a year from then", () => {
+    expect(approvalWindow(null, "2026-12-30")).toEqual({ first: "2026-12-31", usual: "2027-06-28", last: "2027-12-30" });
+    expect(approvalWindow("2026-12-01", "2026-12-30").first).toBe("2026-12-31");
+    expect(approvalWindow("2027-01-06", "2026-12-30")).toMatchObject({ first: "2027-01-06", last: "2028-01-06" });
   });
 });

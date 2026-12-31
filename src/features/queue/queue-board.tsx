@@ -31,6 +31,7 @@ export interface QueueRow {
   reviewer: string | null;
   /** The ad's words, so search can look through them. */
   body: string;
+  launchDate: string | null;
   mine: boolean;
   status: AssetStatus;
   version: number;
@@ -102,6 +103,8 @@ export function QueueBoard({ waiting, decided, defaultExpiry, minExpiry, maxExpi
   }, [address]);
 
   const selected = rows.filter((r) => picked.has(r.id));
+  // One date covers the whole group, so it has to reach the last launch.
+  const firstExpiry = selected.reduce((latest, r) => (r.duration === "ongoing" && r.launchDate && r.launchDate > latest ? r.launchDate : latest), minExpiry);
   const canPick = tab !== "decided";
   const canApprove = selected.every((r) => r.fastLane);
   const filtered = Boolean(search || product || owner || (clean && canPick));
@@ -121,7 +124,7 @@ export function QueueBoard({ waiting, decided, defaultExpiry, minExpiry, maxExpi
       setApproving(false);
       setPicked(new Set());
       if (approved) toast.success(`Approved ${plural(approved, "ad")}`);
-      if (skipped.length) toast.warning(`Not approved, because something changed: ${titles}`, { duration: 9000 });
+      if (skipped.length) toast.warning(`Not approved. Open these one by one: ${titles}`, { duration: 9000 });
     });
   const recheck = () =>
     run(async () => {
@@ -240,7 +243,7 @@ export function QueueBoard({ waiting, decided, defaultExpiry, minExpiry, maxExpi
             {selected.map((r) => <li key={r.id} className="flex justify-between gap-3 px-3 py-2"><span className="min-w-0 font-semibold wrap-anywhere">{r.title}</span><span className="shrink-0 text-muted">{DURATION_LABEL[r.duration]}</span></li>)}
           </ul>
           {selected.some((r) => r.duration === "ongoing") && (
-            <Field id="group-expires" label="Ongoing ads are OK to use until"><Input id="group-expires" type="date" min={minExpiry} max={maxExpiry} value={expiresAt} onChange={(e) => setExpiresAt(e.target.value)} required /></Field>
+            <Field id="group-expires" label="Ongoing ads are OK to use until"><Input id="group-expires" type="date" min={firstExpiry} max={maxExpiry} value={expiresAt} onChange={(e) => setExpiresAt(e.target.value)} required /></Field>
           )}
           <div className="flex justify-end gap-2"><Button onClick={() => setApproving(false)}>Cancel</Button><Button type="submit" look="primary" busy={busy}>Approve</Button></div>
         </form>

@@ -19,11 +19,11 @@ import { PrecheckStatus } from "@/features/review/precheck-status";
 import { reviewTimes } from "@/features/review/workflow";
 import { getAssetDetail } from "@/features/review/queries";
 import { ReviewWorkspace } from "@/features/review/review-workspace";
-import { approvalBlockers, isFinished, LIVE_PAGE_REASON } from "@/features/review/rules-of-review";
+import { approvalWindow, approvalBlockers, isFinished, LIVE_PAGE_REASON } from "@/features/review/rules-of-review";
 import { VersionCompare } from "@/features/review/version-compare";
 import { approvedWording } from "@/features/rules/queries";
 import { wordingFor } from "@/features/rules/wording";
-import { addDays, daysUntil, describeAge, describeDue, formatDate, toDateString, today } from "@/lib/dates";
+import { daysUntil, describeAge, describeDue, formatDate, today } from "@/lib/dates";
 import { requirePageUser } from "@/lib/session";
 import { AUDIENCE_LABEL, CHANNEL_LABEL, DURATION_LABEL, PRODUCT_LABEL } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -80,6 +80,7 @@ export default async function AssetPage({ params }: PageProps<"/assets/[id]">) {
   const changes = previous && <VersionCompare from={previous} to={version} />;
   const commentViews = detail.comments.map((c) => ({ id: c.id, author: c.author, body: c.body, internal: c.internal, needsReview: c.needsReview, age: describeAge(c.createdAt) }));
 
+  const expiry = approvalWindow(asset.launchDate);
   return (
     <>
       {reviewing ? (
@@ -184,9 +185,9 @@ export default async function AssetPage({ params }: PageProps<"/assets/[id]">) {
           confirmed={confirmed.map((f) => f.id)}
           toFix={findings.filter((f) => f.status !== "dismissed").map((f) => ({ id: f.id, title: f.ruleTitle, explanation: f.explanation, suggestion: f.suggestion }))}
           feedback={draftFeedback(confirmed)}
-          defaultExpiry={toDateString(addDays(now, 180))}
-          minExpiry={toDateString(addDays(now, 1))}
-          maxExpiry={toDateString(addDays(now, 365))}
+          defaultExpiry={expiry.usual}
+          minExpiry={expiry.first}
+          maxExpiry={expiry.last}
           duration={asset.duration}
           ownWork={asset.submitterId === user.id}
         />

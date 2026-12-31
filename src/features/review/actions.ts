@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { after } from "next/server";
-import { and, eq, inArray, ne } from "drizzle-orm";
+import { and, eq, inArray, isNull, ne } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db/client";
 import { assets, comments, findings, rules, settings, users, versions } from "@/db/schema";
@@ -14,7 +14,6 @@ import { getVisitor } from "@/features/precheck/usage";
 import { nextInQueue } from "@/features/queue/queries";
 import { canView } from "@/lib/access";
 import { runAction, type ActionResult } from "@/lib/action-result";
-import { daysUntil } from "@/lib/dates";
 import { StaleError, UserError } from "@/lib/errors";
 import { isReviewer, requireActor } from "@/lib/session";
 import { plural } from "@/lib/utils";
@@ -85,18 +84,22 @@ export async function setTakesAds(reviewerId: string, takesAds: boolean): Promis
       const [person] = await tx.update(users).set({ takesAds }).where(and(eq(users.id, reviewerId), inArray(users.role, REVIEWERS), ne(users.takesAds, takesAds))).returning();
       if (!person) return { moved: 0, stuck: 0 };
       await record(tx, { actor: user, type: takesAds ? "reviewer_available" : "reviewer_away", summary: `${person.name} ${takesAds ? "takes" : "stopped taking"} new ads` });
-      if (takesAds) return { moved: 0, stuck: 0 };
+      if (takesAds) {
+        // When nobody was taking ads, new ones piled up without a reviewer. The first person back gets them.
+        const [other] = await tx.select({ id: users.id }).from(users).where(and(inArray(users.role, REVIEWERS), eq(users.takesAds, true), ne(users.id, reviewerId))).limit(1);
+        if (other) return { moved: 0, stuck: 0 };
+      }
       let count = 0;
-      const waiting = await tx.select().from(assets).where(and(eq(assets.reviewerId, reviewerId), eq(assets.status, "in_review"))).orderBy(assets.id).for("update");
+      const waiting = await tx.select().from(assets).where(and(takesAds ? isNull(assets.reviewerId) : eq(assets.reviewerId, reviewerId), eq(assets.status, "in_review"))).orderBy(assets.id).for("update");
       for (const asset of waiting) {
         const next = await pickReviewer(tx, asset.submitterId);
         if (!next) break;
         await tx.update(assets).set({ reviewerId: next.id }).where(eq(assets.id, asset.id));
         await recordAssignment(tx, asset.id, next);
-        await notify(tx, [next.id], `${asset.title} is now yours to review. ${person.name} isn't taking ads`, `/assets/${asset.id}`);
+        await notify(tx, [next.id], `${asset.title} is now yours to review.${takesAds ? "" : ` ${person.name} isn't taking ads`}`, `/assets/${asset.id}`);
         count += 1;
       }
-      return { moved: count, stuck: waiting.length - count };
+      return { moved: count, stuck: takesAds ? 0 : waiting.length - count };
     });
     refresh();
     return result;
@@ -264,9 +267,7 @@ export async function markRepliesRead(assetId: string, commentIds: string[]): Pr
 
 const expiry = z
   .string()
-  .regex(/^\d{4}-\d{2}-\d{2}$/, "Choose the last day it's OK to use.")
-  .refine((v) => daysUntil(v) > 0, "The last day has to be after today.")
-  .refine((v) => daysUntil(v) <= 366, "An approval can last up to a year.");
+  .regex(/^\d{4}-\d{2}-\d{2}$/, "Choose the last day it's OK to use.");
 
 const approvedUse = z.discriminatedUnion("duration", [z.object({ duration: z.literal("once") }), z.object({ duration: z.literal("ongoing"), expiresAt: expiry })]);
 

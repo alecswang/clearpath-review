@@ -19,6 +19,7 @@ export function toRow(item: AssetListItem, userId: string): QueueRow {
     affiliate: item.affiliateName,
     reviewer: item.reviewerName,
     duration: item.asset.duration,
+    launchDate: asset.launchDate,
     body: item.body,
     mine: asset.reviewerId === userId,
     status: asset.status,

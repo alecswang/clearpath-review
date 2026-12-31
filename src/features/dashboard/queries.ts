@@ -15,7 +15,7 @@ export async function getDashboard(now = new Date()) {
   const [decided, waiting, found, ruleRows, issueRows, decidedBy, confirmedBy] = await Promise.all([
     db.select({ assetId: decisions.assetId, reviewerId: decisions.reviewerId, type: decisions.type, versionNumber: decisions.versionNumber, reviewerEdited: decisions.reviewerEdited, roundStartedAt: decisions.roundStartedAt, createdAt: decisions.createdAt }).from(decisions),
     db.select({ dueAt: assets.dueAt, roundStartedAt: assets.roundStartedAt }).from(assets).where(eq(assets.status, "in_review")),
-    db.select({ ruleId: findings.ruleId, status: findings.status }).from(findings).where(gte(findings.createdAt, before)),
+    db.select({ ruleId: findings.ruleId, status: findings.status, inQueue: sql<boolean>`${assets.status} = 'in_review' and ${findings.versionNumber} = ${assets.currentVersion}` }).from(findings).innerJoin(assets, eq(assets.id, findings.assetId)).where(gte(findings.createdAt, before)),
     db.select({ id: rules.id, title: rules.problem }).from(rules),
     db.select({ assetId: issues.assetId, violations: issues.violations, createdAt: issues.createdAt }).from(issues).where(and(ne(issues.kind, "unreachable"), isNull(issues.resolvedById))),
     db.select({ who, type: decisions.type }).from(decisions).innerJoin(assets, eq(assets.id, decisions.assetId)).innerJoin(users, eq(users.id, assets.submitterId)).leftJoin(affiliates, eq(affiliates.id, assets.affiliateId)).where(gte(decisions.createdAt, before)),

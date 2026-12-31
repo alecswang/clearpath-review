@@ -1,5 +1,5 @@
 import type { AssetStatus, DecisionType, Duration, FindingSource, FindingStatus, PrecheckMode, Severity } from "@/lib/types";
-import { toDateString } from "@/lib/dates";
+import { addDays, toDateString } from "@/lib/dates";
 import { plural } from "@/lib/utils";
 import { LOW_RISK_MAX } from "@/features/precheck/risk";
 
@@ -76,4 +76,12 @@ export function isFinished(asset: { status: AssetStatus; duration: Duration; lau
   if (asset.status !== "approved" || asset.duration !== "once" || !asset.launchDate) return false;
   const approvedOn = asset.decidedAt ? toDateString(asset.decidedAt) : asset.launchDate;
   return (approvedOn > asset.launchDate ? approvedOn : asset.launchDate) < toDateString(now);
+}
+
+/** The days an ongoing approval can end on. It has to cover the launch, and lasts a year at most. */
+export function approvalWindow(launchDate: string | null, today = toDateString(new Date())): { first: string; usual: string; last: string } {
+  const startsLater = launchDate !== null && launchDate > today;
+  const start = new Date(`${startsLater ? launchDate : today}T20:00:00Z`);
+  const plus = (days: number) => toDateString(addDays(start, days));
+  return { first: startsLater ? launchDate : plus(1), usual: plus(180), last: plus(365) };
 }

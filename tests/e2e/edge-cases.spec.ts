@@ -261,3 +261,30 @@ test("the Excel preview says which ads will likely be sent back, and approved wo
   await expect(maya.getByRole("button", { name: "Undo" })).toHaveCount(0);
   await expect(box).toHaveValue(/More\./);
 });
+
+test("an approval lasts at least until launch, and a rejected ad's findings stop waiting", async ({ browser }) => {
+  const priya = await as(browser, "Priya Shah");
+  const waiting = async () => {
+    await priya.goto("/dashboard");
+    return Number(await priya.getByRole("row").filter({ hasText: "Payment details without full terms" }).getByRole("cell").last().innerText());
+  };
+  await priya.goto("/assets/CP-1009");
+  await priya.getByRole("button", { name: "Approve", exact: true }).click();
+  const dialog = priya.getByRole("dialog");
+  await dialog.getByLabel("How long it runs").selectOption("ongoing");
+  const until = dialog.getByLabel("OK to use until");
+  const launch = (await until.getAttribute("min"))!;
+  const dayBefore = new Date(Date.parse(launch) - 86_400_000).toISOString().slice(0, 10);
+  await until.evaluate((el) => el.removeAttribute("min"));
+  await until.fill(dayBefore);
+  await dialog.getByRole("button", { name: "Approve", exact: true }).click();
+  await expect(priya.getByText("Choose that day or later.", { exact: false })).toBeVisible();
+
+  const before = await waiting();
+  await priya.goto("/assets/CP-1001");
+  await priya.getByRole("button", { name: "Reject", exact: true }).click();
+  await priya.getByRole("dialog").getByRole("textbox").fill("This offer has ended.");
+  await priya.getByRole("dialog").getByRole("button", { name: "Reject", exact: true }).click();
+  await expect(priya.getByText("Rejected.", { exact: false }).first()).toBeVisible();
+  expect(await waiting()).toBe(before - 1);
+});

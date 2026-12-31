@@ -50,7 +50,7 @@ export function DecisionBar({ assetId, rev, version, body, isFile, blockers, ope
   const finish = (work: () => Promise<ActionResult<{ nextId: string | null }>>, done: string) =>
     run(work, ({ nextId }) => {
       setOpen(null);
-      toast.success(nextId ? `${done} Here's the next ad.` : `${done} The queue is empty.`);
+      toast.success(nextId ? `${done} Here's the next ad.` : `${done} Nothing else is waiting for you.`);
       router.push(nextId ? `/assets/${nextId}` : "/queue");
     }, undefined, { keepPage: "if closed" });
   const close = (next: boolean) => !next && setOpen(null);

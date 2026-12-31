@@ -36,7 +36,7 @@ describe("metrics", () => {
   it("counts overdue assets, later violations and dismissals", () => {
     expect(overdueShare([{ dueAt: ago(1) }, { dueAt: ago(-1) }], now)).toBe(0.5);
     expect(assetsInViolation([{ assetId: "A", createdAt: ago(5) }, { assetId: "A", createdAt: ago(9) }, { assetId: "B", createdAt: ago(30) }], ago(24), now)).toBe(1);
-    expect(ruleQuality([{ ruleId: "R", status: "dismissed" }, { ruleId: "R", status: "confirmed" }, { ruleId: "R", status: "open" }])[0]).toMatchObject({ found: 3, dismissedShare: 0.5 });
+    expect(ruleQuality([{ ruleId: "R", status: "dismissed", inQueue: true }, { ruleId: "R", status: "confirmed", inQueue: true }, { ruleId: "R", status: "open", inQueue: true }, { ruleId: "R", status: "open", inQueue: false }])[0]).toMatchObject({ found: 4, waiting: 1, dismissedShare: 0.5 });
   });
 });
 
