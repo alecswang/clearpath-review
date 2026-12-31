@@ -70,9 +70,10 @@ export function isNegated(text: string, start: number): boolean {
   if (/\bwhy not\b[^.!?\n]*$/.test(before)) return false;
   // "Once you're approved" and "see if you'll qualify" don't promise anything.
   if (/\b(?:if|once|when|whenever|after|until|whether|unless|before|as soon as|the day|assuming)\s+$/.test(before)) return true;
-  if (/\b(?:no\s+|(?:not|isn['\u2019]t)\s+an?\s+)(?:guarantee|promise|assurance)\s+(?:that\s+|of\s+)?$/.test(before)) return true;
+  if (/\b(?:no\s+|(?:not|isn['\u2019]t)\s+an?\s+)(?:guarantee|promise|assurance)s?\s+(?:that\s+|of\s+)?$/.test(before)) return true;
+  if (/\bnot\s+(?:all|every|everyone|everybody)\s+(?:(?:applicants?|applications?|borrowers?|customers?|people|person)\s+)?(?:(?:is|are|gets?|will|be|receives?)\s+){0,2}$/.test(before)) return true;
   // A bare "no" only denies the next word: "no guaranteed approval", but not "no hassle, guaranteed approval".
   // Other denials reach across small words only: "not a promise of guaranteed approval".
   if (/\b(?:different from|not the same as|instead of|rather than)\s+(?:an?\s+)?$/.test(before)) return true;
-  return /\b(?:no\s+|(?:not|never|no one|nobody|isn['\u2019]t|doesn['\u2019]t|don['\u2019]t|can(?:no|['\u2019])t)\s+(?:(?:is|a|an|the|any|to|of|be|offer|offers|promise|promises|mean|make|claim|provide|give|have|need|gets?|call|say|assume|think|imply|guarantee|guaranteed|that)\s+){0,3})$/.test(before);
+  return /\b(?:no\s+|(?:not|never|no one|nobody|isn['\u2019]t|doesn['\u2019]t|don['\u2019]t|can(?:no|['\u2019])t)\s+(?:(?:is|a|an|the|any|to|of|be|offer|offers|promise|promises|mean|make|claim|provide|give|have|need|gets?|call|say|assume|think|imply|guarantee|guaranteed|that|can|could|will|should|saying|promising|mean|means)\s+){0,3})$/.test(before);
 }

@@ -7,11 +7,11 @@
 | | Problems found | False alarms | Clean ads flagged |
 |---|---|---|---|
 | Code checks only | 10 of 19 | 0 | 0 of 6 |
-| Code checks and Claude | 19 of 19 | 2 | 0 of 6 |
+| Code checks and Claude | 18 of 19 | 2 | 0 of 6 |
 
-The code checks found every problem with a clear trigger, such as an old rate or a missing notice. The nine they missed need judgment: reworded claims ("the answer is always yes"), ads that discourage some applicants, fine print that contradicts the headline, and small print in an image. That's the work Claude is there for, and it found all nine.
+The code checks found every problem with a clear trigger, such as an old rate or a missing notice. The nine they missed need judgment: reworded claims ("the answer is always yes"), ads that discourage some applicants, fine print that contradicts the headline, and small print in an image. That's the work Claude is there for, and it found eight of them.
 
-One of the nine is unstable. An ad says "Zero fees. Ever." above an origination fee. The code checks flag "Zero fees" as wrong against the rate sheet, so Claude often doesn't report the contradiction again. It missed it in two other runs that day. The ad is still stopped with a high-severity finding, but under a different rule than my label, so those runs scored 18 of 19.
+The ninth comes and goes between runs. An ad says "Zero fees. Ever." above an origination fee. The code checks flag "Zero fees" as wrong against the rate sheet, so Claude often doesn't report the contradiction again. It found it in some runs that day and missed it in others, this one included. The ad is still stopped with a high-severity finding, but under a different rule than my label, so I count it as missed.
 
 Both false alarms were extra findings on ads that already had a real problem. One said that quoting only 9.99% hides how high the rate can go. The other asked for proof of "apply in five minutes". A reviewer could reasonably keep either. I count them because my labels didn't include them.
 

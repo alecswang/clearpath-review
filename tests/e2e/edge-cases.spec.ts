@@ -249,7 +249,7 @@ test("the Excel preview says which ads will likely be sent back, and approved wo
   await box.fill("0% intro APR. Apply today.");
   await maya.getByText("Approved wording").click();
   await maya.getByRole("listitem").filter({ hasText: "Intro rate wording" }).getByRole("button", { name: "Add to copy" }).click();
-  await expect(box).toHaveValue(/^0% intro APR for 15 months, then .* variable APR\. Apply today\.\n\n\$0 annual fee\.$/);
+  await expect(box).toHaveValue(/^0% intro APR\. The intro period is 15 months\. After that, .* variable APR\. Apply today\.\n\n\$0 annual fee\.$/);
   await maya.getByRole("button", { name: "Undo" }).click();
   await expect(box).toHaveValue("0% intro APR. Apply today.");
 
@@ -260,13 +260,22 @@ test("the Excel preview says which ads will likely be sent back, and approved wo
   await box.pressSequentially(" More.");
   await expect(maya.getByRole("button", { name: "Undo" })).toHaveCount(0);
   await expect(box).toHaveValue(/More\./);
+
+  // Only the latest change can be undone, so an older Undo can't linger.
+  await maya.getByRole("listitem").filter({ hasText: "Approval limits" }).getByRole("button", { name: "Add to copy" }).click();
+  await maya.getByRole("listitem").filter({ hasText: "Card terms line" }).getByRole("button", { name: "Add to copy" }).click();
+  await expect(maya.getByRole("button", { name: "Undo" })).toHaveCount(1);
+  await box.press("End");
+  await box.pressSequentially(" Mine.");
+  await expect(maya.getByRole("button", { name: "Undo" })).toHaveCount(0);
+  await expect(box).toHaveValue(/Mine\./);
 });
 
 test("an approval lasts at least until launch, and a rejected ad's findings stop waiting", async ({ browser }) => {
   const priya = await as(browser, "Priya Shah");
   const waiting = async () => {
     await priya.goto("/dashboard");
-    return Number(await priya.getByRole("row").filter({ hasText: "Payment details without full terms" }).getByRole("cell").last().innerText());
+    return Number(await priya.getByRole("row").filter({ hasText: "Payment details missing or wrong" }).getByRole("cell").last().innerText());
   };
   await priya.goto("/assets/CP-1009");
   await priya.getByRole("button", { name: "Approve", exact: true }).click();

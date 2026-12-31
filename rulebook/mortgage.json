@@ -22,7 +22,7 @@
   {
     "id": "MTG-TRIGGER-TERMS",
     "title": "Payment details come with full terms",
-    "problem": "Payment details without full terms",
+    "problem": "Payment details missing or wrong",
     "description": "A down payment, payment amount, number of payments, repayment period or finance charge amount means the ad must also state the repayment terms and the APR.",
     "products": [
       "mortgage"

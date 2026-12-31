@@ -79,7 +79,9 @@ const SAVED = /\b(?:sav(?:e|es|ed|ing|ings)|free up|extra|keep|earn)\s+(?:(?:of|
 export function paymentAmounts(text: string): Span[] {
   const found = [
     ...collect(text, new RegExp(String.raw`${MONEY}\s?(?:\/\s?mo(?:nth)?\b|(?:a|per|each|every)\s+(?:month|mo\b|(?:two\s+)?weeks?)|monthly|(?:bi-?)?weekly)`, "gi"), (m) => !SAVED.test(text.slice(Math.max(0, m.index! - 40), m.index))),
-    ...collect(text, new RegExp(String.raw`\b(?:monthly\s+)?payments?\s+(?:of|from|as low as|starting at|is|are)\s+(?:only\s+|just\s+)?${MONEY}`, "gi")),
+    ...collect(text, new RegExp(String.raw`\b(?:monthly\s+)?payments?\s*(?::|\b(?:of|from|as low as|starting at|is|are|would be|will be|comes? to)\b)\s*(?:only\s+|just\s+|about\s+)?${MONEY}`, "gi")),
+    // "fixed $402 payments"
+    ...collect(text, new RegExp(String.raw`(?<!\bdown\s)${MONEY}\s+(?:fixed\s+|equal\s+)?payments?\b`, "gi")),
   ].sort((a, b) => a.start - b.start);
   // "Payments from $150 per month" matches both ways, but it's one payment.
   const merged: Span[] = [];
@@ -123,17 +125,20 @@ export function repaymentPeriods(text: string): TermMention[] {
       found.push({ start, end, quote: m[0], lowMonths: low, highMonths: m[2] ? Number(m[2]) * factor : low });
     }
   }
-  // "36 months, $336.89 a month": beside a monthly payment, a plain number of months is the term.
+  // "36 months, $336.89 a month" and "a 3-year loan": beside a monthly payment, or alone in a sentence, a plain period is the term.
   const payments = paymentAmounts(text);
-  for (const m of text.matchAll(/(?<!\b(?:in|every|first|next|last|after|within|save \S+ over)\s)\b(\d{1,3})[\s-]months?\b/gi)) {
+  const plain = /(?<!\b(?:in|every|first|next|last|after|within|save \S+ over|fixed for|locked for)\s)\b(?:(\d{1,3})[\s-](months?)|(?<=\b(?:for|over)\s+)(\d{1,2})\s+(years?)|(\d{1,2})-(year))\b(?!\s+(?:in business|of experience|old|on the job|fixed|introductory|intro))/gi;
+  for (const m of payments.length ? text.matchAll(plain) : []) {
     const start = m.index;
     const end = start + m[0].length;
     const sentence = sentenceAt(text, start);
-    if (!payments.some((p) => p.start >= sentence.start && p.end <= sentence.end)) continue;
+    const alone = /^\W*$/.test(text.slice(sentence.start, start) + text.slice(end, sentence.end));
+    if (!alone && !payments.some((p) => p.start >= sentence.start && p.end <= sentence.end)) continue;
     if (found.some((f) => start < f.end && end > f.start)) continue;
-    found.push({ start, end, quote: m[0], lowMonths: Number(m[1]), highMonths: Number(m[1]) });
+    const months = Number(m[1] ?? m[3] ?? m[5]) * (m[1] ? 1 : 12);
+    found.push({ start, end, quote: m[0], lowMonths: months, highMonths: months });
   }
-  for (const m of text.matchAll(/\b(\d{1,3})\s+(?:equal\s+|fixed\s+|monthly\s+)*payments?\b/gi)) {
+  for (const m of text.matchAll(/(?<![$\d.,]|\$\s)\b(\d{1,3})\s+(?:equal\s+|fixed\s+|monthly\s+)*payments?\b/gi)) {
     const start = m.index;
     const end = start + m[0].length;
     if (!found.some((f) => start < f.end && end > f.start)) {

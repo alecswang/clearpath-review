@@ -16,12 +16,26 @@ describe("addWording", () => {
       expect(did).toContain("intro rate");
     }
   });
-  it("keeps the rest of the ad when it completes the intro rate", () => {
-    const add = (ad: string) => addWording(ad, wording("card-intro", "card"));
-    const full = "0% intro APR for 15 months, then 19.99% to 29.99% variable APR";
-    expect(add("Subject: 0% APR for 15 months\n\nGet 0% APR for 15 months, plus 2% cash back on every purchase. Apply today.").copy).toBe(`Subject: ${full}\n\nGet ${full}, plus 2% cash back on every purchase. Apply today.\n\n$0 annual fee.`);
-    expect(add("- 0% APR on purchases for 18 months\n- No annual fee").copy).toBe("- 0% intro APR on purchases for 15 months, then 19.99% to 29.99% variable APR\n- No annual fee");
-    expect(add("Earn 2% cash back and pay 0% APR for 15 months! Apply now.").copy).toContain(`Earn 2% cash back and pay ${full}! Apply now.`);
+  it("adds what the intro rate is missing and leaves the marketer's sentences whole", () => {
+    const later = "After that, 19.99% to 29.99% variable APR.";
+    const cases: [string, string][] = [
+      ["Subject: 0% APR for 15 months\n\nGet 0% APR for 15 months, plus 2% cash back on every purchase. Apply today.", `Subject: 0% intro APR for 15 months. ${later}\n\nGet 0% intro APR for 15 months, plus 2% cash back on every purchase. ${later} Apply today.\n\n$0 annual fee.`],
+      ["- 0% APR on purchases for 15 months\n- No annual fee", `- 0% intro APR on purchases for 15 months. ${later}\n- No annual fee`],
+      ["Our intro APR is 0% for 15 months.", `Our intro APR is 0% for 15 months. ${later}\n\n$0 annual fee.`],
+      ["0% intro APR on purchases for your first 15 months!", `0% intro APR on purchases for your first 15 months! ${later}\n\n$0 annual fee.`],
+      ["0% APR (intro) for 15 months.", `0% APR (intro) for 15 months. ${later}\n\n$0 annual fee.`],
+      ["0% interest on balance transfers. No annual fee.", `0% intro APR on balance transfers. The intro period is 15 months. ${later} No annual fee.`],
+      ["0% intro APR for 15 months. Then 19.99%-29.99% variable APR.", "0% intro APR for 15 months. Then 19.99%-29.99% variable APR.\n\n$0 annual fee."],
+    ];
+    for (const [ad, expected] of cases) {
+      const { copy } = addWording(ad, wording("card-intro", "card"));
+      expect(copy).toBe(expected);
+      expect(ids(copy, "card"), copy).toEqual([]);
+      expect(addWording(copy, wording("card-intro", "card")).changed, copy).toBe(false);
+    }
+  });
+  it("adds only the sentences that are missing", () => {
+    expect(addWording("Check your rate. Not all applicants will be approved.", wording("approval", "loan")).copy).toBe("Check your rate. Not all applicants will be approved.\n\nTerms apply.");
   });
   it("doesn't add wording the ad already has", () => {
     for (const [id, product] of [["card-intro", "card"], ["card-terms", "card"], ["affiliate-disclosure", "loan"]] as const) {

@@ -57,17 +57,24 @@ describe("promises and payments", () => {
     const [low] = check("Pay only $99 a month on a $10,000 loan over 36 months. 8.99% APR.");
     expect(low).toMatchObject({ ruleId: "LOAN-TRIGGER-TERMS", quote: "$99 a month" });
     expect(low.explanation).toContain("$317.95 a month");
-    expect(ids(`Personal loans from $210 a month.\n\n${EXAMPLE}`)).toEqual(["LOAN-TRIGGER-TERMS"]);
+    // $210 a month is possible on a smaller loan than the example's.
+    expect(ids(`Personal loans from $210 a month.\n\n${EXAMPLE}`)).toEqual([]);
+    expect(ids(`Borrow $10,000 from $210 a month.\n\n${EXAMPLE}`)).toEqual(["LOAN-TRIGGER-TERMS"]);
     expect(ids(`Borrow $300,000 for $900 a month.\n\nA 30-year term at 6.75% APR.${MTG_ID}`, mortgage)).toEqual(["MTG-TRIGGER-TERMS"]);
   });
   it("reads approval claims and denials the way a person would", () => {
-    for (const ad of ["You are now approved for a ClearPath loan.", "Your loan is approved. Just sign.", "We've approved you for a $15,000 loan.", "Congrats! You're pretty much approved.", "Youre approved. Apply online."]) expect(ids(ad), ad).toContain("ALL-GUARANTEE");
-    for (const ad of ["This is not a guarantee that you'll be approved.", "Don't assume you'll be approved. Terms apply.", "There is no guarantee that you will be approved.", "Once your loan is approved, funds arrive in a day."]) expect(ids(ad), ad).toEqual([]);
+    for (const ad of ["You are now approved for a ClearPath loan.", "Your loan is approved. Just sign.", "We've approved you for a $15,000 loan.", "Congrats! You're pretty much approved.", "Youre approved. Apply online.", "Everyone's approved at ClearPath.", "Approval is practically guaranteed.", "You will get approved.", "We guarantee approval.", "Guaranteed approvals for everyone.", "Get approved, guaranteed.", "You'll definitely be approved."]) expect(ids(ad), ad).toContain("ALL-GUARANTEE");
+    for (const ad of ["This is not a guarantee that you'll be approved.", "Don't assume you'll be approved. Terms apply.", "There is no guarantee that you will be approved.", "No one can promise you'll be approved.", "There are no guarantees you'll be approved.", "Not all applicants are guaranteed approval.", "This isn't saying you're approved.", "Not everyone is approved.", "Once your loan is approved, funds arrive in a day."]) expect(ids(ad), ad).toEqual([]);
     expect(ids("Don't worry, you're approved.")).toContain("ALL-GUARANTEE");
   });
   it("reads a plain number of months beside a payment as the term", () => {
     for (const ad of ["$10,000 at 12.99% APR over 36 months works out to $336.89 a month.", "A $10,000 loan at 12.99% APR: 36 months, $336.89 a month.", "Borrow up to $50,000. Example: $10,000 over 36 months at 12.99% APR is $336.89 a month."]) expect(ids(ad), ad).toEqual([]);
     expect(check("$15,000 personal loan, 48 months, 9.99% APR, only $250 a month.")[0].explanation).toContain("the lowest payment is");
+  });
+  it("reads the ways people write payments and terms", () => {
+    for (const ad of ["Enjoy $228 monthly payments on a $5,000 loan over 24 months at 8.99% APR.", "Fixed $402.36 payments. $15,000 loan, 48-month term, 12.99% APR.", "Borrow $10,000 at 14.99% APR for 3 years and pay $346.60 a month.", "A 3-year, $10,000 loan at 14.99% APR costs $346.60 a month.", "$10,000 loan. 36 months. 14.99% APR. $346.60/mo.", "Borrow $10,000 over 36 months at 14.99% APR. Your monthly payment would be $346.60.", "$10,000 loan\n36 months\n14.99% APR\nMonthly payment: $346.60"]) expect(ids(ad), ad).toEqual([]);
+    expect(check("Borrow $10,000 over 36 months at 14.99% APR with $199 monthly payments.")[0].explanation).toContain("the lowest payment is $346.60");
+    expect(ids("$1,945.79 a month on a $300,000 loan at 6.75% APR over 30 years. We've been in business for 10 years." + MTG_ID, { product: "mortgage" })).toEqual([]);
   });
   it("judges a payment by the loan beside it, once", () => {
     expect(check("Loans from $2,000 to $50,000. Borrow $30,000 over 60 months at 8.99% APR for just $99 a month.").map((f) => f.quote)).toEqual(["$99 a month"]);

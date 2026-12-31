@@ -9,6 +9,7 @@ import { useAction } from "@/components/use-action";
 import { cn } from "@/lib/utils";
 import { readWebPage, uploadFile } from "./actions";
 import { MAX_FILE_BYTES } from "./validation";
+import { useUndo } from "./use-undo";
 
 export interface CopyValue {
   body: string;
@@ -34,8 +35,9 @@ export function CopySource({ value, onChange, onBusy, error }: { value: CopyValu
   const [note, setNote] = useState<string | null>(null);
   const picker = useRef<HTMLInputElement>(null);
 
-  const offerUndo = (message: string) => {
-    if (value.body.trim()) toast(message, { duration: 12_000, action: { label: "Undo", onClick: () => { onChange(value); setNote(null); } } });
+  const undoable = useUndo(value.body);
+  const offerUndo = (message: string, newText: string) => {
+    if (value.body.trim()) undoable(message, newText, () => { onChange(value); setNote(null); });
   };
   const upload = (file: File | undefined) => {
     if (!file) return;
@@ -43,14 +45,14 @@ export function CopySource({ value, onChange, onBusy, error }: { value: CopyValu
     const form = new FormData();
     form.set("file", file);
     run(() => uploadFile(form), (result) => {
-      if (result.text) offerUndo("Your file's words replaced the text.");
+      if (result.text) offerUndo("Your file's words replaced the text.", result.text);
       onChange({ body: result.text || value.body, sourceUrl: null, uploadId: result.uploadId, fileName: result.fileName });
       setNote(result.problem ?? "Claude read these words from your file. Check them against the ad and fix any mistakes.");
     });
   };
   const read = () =>
     run(() => readWebPage(address), (text) => {
-      offerUndo("The page's words replaced the text.");
+      offerUndo("The page's words replaced the text.", text);
       onChange({ body: text, sourceUrl: address.trim(), uploadId: null, fileName: null });
       setNote("This is all the text on the page. Delete the menus and footers so only the ad is left.");
     });

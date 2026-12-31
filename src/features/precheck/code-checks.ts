@@ -12,7 +12,7 @@ import {
   type RateMention,
 } from "./terms";
 import { dollarsAndCents, monthlyPayment } from "@/lib/loan-math";
-import { findPhrase, isNegated, sentenceAt, type Span } from "./text";
+import { findPhrase, isNegated, sentenceAt, sentences, type Span } from "./text";
 
 /** What a check reports. The runner adds the rule's severity and suggestion. */
 interface Hit {
@@ -93,12 +93,14 @@ const aprLabel: Check = ({ text }) =>
 
 /** The lowest payment a loan could have, using the numbers beside the payment first and the rest of the ad for what's missing. */
 function lowestPayment(sentence: string, text: string, sheet: RateSheetTerms): number | null {
-  const near = <T>(read: (from: string) => T[]) => (read(sentence).length ? read(sentence) : read(text));
+  // The approved example is one typical loan. "From $210 a month" can be a smaller one, so the example's amount says nothing about it.
+  const rest = sentences(text).filter((s) => !/^example\b/i.test(s.quote)).map((s) => s.quote).join("\n");
+  const near = <T>(read: (from: string) => T[], otherwise = text) => (read(sentence).length ? read(sentence) : read(otherwise));
   const amounts = near((from) => {
     const found = loanAmounts(from);
     // "Up to $50,000" also covers the smallest loan.
     return found.length && /\b(?:up to|as much as)\s+\$/i.test(from) && sheet.amountMin !== undefined ? [...found, sheet.amountMin] : found;
-  });
+  }, rest);
   const aprs = near((from) => rateMentions(from).filter((rate) => rate.kind === "apr").map((rate) => rate.low));
   const months = near((from) => repaymentPeriods(from).map((period) => period.highMonths));
   return amounts.length && aprs.length && months.length ? monthlyPayment(Math.min(...amounts), Math.min(...aprs), Math.max(...months)) : null;
