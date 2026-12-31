@@ -58,7 +58,9 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
 
 export const isReviewer = (user: { role: Role }) => user.role === "reviewer" || user.role === "lead";
 export const isSubmitter = (user: { role: Role }) => user.role === "marketer" || user.role === "affiliate";
-export const homePath = (user: { role: Role }) => (isReviewer(user) ? "/queue" : "/submit");
+const HOME: Record<Role, string> = { marketer: "/submit", affiliate: "/submit", reviewer: "/queue", lead: "/dashboard" };
+/** The page each role starts on, and where the logo goes. */
+export const homePath = (user: { role: Role }) => HOME[user.role];
 
 /** For pages. Sends visitors who can't see the page somewhere useful. */
 export async function requirePageUser(roles?: Role[]): Promise<CurrentUser> {

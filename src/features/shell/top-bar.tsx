@@ -29,9 +29,8 @@ export async function TopBar({ user }: { user: CurrentUser }) {
   return (
     <header className="sticky top-0 z-30 border-b border-line bg-surface">
       <div className="mx-auto flex max-w-[88rem] flex-wrap items-center gap-x-3 px-4 md:gap-x-6 sm:px-6">
-        <Link href={homePath(user)} className="flex h-14 items-center gap-2 font-bold tracking-tight">
-          <span aria-hidden className="grid size-6 place-items-center rounded bg-accent text-xs text-white">CP</span>
-          <span>ClearPath<span className="max-[430px]:sr-only"> Review</span></span>
+        <Link href={homePath(user)} className="flex h-14 items-center text-lg font-bold tracking-tight text-accent-dark">
+          ClearPath
         </Link>
         <div className="order-last -mx-4 w-[calc(100%+2rem)] overflow-x-auto border-t border-line px-2 sm:-mx-6 sm:w-[calc(100%+3rem)] sm:px-4 md:order-none md:mx-0 md:w-auto md:border-0 md:px-0">
           <NavLinks links={isReviewer(user) ? REVIEW_LINKS : SUBMIT_LINKS} />
