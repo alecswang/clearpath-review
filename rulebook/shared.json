@@ -93,7 +93,10 @@
         "guaranteed approvals",
         "get approved, guaranteed",
         "we approve everyone",
-        "we approve everybody"
+        "we approve everybody",
+        "guaranteed a loan",
+        "guaranteed a mortgage",
+        "guaranteed a card"
       ]
     },
     "severity": "high",

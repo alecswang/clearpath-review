@@ -1,15 +1,52 @@
 import { annualFees, rateMentions } from "@/features/precheck/terms";
-import { sentenceAt } from "@/features/precheck/text";
+import { sentenceAt, sentences } from "@/features/precheck/text";
 
 const squash = (text: string) => text.replace(/\s+/g, " ").toLowerCase();
 
+const NUMBER = /\d[\d,]*(?:\.\d+)?/g;
+const shape = (sentence: string) => squash(sentence).replace(NUMBER, "#");
+
+/** Swaps sentences that only differ from today's wording in their numbers, such as an example from before a rate change. */
+function updateNumbers(text: string, wording: string[]): string {
+  let next = text;
+  for (const old of sentences(text).reverse()) {
+    const current = wording.find((sentence) => shape(sentence) === shape(old.quote));
+    if (current && squash(current) !== squash(old.quote)) next = next.slice(0, old.start) + current + next.slice(old.end);
+  }
+  return next;
+}
+
+/** Puts today's intro period and later APR range into the paragraphs that give the intro rate. */
+function updateOffer(text: string, months: string, laterApr: string): string {
+  const rates = rateMentions(text);
+  const range = /^\S+ to \S+%/.exec(laterApr)?.[0];
+  const edits = new Map<number, { until: number; put: string }>();
+  for (const offer of rates.filter((rate) => rate.promotional)) {
+    const sentence = sentenceAt(text, offer.start);
+    const period = /\b\d{1,2}(?=[\s-]+months?\b)/i.exec(text.slice(offer.end, sentence.end));
+    if (period) edits.set(offer.end + period.index, { until: offer.end + period.index + period[0].length, put: /\d+/.exec(months)![0] });
+    const lineStart = text.lastIndexOf("\n", offer.start - 1) + 1;
+    const lineEnd = text.indexOf("\n", offer.end);
+    for (const later of rates) {
+      if (!range || later.promotional || later.low === later.high || later.start < lineStart || (lineEnd !== -1 && later.end > lineEnd)) continue;
+      const [low, high] = range.split(" to ").map(parseFloat);
+      if (later.low !== low || later.high !== high) edits.set(later.start, { until: later.end, put: range });
+    }
+  }
+  let next = text;
+  for (const [at, { until, put }] of [...edits].sort((a, b) => b[0] - a[0])) next = next.slice(0, at) + put + next.slice(until);
+  return next;
+}
+
 /** Adds what an intro rate is missing as its own sentence. The marketer's sentences stay whole, however they're worded. */
-function completeIntroRate(text: string, body: string): string | null {
+function completeIntroRate(original: string, body: string): { copy: string; updated: boolean } | null {
   const wording = /^\S+ intro APR for (.+?), then (.+? variable APR)\. (.+)$/.exec(body);
+  if (!wording) return null;
+  const [, months, laterApr, fee] = wording;
+  const text = updateOffer(original, months, laterApr);
   const rates = rateMentions(text);
   const offers = rates.filter((rate) => rate.promotional);
-  if (!wording || offers.length === 0) return null;
-  const [, months, laterApr, fee] = wording;
+  if (offers.length === 0) return null;
   const paragraphOf = (index: number) => {
     const end = text.indexOf("\n", index);
     return { start: text.lastIndexOf("\n", index - 1) + 1, end: end === -1 ? text.length : end };
@@ -37,23 +74,31 @@ function completeIntroRate(text: string, body: string): string | null {
   }
   let next = text;
   for (const { at, until, add } of edits.sort((a, b) => b.at - a.at)) next = next.slice(0, at) + add + next.slice(until);
-  return annualFees(next).length ? next : `${next}\n\n${fee}`;
+  return { copy: annualFees(next).length ? next : `${next}\n\n${fee}`, updated: text !== original };
 }
 
 /** Puts approved wording where it belongs in the ad, and says what it did. The marketer's other words stay as they are. */
 export function addWording(copy: string, { id, body }: { id: string; body: string }): { copy: string; did: string; changed: boolean } {
-  const text = copy.trim();
+  const typed = copy.trim();
+  const wording = body.split(/(?<=[.!?])\s+/);
+  const text = updateNumbers(typed, wording);
+  const updated = text !== typed;
   const already = { copy, did: "Your copy already has this wording.", changed: false };
-  if (squash(text).includes(squash(body))) return already;
+  const done = (next: string, did: string) => ({ copy: next, did: updated ? "Updated the old numbers in your copy." : did, changed: true });
+  if (squash(text).includes(squash(body))) return updated ? done(text, "") : already;
   if (id === "card-intro") {
-    const next = completeIntroRate(text, body);
-    if (next !== null) return next === text ? already : { copy: next, did: "Added what the intro rate was missing.", changed: true };
+    const intro = completeIntroRate(text, body);
+    if (intro) {
+      if (intro.copy !== typed) return { copy: intro.copy, did: updated || intro.updated ? "Updated the old numbers in your copy." : "Added what the intro rate was missing.", changed: true };
+      const numbers = new Set(typed.match(NUMBER));
+      return (body.match(NUMBER) ?? []).every((n) => numbers.has(n)) ? already : { copy, did: `Your copy has older numbers. Today's wording is: ${body}`, changed: false };
+    }
   }
   // Someone may have typed part of it already, such as "Not all applicants will be approved."
-  const missing = body.split(/(?<=[.!?])\s+/).filter((sentence) => !squash(text).includes(squash(sentence))).join(" ");
-  if (!missing) return already;
+  const missing = wording.filter((sentence) => !squash(text).includes(squash(sentence))).join(" ");
+  if (!missing) return updated ? done(text, "") : already;
   // Readers have to see who pays for the ad before they read it.
   return id === "affiliate-disclosure"
-    ? { copy: [missing, text].filter(Boolean).join("\n\n"), did: "Added to the top of your copy.", changed: true }
-    : { copy: [text, missing].filter(Boolean).join("\n\n"), did: "Added to the end of your copy.", changed: true };
+    ? done([missing, text].filter(Boolean).join("\n\n"), "Added to the top of your copy.")
+    : done([text, missing].filter(Boolean).join("\n\n"), "Added to the end of your copy.");
 }

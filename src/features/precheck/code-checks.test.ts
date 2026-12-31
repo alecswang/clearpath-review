@@ -86,6 +86,23 @@ describe("promises and payments", () => {
   });
 });
 
+describe("harder phrasings", () => {
+  const APR = " APR 8.99% to 29.99%.";
+  it("reads origination fees and small loans", () => {
+    for (const ad of ["Personal loans from $2,000. Origination fee: 8%.", "Origination fee of just 8%.", "Consolidate your debt with a $0 origination fee personal loan.", "Origination fee: $0.", "We charge no application or origination fees.", "Personal loans as low as $1,000.", "Loans from just $1,000.", "Loans as small as $1,000.", "$1,000 to $50,000 loans."]) expect(ids(ad + APR), ad).toEqual(["ALL-RATE-SHEET"]);
+    for (const ad of ["Origination fee: 1% to 6%.", "An origination fee of just 1% to 6%.", "Personal loans as low as $2,000.", "$2,000 to $50,000 personal loans.", "Loans from just $5,000."]) expect(ids(ad + APR), ad).toEqual([]);
+  });
+  it("finds the loan amount behind a low payment", () => {
+    for (const ad of ["$10,000 over 36 months at 14.99% APR is just $250 a month.", "Get $10,000 for $250 a month. 36 month term, 14.99% APR."]) expect(ids(ad), ad).toEqual(["LOAN-TRIGGER-TERMS"]);
+  });
+  it("leaves percentages alone that aren't ClearPath's rate", () => {
+    for (const ad of ["Paying over 25% interest on your cards? Consolidate with a ClearPath loan, 8.99% to 29.99% APR.", "Borrowers love us: 94% would recommend ClearPath.", "Our borrowers save an average of 40% on interest."]) expect(ids(ad), ad).toEqual([]);
+    expect(ids("Tired of 32% interest? Move your balance: 0% intro APR for 15 months, then 19.99% to 29.99% variable APR. $0 annual fee.", { product: "card" })).toEqual([]);
+    expect(ids("Pay just 5.99% interest with ClearPath.")).toContain("ALL-RATE-SHEET");
+    expect(ids("Want 5.99% APR?")).toContain("ALL-RATE-SHEET");
+  });
+});
+
 describe("more cases testers found", () => {
   const card = { product: "card" as const };
   const mortgage = { product: "mortgage" as const };

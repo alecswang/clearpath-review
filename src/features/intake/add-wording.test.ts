@@ -34,6 +34,26 @@ describe("addWording", () => {
       expect(addWording(copy, wording("card-intro", "card")).changed, copy).toBe(false);
     }
   });
+  it("updates wording from before a rate change", () => {
+    const loan = { ...STARTING_RATES.loan, aprMin: 9.49 };
+    const card = { ...STARTING_RATES.card, aprMin: 21.24, introMonths: 12 };
+    const cases: [string, Product, typeof loan | typeof card, string][] = [
+      ["loan-example", "loan", loan, `Check your rate.\n\n${wording("loan-example", "loan").body}`],
+      ["card-terms", "card", card, `Meet the card. ${wording("card-terms", "card").body}`],
+      ["card-intro", "card", card, wording("card-intro", "card").body],
+      ["card-intro", "card", card, addWording("Get 0% APR for 12 months. Apply today.", wording("card-intro", "card")).copy],
+    ];
+    for (const [id, product, rates, ad] of cases) {
+      expect(ids(ad, product, rates).length, ad).toBeGreaterThan(0);
+      const { copy, did } = addWording(ad, wording(id, product, rates));
+      expect(did).toBe("Updated the old numbers in your copy.");
+      expect(ids(copy, product, rates), copy).toEqual([]);
+      expect(addWording(copy, wording(id, product, rates)).changed, copy).toBe(false);
+    }
+const old = addWording("0% intro APR for 15 months. Then 19.99%-29.99% variable APR. No annual fee.", wording("card-intro", "card", card));
+    expect(old.copy).toBe("0% intro APR for 12 months. Then 21.24% to 29.99% variable APR. No annual fee.");
+    expect(ids(old.copy, "card", card)).toEqual([]);
+  });
   it("adds only the sentences that are missing", () => {
     expect(addWording("Check your rate. Not all applicants will be approved.", wording("approval", "loan")).copy).toBe("Check your rate. Not all applicants will be approved.\n\nTerms apply.");
   });

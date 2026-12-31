@@ -92,7 +92,7 @@ export function NextVersionForm({ assetId, rev, nextNumber, minDate, reviewDays,
           </ol>
         </Card>
       )}
-      <PrecheckPanel result={draftCheck.result} stale={draftCheck.isStale(draft)} busy={draftCheck.busy} disclosures={disclosures} copy={copy.body} onCopy={(body) => setCopy({ ...copy, body })} />
+      <PrecheckPanel result={draftCheck.result} stale={draftCheck.isStale(draft)} busy={draftCheck.busy} disclosures={disclosures} copy={copy.body} onCopy={(body) => setCopy((now) => ({ ...now, body }))} />
       </div>
     </div>
   );

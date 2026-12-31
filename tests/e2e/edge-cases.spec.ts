@@ -371,3 +371,18 @@ test("an accepted live page is shown again when the ad goes back for review", as
   await omar.getByRole("button", { name: "Live pages" }).click();
   await expect(omar.getByText("Take the ad down.", { exact: true })).toBeVisible();
 });
+
+test("undoing approved wording keeps a file added since", async ({ browser }) => {
+  const maya = await as(browser, "Maya Chen");
+  await maya.goto("/submit");
+  await maya.getByLabel("Product").selectOption("card");
+  await maya.getByLabel("Ad text", { exact: true }).fill("Meet the ClearPath card.");
+  await maya.getByText("Approved wording").click();
+  await maya.getByRole("listitem").filter({ hasText: "Card terms line" }).getByRole("button", { name: "Add to copy" }).click();
+  await maya.getByRole("button", { name: "Upload", exact: true }).click();
+  await maya.locator('input[type="file"][accept*="image"]').setInputFiles("src/db/sample/spring-card-banner.png");
+  await expect(maya.getByText("spring-card-banner.png").first()).toBeVisible();
+  await maya.getByRole("button", { name: "Undo" }).click();
+  await expect(maya.getByLabel("Words in the ad")).toHaveValue("Meet the ClearPath card.");
+  await expect(maya.getByText("spring-card-banner.png").first()).toBeVisible();
+});

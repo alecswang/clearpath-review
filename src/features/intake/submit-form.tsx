@@ -159,7 +159,7 @@ export function SubmitForm({ userId, start, minDate, reviewDays, isAffiliate, wo
         busy={draftCheck.busy}
         disclosures={disclosures}
         copy={copy.body}
-        onCopy={(body) => setCopy({ ...copy, body })}
+        onCopy={(body) => setCopy((now) => ({ ...now, body }))}
       />
     </div>
   );

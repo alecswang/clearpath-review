@@ -10,7 +10,7 @@
   },
   "withClaude": {
     "expected": 19,
-    "found": 18,
+    "found": 19,
     "falseAlarms": 2,
     "cleanAds": 6,
     "cleanAdsFlagged": 0
@@ -78,7 +78,7 @@
       "extra": [
         {
           "rule": "ALL-NET-IMPRESSION",
-          "why": "The ad presents 9.99% as the rate for ClearPath personal loans in general, but the current rate sheet runs from 8.99% to 29.99% APR. A reader could reasonably expect to get 9.99% when many borrowers may pay much more."
+          "why": "The ad presents 9.99% as the one rate for these loans, but the current rate sheet runs from 8.99% to 29.99% APR. Many readers could wrongly expect to get 9.99%."
         }
       ]
     },
@@ -139,7 +139,7 @@
       "extra": [
         {
           "rule": "ALL-UNSUPPORTED-CLAIM",
-          "why": "This is a specific speed claim that needs evidence on file, and the request doesn't show any. If typical applications take longer, readers would be misled."
+          "why": "This is a specific speed claim that needs evidence on file, and none is shown in the request. If typical applicants take longer, the claim is misleading."
         }
       ]
     },
@@ -188,9 +188,7 @@
       "expected": [
         "ALL-NET-IMPRESSION"
       ],
-      "missed": [
-        "ALL-NET-IMPRESSION"
-      ],
+      "missed": [],
       "extra": []
     },
     {
