@@ -2,6 +2,7 @@ import { desc, eq } from "drizzle-orm";
 import Link from "next/link";
 import { db } from "@/db/client";
 import { notifications, users } from "@/db/schema";
+import { countSentBack } from "@/features/queue/queries";
 import { TourButton } from "@/features/tour/tour";
 import { describeAge } from "@/lib/dates";
 import { homePath, isReviewer, type CurrentUser } from "@/lib/session";
@@ -22,9 +23,10 @@ const SUBMIT_LINKS = [
 ];
 
 export async function TopBar({ user }: { user: CurrentUser }) {
-  const [notes, people] = await Promise.all([
+  const [notes, people, sentBack] = await Promise.all([
     db.select().from(notifications).where(eq(notifications.userId, user.id)).orderBy(desc(notifications.createdAt)).limit(20),
     db.select().from(users),
+    isReviewer(user) ? 0 : countSentBack(user),
   ]);
   return (
     <header className="sticky top-0 z-30 border-b border-line bg-surface">
@@ -33,7 +35,7 @@ export async function TopBar({ user }: { user: CurrentUser }) {
           ClearPath
         </Link>
         <div className="order-last -mx-4 w-[calc(100%+2rem)] overflow-x-auto border-t border-line px-2 sm:-mx-6 sm:w-[calc(100%+3rem)] sm:px-4 md:order-none md:mx-0 md:w-auto md:border-0 md:px-0">
-          <NavLinks links={isReviewer(user) ? REVIEW_LINKS : SUBMIT_LINKS} />
+          <NavLinks links={isReviewer(user) ? REVIEW_LINKS : SUBMIT_LINKS.map((link) => (link.href === "/assets" ? { ...link, toDo: sentBack } : link))} />
         </div>
         <div className="ml-auto flex items-center sm:gap-1">
           <TourButton />

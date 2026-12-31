@@ -76,8 +76,15 @@ export const listDecided = () => listAssets(inArray(assets.status, ["approved", 
 
 /** What a marketer or affiliate has submitted. Items that need their action come first. */
 export function listMine(user: CurrentUser) {
-  const mine = user.role === "affiliate" && user.affiliateId ? eq(assets.affiliateId, user.affiliateId) : eq(assets.submitterId, user.id);
-  return listAssets(mine, [sql`(${assets.status} = 'changes_requested') desc`, desc(assets.submittedAt)]);
+  return listAssets(ownedBy(user), [sql`(${assets.status} = 'changes_requested') desc`, desc(assets.submittedAt)]);
+}
+
+const ownedBy = (user: CurrentUser) => (user.role === "affiliate" && user.affiliateId ? eq(assets.affiliateId, user.affiliateId) : eq(assets.submitterId, user.id));
+
+/** How many of someone's ads a reviewer sent back for changes. */
+export async function countSentBack(user: CurrentUser): Promise<number> {
+  const [row] = await db.select({ n: count() }).from(assets).where(and(ownedBy(user), eq(assets.status, "changes_requested")));
+  return row.n;
 }
 
 /** The next asset for a reviewer: theirs or nobody's, soonest due first. */
