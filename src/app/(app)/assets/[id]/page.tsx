@@ -116,6 +116,7 @@ export default async function AssetPage({ params }: PageProps<"/assets/[id]">) {
         </dl>
         {asset.reopenedReason && !sentBackForPage && <p className="mt-3 rounded-md bg-medium-soft px-4 py-2.5 text-sm"><strong>Back in the queue.</strong> {asset.reopenedReason}</p>}
         {canAnswer && wrongPages > 0 && <p className="mt-3 rounded-md bg-high-soft px-4 py-2.5 text-sm"><strong>{wrongPages === 1 ? "A live page doesn't" : `${wrongPages} live pages don't`} match the copy you approved.</strong> See the Live pages tab before you decide.{sentBackForPage && ` ${asset.reopenedReason!.replace(LIVE_PAGE_REASON, "Reason given: ")}`}</p>}
+        {asset.rushReason && underReview && <p className="mt-3 rounded-md bg-medium-soft px-4 py-2.5 text-sm"><strong>Why it can&apos;t wait:</strong> {asset.rushReason}</p>}
         {version.changeNote && underReview && <p className="mt-3 rounded-md bg-accent-soft px-4 py-2.5 text-sm"><strong>What changed:</strong> {version.changeNote}</p>}
         {canAnswer && lastRequest?.note && (
           <details className="mt-3 rounded-md border border-line bg-surface px-4 py-2.5 text-sm">

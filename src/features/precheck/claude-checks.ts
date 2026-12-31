@@ -49,7 +49,7 @@ export type ClaudeAnswer = z.infer<typeof Answer>;
 
 /** Claude handles judgment rules, and also looks for reworded versions of banned phrases. */
 const claudeRules = (rules: Rule[], context: AssetContext) =>
-  applicableRules(rules, context).filter((rule) => rule.kind === "ai" || rule.checkName === "phrase_forbidden");
+  applicableRules(rules, context).filter((rule) => rule.kind === "ai" || rule.checkName === "phrase_forbidden" || rule.checkName === "preapproved_claim");
 
 export async function runClaudeChecks(input: {
   text: string;

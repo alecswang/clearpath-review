@@ -12,8 +12,8 @@ import { readTextFromFile } from "@/features/precheck/claude-checks";
 import { runCodeChecks } from "@/features/precheck/code-checks";
 import { claudePart, finishPrecheck, loadRulebook } from "@/features/precheck/service";
 import { claimClaudeCall, getVisitor } from "@/features/precheck/usage";
-import { createAsset, createNextVersion, lockAsset, reviewerIds } from "@/features/review/workflow";
-import { canView } from "@/lib/access";
+import { isRush } from "@/features/review/due-date";
+import { createAsset, createNextVersion, lockAsset, reviewerIds, reviewTimes } from "@/features/review/workflow";
 import { runAction, type ActionResult } from "@/lib/action-result";
 import { ClaudeUnavailable, claudeIsConfigured } from "@/lib/claude";
 import { fetchPageText } from "@/lib/safe-fetch";
@@ -118,10 +118,13 @@ export async function submitAsset(input: NewAssetInput): Promise<ActionResult<{ 
     const user = await requireActor(SUBMITTERS);
     const draft = valid(newAsset, input);
     await checkUploadOwner(draft.uploadId, user);
+    if (isRush(draft.launchDate, (await reviewTimes()).reviewDays)) {
+      if (!draft.rushReason) throw new UserError("Say why this ad can't wait for a normal review.");
+    } else draft.rushReason = null;
     const visitor = await getVisitor();
     const id = await db.transaction(async (tx) => {
-      const assetId = await createAsset(tx, draft, user);
-      await notify(tx, await reviewerIds(tx), `New ad to review: ${draft.title}`, `/assets/${assetId}`);
+      const { id: assetId, reviewerId } = await createAsset(tx, draft, user);
+      await notify(tx, reviewerId ? [reviewerId] : await reviewerIds(tx), `New ad to review: ${draft.title}`, `/assets/${assetId}`);
       return assetId;
     });
     after(() => finishPrecheck(id, visitor));
@@ -138,8 +141,7 @@ export async function submitNextVersion(input: z.infer<typeof resubmission>): Pr
     const next = valid(resubmission, input);
     const visitor = await getVisitor();
     await db.transaction(async (tx) => {
-      const asset = await lockAsset(tx, next.assetId, next.rev);
-      if (!canView(user, asset)) throw new UserError("That ad doesn't exist.");
+      const asset = await lockAsset(tx, next.assetId, next.rev, user);
       if (next.uploadId) {
         // The file can be a new upload, or the one already on this asset.
         const [used] = await tx.select({ id: versions.id }).from(versions).where(and(eq(versions.assetId, asset.id), eq(versions.uploadId, next.uploadId))).limit(1);
@@ -159,8 +161,14 @@ export async function importAssets(input: NewAssetInput[]): Promise<ActionResult
     const user = await requireActor(SUBMITTERS);
     const rows = valid(z.array(newAsset).min(1, "There are no rows to import.").max(MAX_ROWS), input).map((row) => ({ ...row, uploadId: null, sourceUrl: null }));
     await db.transaction(async (tx) => {
-      for (const row of rows) await createAsset(tx, row, user, { imported: true });
-      await notify(tx, await reviewerIds(tx), `${user.name} imported ${plural(rows.length, "ad")}`, "/queue");
+      const given = new Map<string | null, number>();
+      for (const row of rows) {
+        const { reviewerId } = await createAsset(tx, row, user, { imported: true });
+        given.set(reviewerId, (given.get(reviewerId) ?? 0) + 1);
+      }
+      for (const [reviewerId, n] of given) {
+        await notify(tx, reviewerId ? [reviewerId] : await reviewerIds(tx), `${user.name} imported ${plural(n, "ad")}${reviewerId ? " for you to review" : ""}`, reviewerId ? "/queue?reviewer=mine" : "/queue");
+      }
     });
     revalidatePath("/", "layout");
     return { count: rows.length };

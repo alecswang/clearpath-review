@@ -48,6 +48,9 @@ const phraseForbidden: Check = ({ text, rule }) => {
     .map((span) => ({ span, explanation: `The ad says "${span.quote}". ${rule.description}` }));
 };
 
+/** A prescreened offer goes to people whose credit was already looked at, so it may say this. */
+const preapprovedClaim: Check = (input) => (input.context.audience === "prescreened" ? [] : phraseForbidden(input));
+
 const phrasesRequired: Check = ({ text, rule }) => {
   const missing = (rule.params.phrases ?? []).filter((phrase) => findPhrase(text, phrase).length === 0);
   return missing.length ? [{ span: null, explanation: `Missing from the ad: ${list(missing)}.` }] : [];
@@ -74,7 +77,7 @@ const prescreenNotice: Check = ({ text }) => {
 };
 
 const AFFILIATE_DISCLOSURE =
-  /\b(?:earn|receive|get|paid|pays?)\b[^.!?\n]{0,40}\b(?:commissions?|compensation|fee)\b|\bcompensat(?:ed|ion)\b|\bpays?\s+us\b|\bpaid (?:partner(?:ship)?|promotion|advertisement)\b|\bsponsored\b|\badvertiser disclosure\b|(?:^|\s)#(?:ad|sponsored)\b|\baffiliate (?:links?|partner|commission)\b/i;
+  /\b(?:earn|receive|get|paid|pays?)\b[^.!?\n]{0,40}\b(?:commissions?|compensation|fee)\b|\bcompensat(?:ed|ion)\b|\bpays?\s+(?:us|me)\b|\b(?:we|i)(?:['\u2019](?:re|m)|\s+(?:may|can|might|get|are|am|be))+\s+paid\b(?!\s+(?:off|back|down))|\bpaid (?:partner(?:ship)?|promotion|advertisement)\b|\bsponsored\b|\badvertiser disclosure\b|(?:^|\s)#(?:ad|sponsored)\b|\baffiliate (?:links?|partner|commission)\b/i;
 
 const affiliateDisclosure: Check = ({ text }) =>
   AFFILIATE_DISCLOSURE.test(text)
@@ -153,7 +156,7 @@ const introRate: Check = ({ text }) => {
 };
 
 const deferredInterest: Check = ({ text, rates: sheet }) => {
-  const pattern = /\b(?:no interest|interest[\s-]free|same as cash|deferred interest)\b[^.!?\n]*/gi;
+  const pattern = /\b(?:(?:no|zero) interest|interest[\s-]free|same as cash|deferred interest)\b[^.!?\n]*/gi;
   return [...text.matchAll(pattern)].flatMap((m): Hit[] => {
     const span: Span = { start: m.index, end: m.index + m[0].length, quote: m[0].trim() };
     const period = /\b\d{1,2}[\s-]+months?\b|\buntil\b|\bfor\b/i.exec(m[0]);
@@ -161,7 +164,7 @@ const deferredInterest: Check = ({ text, rates: sheet }) => {
     // A 0% intro APR isn't deferred interest, so "if paid in full" would describe it wrongly.
     if (sheet.introApr === 0 && /\bintro(?:ductory)?\b/i.test(text) && !/paid in full|deferred|same as cash/i.test(text)) {
       if (rateMentions(text).some((rate) => rate.kind === "apr" && !rate.promotional)) return [];
-      return [{ span, explanation: "The ad promises no interest for a period, but doesn't say what APR applies afterward.", suggestion: `Write it as "0% intro APR for ${sheet.introMonths} months, then ${pct(sheet.aprMin)} to ${pct(sheet.aprMax)} variable APR."` }];
+      return [{ span, explanation: "The ad promises no interest for a period, but doesn't say what APR applies afterward.", suggestion: `Write it as "0% intro APR for ${sheet.introMonths} months, then ${pct(sheet.aprMin)} to ${pct(sheet.aprMax)} variable APR. ${usd(sheet.annualFee ?? 0)} annual fee."` }];
     }
     const missing: string[] = [];
     const paidInFull = /if (?:it's |it is )?paid in full/i.exec(m[0]);
@@ -248,6 +251,13 @@ const rateSheetMatch: Check = ({ text, rates: sheet, context }) => {
       hits.push({ span: { start: m.index, end: m.index + m[0].length, quote: m[0] }, explanation: `ClearPath charges ${pct(sheet.aprMin)} to ${pct(sheet.aprMax)} APR on this product, so the ad can't say "${m[0]}".` });
     }
   }
+  if (context.product === "card" && !/\bintro(?:ductory)?\b/i.test(text)) {
+    for (const m of text.matchAll(/\b(?:interest[\s-]free|(?:no|zero) interest(?!\s+rates?))\b/gi)) {
+      // An offer with an end date is checked as deferred interest. Paying in full each month really is free of interest.
+      if (/\b\d{1,2}[\s-]+months?\b|\buntil\b|\bin full\b/i.test(sentenceAt(text, m.index).quote)) continue;
+      hits.push({ span: { start: m.index, end: m.index + m[0].length, quote: m[0] }, explanation: `Cards charge ${pct(sheet.aprMin)} to ${pct(sheet.aprMax)} APR after any intro period, so the ad can't say "${m[0]}" without an end date.` });
+    }
+  }
   if (sheet.annualFee !== undefined && context.product === "card") {
     for (const fee of annualFees(text)) {
       if (fee.value !== sheet.annualFee) hits.push({ span: fee, explanation: `The annual fee is ${usd(sheet.annualFee)}, not ${usd(fee.value)}.` });
@@ -267,6 +277,7 @@ const rateSheetMatch: Check = ({ text, rates: sheet, context }) => {
 const CHECKS: Record<string, Check> = {
   phrase_forbidden: phraseForbidden,
   phrases_required: phrasesRequired,
+  preapproved_claim: preapprovedClaim,
   hidden_instruction: hiddenInstruction,
   prescreen_notice: prescreenNotice,
   affiliate_disclosure: affiliateDisclosure,

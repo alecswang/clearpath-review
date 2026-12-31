@@ -47,6 +47,8 @@ export const users = pgTable("users", {
   title: text("title").notNull(),
   role: text("role").$type<Role>().notNull(),
   affiliateId: text("affiliate_id").references(() => affiliates.id),
+  /** Reviewers only. New ads aren't assigned to someone who is away. */
+  takesAds: boolean("takes_ads").notNull().default(true),
 });
 
 export const uploads = pgTable("uploads", {
@@ -75,6 +77,8 @@ export const assets = pgTable(
     launchDate: date("launch_date", { mode: "string" }),
     /** A one-time ad is finished after its launch date. An ongoing ad needs an end date and another review. */
     duration: text("duration").$type<Duration>().notNull().default("ongoing"),
+    /** Why the ad can't wait for a normal review. Asked only when the launch is close. */
+    rushReason: text("rush_reason"),
     dueAt: at("due_at"),
     currentVersion: integer("current_version").notNull().default(1),
     approvedVersion: integer("approved_version"),
@@ -233,11 +237,15 @@ export const rateSheets = pgTable(
   (t) => [uniqueIndex("rate_sheets_product_version_idx").on(t.product, t.version)],
 );
 
-/** Single row of counters that say which rules and rates a pre-check used. */
+/** Single row: which rules and rates are in force, and how long reviews may take. */
 export const settings = pgTable("settings", {
   id: integer("id").primaryKey().default(1),
   rulebookVersion: integer("rulebook_version").notNull().default(1),
   rateSheetVersion: integer("rate_sheet_version").notNull().default(1),
+  /** See ReviewTimes. */
+  reviewDays: integer("review_days").notNull().default(3),
+  reopenedDays: integer("reopened_days").notNull().default(1),
+  shortestHours: integer("shortest_hours").notNull().default(4),
 });
 
 export const placements = pgTable(

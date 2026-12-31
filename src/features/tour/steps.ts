@@ -58,7 +58,7 @@ export const STEPS: Step[] = [
     todo: "Click \"Submit for review\".", light: () => [tour("submit")], done: () => assetOnScreen() !== null, keepsAsset: true,
   },
 
-  { part: 1, back: 5, title: "Now you're Dana, a reviewer", text: "The ad is waiting in your queue.", next: "Open the queue" },
+  { part: 1, back: 5, title: "Now you're Dana, a reviewer", text: "The ad is waiting in the queue.", next: "Open the queue" },
   {
     part: 1, open: { as: "dana", href: "/queue" }, title: "Pick the next ad", text: "The soonest deadline comes first. The score shows how risky each ad is.",
     todo: "Click the ad's name to open it.", light: (id) => [`[data-tour-row="${id}"]`, "[data-tour-row]"], press: () => "a",

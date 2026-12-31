@@ -13,12 +13,12 @@ import { queuePlace } from "@/features/queue/queue-place";
 import { assignAsset, sendBackToQueue, withdrawAsset } from "./actions";
 
 /** Shows how many assets each reviewer has waiting, so work can go to whoever has room. */
-export function ReviewerPicker({ assetId, reviewerId, reviewers, userId }: { assetId: string; reviewerId: string | null; reviewers: { id: string; name: string; waiting: number }[]; userId: string }) {
+export function ReviewerPicker({ assetId, reviewerId, reviewers, userId }: { assetId: string; reviewerId: string | null; reviewers: { id: string; name: string; waiting: number; takesAds: boolean }[]; userId: string }) {
   const { busy, run } = useAction();
   return (
     <Select aria-label="Reviewer" value={reviewerId ?? ""} disabled={busy} onChange={(e) => { const next = e.target.value || null; run(() => assignAsset(assetId, next), () => toast.success(next ? "Reviewer changed." : "Reviewer removed.")); }} className="mt-1 h-8 w-auto text-sm sm:text-sm">
       <option value="">Unassigned</option>
-      {reviewers.map((r) => <option key={r.id} value={r.id}>{r.id === userId ? "You" : r.name} ({r.waiting} waiting)</option>)}
+      {reviewers.map((r) => <option key={r.id} value={r.id}>{r.id === userId ? "You" : r.name} ({r.takesAds ? `${r.waiting} waiting` : "not taking new ads"})</option>)}
     </Select>
   );
 }

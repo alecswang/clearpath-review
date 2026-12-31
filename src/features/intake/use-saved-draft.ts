@@ -27,6 +27,16 @@ export function useSavedDraft<T>({ name, draft, worthSaving, restore, clear }: {
     }
   }, [key]);
 
+  // Starting the tour on a half-filled form puts it aside. It comes back after the tour.
+  useEffect(() => {
+    let running = progress.read() !== null;
+    return progress.subscribe(() => {
+      const now = progress.read() !== null;
+      if (now && !running) latest.current.clear();
+      running = now;
+    });
+  }, []);
+
   const text = worthSaving ? JSON.stringify(draft) : null;
   const first = useRef(true);
   useEffect(() => {

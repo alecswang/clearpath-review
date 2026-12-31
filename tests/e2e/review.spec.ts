@@ -167,3 +167,88 @@ test("the submitter says how long an ad runs, and the reviewer can change it bef
   await maya.goto(path);
   await expect(maya.getByText("OK to use until", { exact: true })).toBeVisible();
 });
+
+test("new ads go to whoever has the fewest waiting, and move on when someone is away", async ({ browser }) => {
+  const priya = await as(browser, "Priya Shah");
+  const maya = await as(browser, "Maya Chen");
+  const settings = "/rules?tab=reviews";
+  const waiting = async (name: string) => Number(/(\d+) waiting/.exec(await priya.locator("li").filter({ hasText: name }).innerText())![1]);
+  await priya.goto(settings);
+  const before = { dana: await waiting("Dana Brooks"), luis: await waiting("Luis Romero") };
+  await submitAd(maya, "Fair share email", "Check your rate today. Not all applicants will be approved.");
+  await priya.reload();
+  const [fewest, other] = before.dana <= before.luis ? ["Dana Brooks", "Luis Romero"] : ["Luis Romero", "Dana Brooks"];
+  expect(await waiting(fewest)).toBe(Math.min(before.dana, before.luis) + 1);
+  expect(await waiting(other)).toBe(Math.max(before.dana, before.luis));
+
+  // Luis goes away. Dana gets everything, and nothing goes to the lead.
+  const all = before.dana + before.luis + 1;
+  await priya.getByLabel("Luis Romero").click();
+  await expect(priya.getByText("Luis Romero won't get new ads.", { exact: false })).toBeVisible();
+  await priya.reload();
+  expect([await waiting("Dana Brooks"), await waiting("Luis Romero"), await waiting("Priya Shah")]).toEqual([all, 0, 0]);
+  await priya.getByLabel("Luis Romero").click();
+  await expect(priya.getByText("Luis Romero gets new ads again.")).toBeVisible();
+
+  // Dana can only change themselves.
+  const dana = await as(browser, "Dana Brooks");
+  await dana.goto(settings);
+  await expect(dana.getByLabel("Luis Romero")).toBeDisabled();
+  await expect(dana.getByLabel("Dana Brooks")).toBeEnabled();
+  await expect(dana.getByRole("button", { name: "Save times" })).toBeHidden();
+});
+
+test("a close launch needs a reason, and the lead decides what counts as close", async ({ browser }) => {
+  const maya = await as(browser, "Maya Chen");
+  const reason = maya.getByLabel("Why can't it wait?");
+  const inDays = (days: number) => new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10);
+  await maya.goto("/submit");
+  await maya.getByLabel("Name").fill("Storm help email");
+  await maya.getByLabel("Product").selectOption("loan");
+  await maya.getByLabel("Where it runs").selectOption("email");
+  await maya.getByLabel("Launch date").fill(inDays(12));
+  await expect(reason).toBeHidden();
+  await maya.getByLabel("Launch date").fill(inDays(2));
+  await fillWhenReady(maya, "Check your rate today. Not all applicants will be approved.");
+  await maya.getByRole("button", { name: "Submit for review" }).click();
+  await expect(maya.getByText("Say why it can't wait.")).toBeVisible();
+  await reason.fill("The storm hits on Friday.");
+  await maya.getByRole("button", { name: "Submit for review" }).click();
+  await maya.waitForURL(/\/assets\/CP-\d+/);
+  const dana = await as(browser, "Dana Brooks");
+  await dana.goto(new URL(maya.url()).pathname);
+  await expect(dana.getByText("The storm hits on Friday.")).toBeVisible();
+
+  const priya = await as(browser, "Priya Shah");
+  await priya.goto("/rules?tab=reviews");
+  await priya.getByLabel("Normal review").fill("20");
+  await priya.getByRole("button", { name: "Save times" }).click();
+  await expect(priya.getByText("Saved. New ads use these times.")).toBeVisible();
+  await maya.goto("/submit");
+  await maya.getByRole("button", { name: "Start over" }).click({ timeout: 1500 }).catch(() => {});
+  await maya.getByLabel("Launch date").fill(inDays(12));
+  await expect(maya.getByText("20 business days", { exact: false })).toBeVisible();
+  await priya.getByLabel("Normal review").fill("3");
+  await priya.getByRole("button", { name: "Save times" }).click();
+  await expect(priya.getByRole("button", { name: "Save times" })).toBeDisabled();
+});
+
+test("findings a reviewer never sent stay hidden when the ad is withdrawn", async ({ browser }) => {
+  const nina = await as(browser, "Nina Patel");
+  const dana = await as(browser, "Dana Brooks");
+  await dana.goto("/queue?show=decided");
+  await dana.getByRole("link", { name: "LoanScout personal loan guide" }).click();
+  await dana.getByRole("button", { name: "Send back to the queue" }).click();
+  await dana.getByLabel("Reason").fill("Second look needed.");
+  await dana.getByRole("button", { name: "Send back", exact: true }).click();
+  await dana.getByRole("button", { name: "Add a finding" }).click();
+  await dana.getByLabel("Rule", { exact: true }).selectOption({ index: 1 });
+  await dana.getByLabel("What's wrong").fill("Secret note for the draft.");
+  await dana.getByRole("dialog").getByRole("button", { name: /Add/ }).click();
+  await expect(dana.getByText("Secret note for the draft.")).toBeVisible();
+  await nina.goto(new URL(dana.url()).pathname);
+  await nina.getByRole("button", { name: "Withdraw" }).click();
+  await nina.getByRole("dialog").getByRole("button", { name: "Withdraw" }).click();
+  await expect(nina.getByText("Withdrawn", { exact: true }).first()).toBeVisible();
+  await expect(nina.getByText("Secret note for the draft.")).toBeHidden();
+});

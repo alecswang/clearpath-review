@@ -4,12 +4,12 @@
 
 ClearPath sells personal loans, credit cards and mortgage prequalification. A compliance reviewer has to approve every ad before it runs, including ads that affiliates publish. An affiliate is an outside website that ClearPath pays for each customer it sends.
 
-Reviews happen in Excel and email today, and the backlog holds back growth. The brief doesn't say where the time goes, so these are my assumptions:
+Reviews happen in Excel and email today, and the backlog holds back growth. I haven't watched the team work, so these are my assumptions about where the time goes:
 
 | Cause | What it costs | What the app does |
 |---|---|---|
 | Ads arrive with obvious problems | A full review round to say "add the APR" | Marketers run the pre-check before they submit |
-| Nobody knows what to review next | Urgent and risky ads wait behind easy ones | The queue sorts by due date and shows a risk score with its reasons |
+| Nobody knows what to review next | Urgent and risky ads wait behind easy ones | Each ad gets a reviewer when it arrives. The queue sorts by due date and shows a risk score with its reasons |
 | Reviewers look up rules and rates by hand | Minutes on every ad | Each finding shows the words, the rule, the source and a fix |
 | Feedback goes back and forth by email | Extra versions, lost context | The change request writes itself from confirmed findings, and version 2 shows what was fixed |
 | Small edits need a full round | Days of waiting for one sentence | A reviewer can edit the ad and approve it |

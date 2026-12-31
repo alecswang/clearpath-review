@@ -4,7 +4,7 @@
 
 1. **A person makes every decision.** The pre-check finds problems. It never approves or rejects.
 2. **The app says what it doesn't know.** If Claude is down, the ad says "Code checks only". It never looks clean by accident.
-3. **Six screens and no more.** A new idea has to fit an existing screen, or it goes in the list at the end.
+3. **Few screens.** A new idea has to fit an existing screen, or it goes in the list at the end.
 
 ## What I built and why
 
@@ -18,7 +18,8 @@
 | One time or ongoing | A one-time email is finished after it goes out, so nobody reviews it again. An ongoing ad gets a last day it's OK to use, then comes back for review |
 | Approval of an exact version | See below |
 | Edit and approve | One missing sentence shouldn't cost three days. The edit becomes a new version, and the code checks run on it before it's approved. Claude doesn't read it again, because a reviewer just did |
-| Handing work over | Anyone who reviews can assign an ad to someone else, and sees how many each person has waiting. Nothing gets stuck when a reviewer is away |
+| Assigning ads | A shared queue lets people skip the hard ads. Each new ad goes to the reviewer with the fewest waiting, and anyone who reviews can hand it to someone else. When a reviewer is away, one switch moves their ads to the others. An ad due within a day can go to any reviewer who has finished their own |
+| A reason for a rush | An urgency setting would end up as "urgent" on everything. The launch date already sets the due date, so the app only asks why when a normal review won't fit |
 | Starting from an approved ad | Most new ads are small changes to old ones. The new ad still gets its own review |
 | Who gets sent back most | One conversation with a marketer or affiliate can save many review rounds |
 | Affiliate page scan | An approval means little if the live page says something else. Hidden words don't count as shown |
@@ -34,11 +35,11 @@ The app can't stop someone from publishing an ad that was never submitted, and i
 
 ## Choices someone could disagree with
 
-- **High-severity findings block approval.** The reviewer has to dismiss each one with a reason, or have the ad fixed. It's slower on purpose.
+- **High-severity findings block approval,** and so does any finding a reviewer has confirmed. Each one has to be fixed, or dismissed with a reason. It's slower on purpose.
 - **Nobody approves their own ad.** That includes the lead.
 - **Dismissing a finding needs a reason. Confirming one doesn't.** Dismissing is the riskier choice, and the reasons show which rules need work.
 - **Rejected is final.** A marketer can submit a new ad. "Request changes" is there for everything fixable.
-- **Reviews are due in three business days,** or the day before launch if that's sooner. An ad that lost its approval is due in one, because it may still be running. I picked that number, and ClearPath should set its own.
+- **Reviews are due in three business days,** or the day before launch if that's sooner. An ad that lost its approval is due in one, because it may still be running. I picked those numbers, and the compliance lead can change them in the app.
 
 ## What I left out
 
@@ -48,4 +49,4 @@ The app can't stop someone from publishing an ad that was never submitted, and i
 - **Blocking publication** in the email and ad tools. I'd build this next, because it closes the biggest gap above.
 - **Learning from dismissals.** The Dashboard shows them, and a person changes the rule.
 
-I read several public takes on this same problem for feature ideas. The code, text and sample data here are original.
+I looked at other public projects for feature ideas. The code, text and sample data here are original.

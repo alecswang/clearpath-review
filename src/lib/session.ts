@@ -14,7 +14,7 @@ const COOKIE = "clearpath_user";
 function secret(): Uint8Array {
   const value = process.env.SESSION_SECRET;
   if (!value && process.env.VERCEL) throw new Error("SESSION_SECRET is not set.");
-  return new TextEncoder().encode(value ?? "local-development-only");
+  return new TextEncoder().encode(value || "local-development-only");
 }
 
 export interface CurrentUser {
@@ -57,7 +57,6 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
 });
 
 export const isReviewer = (user: { role: Role }) => user.role === "reviewer" || user.role === "lead";
-export const isSubmitter = (user: { role: Role }) => user.role === "marketer" || user.role === "affiliate";
 const HOME: Record<Role, string> = { marketer: "/submit", affiliate: "/submit", reviewer: "/queue", lead: "/dashboard" };
 /** The page each role starts on, and where the logo goes. */
 export const homePath = (user: { role: Role }) => HOME[user.role];

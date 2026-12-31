@@ -10,8 +10,8 @@ export const SYSTEM: Actor = { id: null, name: "ClearPath Review" };
 
 export type EventType =
   | "submitted" | "imported" | "resubmitted" | "withdrawn" | "claimed" | "released" | "assigned" | "commented" | "finding_confirmed" | "finding_dismissed"
-  | "finding_reopened" | "finding_added" | "approved" | "changes_requested" | "rejected" | "reopened" | "expiry_changed"
-  | "placement_added" | "placement_removed" | "scanned" | "issue_opened" | "issue_resolved" | "rule_added" | "rule_changed" | "rates_changed";
+  | "finding_reopened" | "finding_added" | "approved" | "changes_requested" | "rejected" | "reopened"
+  | "placement_added" | "placement_removed" | "issue_opened" | "issue_resolved" | "rule_added" | "rule_changed" | "rates_changed" | "review_times_changed" | "reviewer_available" | "reviewer_away";
 
 /** Adds a line to the audit trail. Always called inside the transaction that makes the change. */
 export async function record(

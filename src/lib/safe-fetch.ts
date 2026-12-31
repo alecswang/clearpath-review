@@ -25,17 +25,17 @@ export function parsePublicUrl(value: string): URL {
   try {
     const typed = value.trim();
     // People often type example.com/offer without the start.
-    url = new URL(/^[a-z][a-z\d+.-]*:/i.test(typed) ? typed : `https://${typed}`);
+    url = new URL(/^[a-z][a-z\d+.-]*:(?!\d)/i.test(typed) ? typed : `https://${typed}`);
   } catch {
     throw new UserError("Enter a full web address, such as https://example.com/offer.");
   }
   if (url.protocol !== "https:" && url.protocol !== "http:") throw new UserError("The address must start with http or https.");
   if (url.username || url.password) throw new UserError("The address can't include a username or password.");
-  if (url.port) throw new UserError("The address can't include a port number.");
   const host = url.hostname.replace(/^\[|\]$/g, "");
   if (ipaddr.isValid(host) ? !isPublicAddress(host) : !host.includes(".") || /\.(local|internal|localhost)$/i.test(host)) {
     throw new UserError("That address isn't a public web page.");
   }
+  if (url.port) throw new UserError("The address can't include a port number.");
   return url;
 }
 

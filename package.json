@@ -10,7 +10,7 @@
     "typecheck": "next typegen && tsc --noEmit",
     "test": "vitest run",
     "test:e2e": "playwright test",
-    "db:up": "docker run -d --name clearpath-db -e POSTGRES_PASSWORD=clearpath -e POSTGRES_USER=clearpath -e POSTGRES_DB=clearpath -p 127.0.0.1:54329:5432 postgres:17-alpine",
+    "db:up": "docker run -d --name clearpath-db -e POSTGRES_PASSWORD=clearpath -e POSTGRES_USER=clearpath -e POSTGRES_DB=clearpath -p 127.0.0.1:54329:5432 postgres:17-alpine && until docker exec clearpath-db pg_isready -h 127.0.0.1 -U clearpath; do sleep 1; done",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "tsx src/db/migrate.ts",
     "db:seed": "tsx --conditions=react-server src/db/seed.ts",

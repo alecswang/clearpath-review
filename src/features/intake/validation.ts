@@ -19,6 +19,7 @@ export const assetDetails = z.object({
     .string()
     .refine((v) => /^\d{4}-\d{2}-\d{2}$/.test(v) && isRealDate(v), "Choose a launch date.")
     .refine((v) => !/^\d{4}-\d{2}-\d{2}$/.test(v) || daysUntil(v) >= 0, "The launch date is in the past."),
+  rushReason: z.string().trim().max(300, "Keep the reason under 300 characters.").nullable(),
 });
 
 export const assetCopy = z.object({

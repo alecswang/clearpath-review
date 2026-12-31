@@ -47,7 +47,10 @@
         "100% approval",
         "instant approval for everyone",
         "you're already approved",
-        "you are already approved"
+        "you are already approved",
+        "approval is 100% guaranteed",
+        "100% guaranteed approval",
+        "approval 100% guaranteed"
       ]
     },
     "severity": "high",
@@ -55,6 +58,38 @@
     "citation": "UDAAP, 12 U.S.C. 5531 and 5536",
     "citationUrl": "https://www.law.cornell.edu/uscode/text/12/5531",
     "suggestion": "Say \"Check if you prequalify\" and add \"Not all applicants will be approved.\"",
+    "wordingId": null,
+    "enabled": true
+  },
+  {
+    "id": "ALL-PREAPPROVED",
+    "title": "Only a prescreened offer says \"pre-approved\"",
+    "problem": "Says the reader is pre-approved",
+    "description": "Nobody has reviewed this reader's credit yet, so the ad can't say they're approved. A prescreened offer can.",
+    "products": [
+      "loan",
+      "card"
+    ],
+    "scope": "all",
+    "kind": "code",
+    "checkName": "preapproved_claim",
+    "params": {
+      "phrases": [
+        "you're pre-approved",
+        "you're preapproved",
+        "you are pre-approved",
+        "you are preapproved",
+        "you've been pre-approved",
+        "you've been preapproved",
+        "you have been pre-approved",
+        "you have been preapproved"
+      ]
+    },
+    "severity": "high",
+    "basis": "law",
+    "citation": "UDAAP, 12 U.S.C. 5531 and 5536",
+    "citationUrl": "https://www.law.cornell.edu/uscode/text/12/5531",
+    "suggestion": "Say \"See if you prequalify\" and add \"Not all applicants will be approved.\"",
     "wordingId": null,
     "enabled": true
   },
@@ -154,7 +189,7 @@
     "basis": "law",
     "citation": "FTC Policy Statement on Advertising Substantiation",
     "citationUrl": "https://www.ftc.gov/legal-library/browse/ftc-policy-statement-regarding-advertising-substantiation",
-    "suggestion": "State a fact you can prove, such as the current rate range.",
+    "suggestion": "Say something you can prove instead. The approved wording has today's rates.",
     "wordingId": null,
     "enabled": true
   },

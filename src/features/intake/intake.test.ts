@@ -7,7 +7,7 @@ const soon = toDateString(addDays(new Date(), 10));
 const header = "title,product,channel,audience,launch_date,copy";
 
 describe("newAsset", () => {
-  const valid = { title: "Spring email", product: "loan", channel: "email", audience: "general", launchDate: soon, duration: "once", body: "Check your rate today.", sourceUrl: null, uploadId: null };
+  const valid = { title: "Spring email", product: "loan", channel: "email", audience: "general", launchDate: soon, rushReason: null, duration: "once", body: "Check your rate today.", sourceUrl: null, uploadId: null };
   it("accepts a complete asset", () => expect(newAsset.safeParse(valid).success).toBe(true));
   it("refuses impossible and past dates", () => {
     expect(newAsset.safeParse({ ...valid, launchDate: "2027-02-30" }).success).toBe(false);

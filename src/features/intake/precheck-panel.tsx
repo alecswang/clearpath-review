@@ -14,7 +14,7 @@ export function PrecheckPanel({ result, stale, busy, disclosures, onInsert }: {
   stale: boolean;
   busy: boolean;
   disclosures: { id: string; title: string; useWhen: string; body: string }[];
-  onInsert: (text: string) => void;
+  onInsert: (wording: { id: string; body: string }) => void;
 }) {
   const top = useRef<HTMLDivElement>(null);
   // On a phone the results sit below the form, so finishing a check would look like nothing happened.
@@ -64,7 +64,7 @@ export function PrecheckPanel({ result, stale, busy, disclosures, onInsert }: {
                 <li key={d.id} className="px-4 py-3 text-sm">
                   <div className="flex items-start justify-between gap-3">
                     <div><p className="font-semibold">{d.title}</p><p className="text-[0.8125rem] text-muted">{d.useWhen}</p></div>
-                    <Button size="small" onClick={() => onInsert(d.body)}>Add to copy</Button>
+                    <Button size="small" onClick={() => onInsert(d)}>Add to copy</Button>
                   </div>
                   <p className="mt-1.5 font-copy">{d.body}</p>
                 </li>

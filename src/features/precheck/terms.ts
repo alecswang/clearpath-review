@@ -23,7 +23,7 @@ const NOT_A_RATE_AFTER =
   /^\s*(?:unlimited\s+)?(?:cash\s?back|back\b|rewards?|off\b|of\b|down\b|loan.to.value|ltv|savings|bonus|more\b|less\b|approval|acceptance|satisfaction|free\b|(?:[\w-]+\s+){0,3}(?:discount|reduction)\b|(?:(?!APRs?\b|annual percentage|no\b|with\b|and\b|plus\b|or\b)\w+\s+){0,3}fees?\b)/i;
 const APR_NEXT = /^\s*(?:APRs?\b|annual percentage)/i;
 const FEE_BEFORE = /\bfees?\s*(?:range\s+|ranging\s+)?(?:of|is|are|:|from|between|up to)?\s*$/i;
-const NOT_A_RATE_BEFORE = /(?:cash\s?back|savings?|save|discount|earn|down payment)\s*(?:of|is|are|:|from|up to)?\s*$|\bby\s+(?:up to\s+|as much as\s+)?$/i;
+const NOT_A_RATE_BEFORE = /(?:cash\s?back|savings?|save|discount|earn|down payments?)\s*(?:of|is|are|:|from|up to|as low as|as little as|starting at|start at)?\s*$|\bby\s+(?:up to\s+|as much as\s+)?$/i;
 const RATE_WORDS = /\b(?:interest|rates?|fixed|variable|as low as|starting at|starts at|borrow|from\s+(?:only\s+|just\s+)?\d)/i;
 
 export function rateMentions(text: string): RateMention[] {
@@ -95,11 +95,16 @@ export function repaymentPeriods(text: string): TermMention[] {
     new RegExp(String.raw`\b(?:terms?|repay(?:ment)?|pay (?:it )?(?:back|off))\b[^.!?\n]{0,30}?(\d{1,3})(?:\s?(?:-|\u2013|to)\s?(\d{1,3}))?[\s-]?${unit}`, "gi"),
     new RegExp(String.raw`\b(\d{1,3})(?:\s?(?:-|\u2013|to)\s?(\d{1,3}))?[\s-]?${unit}[\s-]+(?:repayment\s+|fixed\s+|loan\s+)?(?:terms?|loans?|mortgages?|repayment|fixed)\b`, "gi"),
   ];
+  // "84 months to repay"
+  patterns.push(/\b(\d{1,3})(?:\s?(?:-|\u2013|to)\s?(\d{1,3}))?[\s-]?(months?|mos?\b|years?|yrs?\b)\s+to\s+(?:repay|pay)\b/gi);
+  // "borrow $10,000 for 36 months"
+  patterns.push(/\bfor\s+(\d{1,3})(?:\s?(?:-|\u2013|to)\s?(\d{1,3}))?[\s-]?(months?|mos?\b)/gi);
   patterns.push(/(?<!\bfor\s)\bover\s+(\d{1,3})(?:\s?(?:-|\u2013|to)\s?(\d{1,3}))?[\s-]?(months?|mos?\b)/gi);
   const found: TermMention[] = [];
   for (const pattern of patterns) {
     for (const m of text.matchAll(pattern)) {
       if (/^over/i.test(m[0]) && !/\b(?:loans?|borrow|repay\w*|pay\w*|spread|financ\w+|terms?|installments?)\b/i.test(sentenceAt(text, m.index).quote)) continue;
+      if (/^for/i.test(m[0]) && !/\b(?:borrow|repay\w*|spread|APR|interest|loan (?:of|for|at))\b|\bpay (?:back|off|it)\b/i.test(sentenceAt(text, m.index).quote)) continue;
       const factor = /^y/i.test(m[3]) ? 12 : 1;
       const low = Number(m[1]) * factor;
       const start = m.index;
@@ -120,7 +125,7 @@ export function repaymentPeriods(text: string): TermMention[] {
 
 /** "3% down", "$5,000 down payment" */
 export function downPayments(text: string): Span[] {
-  return collect(text, new RegExp(String.raw`(?:\d{1,2}(?:\.\d+)?\s?%|${MONEY})\s+down\b(?:\s?payment)?|down\s?payments?\s+(?:of|from|as low as)\s+(?:\d{1,2}(?:\.\d+)?\s?%|${MONEY})`, "gi"));
+  return collect(text, new RegExp(String.raw`(?:\d{1,2}(?:\.\d+)?\s?(?:%|percent)|${MONEY})\s+down\b(?:\s?payment)?|down\s?payments?\s+(?:of|from|as low as|as little as|starting at)\s+(?:\d{1,2}(?:\.\d+)?\s?(?:%|percent)|${MONEY})`, "gi"));
 }
 
 /** "$400 in interest", "finance charge of $1,200" */
@@ -139,7 +144,7 @@ const dollars = (digits: string, unit?: string) => Number(digits.replace(/,/g, "
 
 /** The largest amount an ad says people can borrow, such as "loans up to $50,000". */
 export function maxLoanAmounts(text: string): AmountMention[] {
-  const pattern = /\b(?:up to|as much as|to|borrow|loans? of|(?:borrow|loans?) (?:from|as little as|starting at))\s+\$\s?(\d[\d,]*(?:\.\d+)?)\s?(k\b|thousand\b|mm?\b|million\b)?/gi;
+  const pattern = /\b(?:up to|as much as|to|borrow|get|access|receive|loans? of|(?:borrow|loans?) (?:from|as little as|starting at))\s+\$\s?(\d[\d,]*(?:\.\d+)?)\s?(k\b|thousand\b|mm?\b|million\b)?/gi;
   return [...text.matchAll(pattern)]
     .filter((m) => /\b(?:loans?|borrow|funding|mortgages?|financing)\b/i.test(sentenceAt(text, m.index).quote))
     .filter((m) => !/^\s*(?:in\s+)?(?:cash\s?back|bonus|savings?|(?:a|per|each|every)\s+(?:month|mo\b|week)|\/\s?mo|monthly|fees?\b)/i.test(text.slice(m.index + m[0].length, m.index + m[0].length + 20)))
@@ -161,10 +166,10 @@ export interface FeeRange extends Span {
   high: number;
 }
 
-/** "no origination fee", "1% to 6% origination fee", "origination fees from 1% to 6%" */
+/** "no fees", "no origination fee", "1% to 6% origination fee", "origination fees from 1% to 6%" */
 export function originationFees(text: string): FeeRange[] {
   const range = String.raw`(\d{1,2}(?:\.\d+)?)\s?%?(?:\s?(?:-|\u2013|to|and)\s?(\d{1,2}(?:\.\d+)?))?\s?%`;
-  const pattern = new RegExp(String.raw`\b(?:no|zero|without an?|never an?)[\s-]+origination[\s-]+fees?\b|${range}\s+origination fees?\b|\borigination fees?\s+(?:(?:of|is|are|from|between|range|ranges|ranging|starting at|up to)\s+)*${range}`, "gi");
+  const pattern = new RegExp(String.raw`\b(?:no|zero|without an?|never an?)[\s-]+origination[\s-]+fees?\b|\b(?:no|zero)\s+fees\b(?!\s+(?:to|for|when|if)\b)|${range}\s+origination fees?\b|\borigination fees?\s+(?:(?:of|is|are|from|between|range|ranges|ranging|starting at|up to)\s+)*${range}`, "gi");
   return [...text.matchAll(pattern)].map((m) => {
     const low = Number(m[1] ?? m[3] ?? 0);
     return { start: m.index, end: m.index + m[0].length, quote: m[0], low, high: Number(m[2] ?? m[4] ?? low) };

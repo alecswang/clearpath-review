@@ -2,7 +2,7 @@
 
 This file is generated from `rulebook/` by `npm run docs:rules`. Edit the JSON, not this page.
 
-The app starts with 25 rules. Code handles 21 of them because they have a clear trigger. Claude handles the other 4, which need judgment, and it also looks for reworded versions of the banned phrases.
+The app starts with 26 rules. Code handles 22 of them because they have a clear trigger. Claude handles the other 4, which need judgment, and it also looks for reworded versions of the banned phrases.
 
 The rules summarize the regulations. They help a reviewer and aren't legal advice, and ClearPath's counsel should approve them before real use.
 
@@ -27,6 +27,7 @@ The rules summarize the regulations. They help a reviewer and aren't legal advic
 
 | Rule | What it says | Severity | Checked by | Source |
 |---|---|---|---|---|
+| Only a prescreened offer says "pre-approved" | Nobody has reviewed this reader's credit yet, so the ad can't say they're approved. A prescreened offer can. | high | Code | [UDAAP, 12 U.S.C. 5531 and 5536](https://www.law.cornell.edu/uscode/text/12/5531) |
 | Rates are stated as an APR | A stated borrowing rate must be called an annual percentage rate. ClearPath accepts the abbreviation "APR". | high | Code | [12 CFR 1026.24(c)](https://www.law.cornell.edu/cfr/text/12/1026.24) |
 | Payment details come with full terms | A payment amount, number of payments, repayment period or finance charge amount means the ad must also state the repayment terms and the APR. An APR alone doesn't trigger this. | high | Code | [12 CFR 1026.24(d)](https://www.law.cornell.edu/cfr/text/12/1026.24) |
 
@@ -34,6 +35,7 @@ The rules summarize the regulations. They help a reviewer and aren't legal advic
 
 | Rule | What it says | Severity | Checked by | Source |
 |---|---|---|---|---|
+| Only a prescreened offer says "pre-approved" | Nobody has reviewed this reader's credit yet, so the ad can't say they're approved. A prescreened offer can. | high | Code | [UDAAP, 12 U.S.C. 5531 and 5536](https://www.law.cornell.edu/uscode/text/12/5531) |
 | Fee and rate claims come with full terms | Stating a rate or fee, including "no annual fee", means the ad must also state the APR and the annual fee. | high | Code | [12 CFR 1026.16(b)(1)](https://www.law.cornell.edu/cfr/text/12/1026.16) |
 | Intro rates say intro, when they end and what comes next | The word "intro" must sit beside each promotional rate. The end of the period and the later APR must be close by, not in a footnote. | high | Code | [12 CFR 1026.16(g)](https://www.law.cornell.edu/cfr/text/12/1026.16) |
 | "No interest" says "if paid in full" | A deferred interest offer must say "if paid in full" before the period, and say interest is charged from the purchase date if it isn't. | high | Code | [12 CFR 1026.16(h)](https://www.law.cornell.edu/cfr/text/12/1026.16) |

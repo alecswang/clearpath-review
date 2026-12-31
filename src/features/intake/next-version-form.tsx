@@ -49,7 +49,7 @@ export function NextVersionForm({ assetId, rev, nextNumber, minDate, details, to
       setFormKey((k) => k + 1);
     },
   });
-  const draft: NewAssetInput = { ...details, body: copy.body, sourceUrl: copy.sourceUrl, uploadId: copy.uploadId };
+  const draft: NewAssetInput = { ...details, rushReason: null, body: copy.body, sourceUrl: copy.sourceUrl, uploadId: copy.uploadId };
   const unchanged = copy.body.trim() === initial.body.trim() && copy.uploadId === initial.uploadId && launchDate === details.launchDate;
   return (
     <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">

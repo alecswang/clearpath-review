@@ -11,7 +11,8 @@ import { SYSTEM } from "@/features/audit/record";
 import { SAMPLE_PREFIX, scanPlacement } from "@/features/affiliates/scan";
 import { runCodeChecks } from "@/features/precheck/code-checks";
 import { contextOf, finishPrecheck, startPrecheck } from "@/features/precheck/service";
-import { addVersion, dueDate } from "@/features/review/workflow";
+import { dueDate, STARTING_TIMES } from "@/features/review/due-date";
+import { addVersion } from "@/features/review/workflow";
 import { STARTING_DISCLOSURES, STARTING_RATES, STARTING_RULES } from "@/features/rules/rulebook";
 import { addDays, toDateString } from "@/lib/dates";
 import { ensureBucket, saveFile } from "@/lib/storage";
@@ -27,7 +28,7 @@ const nameOf = (id: string) => PEOPLE.find((p) => p.id === id)!.name;
 /** The people, affiliates and banner image that the sample assets point to. Safe to run again. */
 async function prepareSamples(): Promise<void> {
   await db.insert(affiliates).values(AFFILIATES).onConflictDoNothing();
-  await db.insert(users).values(PEOPLE).onConflictDoNothing();
+  await db.insert(users).values(PEOPLE).onConflictDoUpdate({ target: users.id, set: { title: sql`excluded.title`, takesAds: sql`excluded.takes_ads` } });
   const data = await readFile(path.join(process.cwd(), "src/db/sample/spring-card-banner.png"));
   await ensureBucket();
   await saveFile(SAMPLE_IMAGE_ID, data, "image/png");
@@ -87,7 +88,7 @@ async function addSample(tx: Transaction, sample: SampleAsset, id: string, now: 
   const base = {
     id, title: sample.title, product: sample.product, channel: sample.channel, audience: sample.audience ?? ("general" as const),
     affiliateId: person.affiliateId ?? null, submitterId: sample.submitter, launchDate, duration: USUAL_DURATION[sample.channel], isSample: true,
-    submittedAt: sentAt(1), roundStartedAt: latest, dueAt: dueDate(latest, launchDate), createdAt: sentAt(1),
+    submittedAt: sentAt(1), roundStartedAt: latest, dueAt: dueDate(latest, launchDate, STARTING_TIMES), createdAt: sentAt(1),
   };
   await tx.insert(assets).values({ ...base, status: "in_review" });
 
@@ -189,7 +190,7 @@ async function addHistory(tx: Transaction, now: Date): Promise<void> {
     const last = needsTwo ? 2 : 1;
     rows.assets.push({
       id, title, product, channel, audience: "general", submitterId: submitter, affiliateId, reviewerId: reviewer, status: "approved", launchDate: toDateString(addDays(submittedAt, 10)), duration: USUAL_DURATION[channel],
-      submittedAt, roundStartedAt, dueAt: dueDate(roundStartedAt, null), decidedAt, currentVersion: last, approvedVersion: last, expiresAt: USUAL_DURATION[channel] === "ongoing" ? toDateString(addDays(decidedAt, 180)) : null, isSample: true, createdAt: submittedAt,
+      submittedAt, roundStartedAt, dueAt: dueDate(roundStartedAt, null, STARTING_TIMES), decidedAt, currentVersion: last, approvedVersion: last, expiresAt: USUAL_DURATION[channel] === "ongoing" ? toDateString(addDays(decidedAt, 180)) : null, isSample: true, createdAt: submittedAt,
     });
   }
   await tx.insert(assets).values(rows.assets);

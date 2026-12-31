@@ -34,7 +34,7 @@ function explain(field: string, message: string, raw: Record<string, string>): s
   if (field === "product") return `Product: ${cell("product")} one of ${labels(PRODUCT_LABEL)}.`;
   if (field === "channel") return `Channel: ${cell("channel")} one of ${labels(CHANNEL_LABEL)}.`;
   if (field === "audience") return `Audience: ${cell("audience")} one of ${labels(AUDIENCE_LABEL)}.`;
-  if (field === "duration") return `${DURATION_COLUMN}: ${cell(DURATION_COLUMN)} one of ${labels(DURATION_LABEL)}.`;
+  if (field === "duration") return `${DURATION_COLUMN}: ${cell(DURATION_COLUMN)} one of ${labels(DURATION_LABEL)}. If the ad's copy has a comma, put quotation marks around the whole cell.`;
   if (field === "launchDate" && !message.includes("past")) return `Launch date: ${cell("launch_date")} a date like 1/15/2027.`;
   return message;
 }
@@ -70,6 +70,7 @@ export function parseTracker(file: string): { rows: CsvRow[]; error: string | nu
       duration: raw[DURATION_COLUMN]?.trim() ? pick(raw[DURATION_COLUMN], DURATION_LABEL) : (USUAL_DURATION[channel as Channel] ?? "ongoing"),
       audience: pick(raw.audience ?? "", AUDIENCE_LABEL),
       launchDate: readDate(raw.launch_date ?? ""),
+      rushReason: null,
       body: raw.copy ?? "",
       sourceUrl: null,
       uploadId: null,

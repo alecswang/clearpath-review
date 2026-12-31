@@ -2,10 +2,10 @@
 
 import { revalidatePath } from "next/cache";
 import { after } from "next/server";
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq, inArray, ne } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db/client";
-import { assets, comments, findings, rules, users, versions } from "@/db/schema";
+import { assets, comments, findings, rules, settings, users, versions } from "@/db/schema";
 import { notify, record } from "@/features/audit/record";
 import { finishPrecheck, refreshRisk, startPrecheck } from "@/features/precheck/service";
 import { locateQuote } from "@/features/precheck/text";
@@ -18,8 +18,10 @@ import { StaleError, UserError } from "@/lib/errors";
 import { isReviewer, requireActor } from "@/lib/session";
 import { plural } from "@/lib/utils";
 import type { Role } from "@/lib/types";
+import { pickReviewer, recordAssignment } from "./assign";
+import type { ReviewTimes } from "./due-date";
 import { isFastLane } from "./rules-of-review";
-import { holdRules, decide, editAndApprove, lockAsset, moveAsset, readReviewState, reopenAsset, reviewerIds } from "./workflow";
+import { holdRules, decide, editAndApprove, lockAsset, moveAsset, readReviewState, reopenAsset, reviewerIds, reviewTimes } from "./workflow";
 
 const REVIEWERS: Role[] = ["reviewer", "lead"];
 const EVERYONE: Role[] = ["marketer", "affiliate", "reviewer", "lead"];
@@ -53,13 +55,60 @@ export async function assignAsset(assetId: string, reviewerId: string | null): P
   });
 }
 
+const times = z.object({
+  reviewDays: z.number("Enter a number.").int("Use whole numbers.").min(1, "Give a normal review at least 1 day.").max(30, "Keep reviews to 30 days or less."),
+  reopenedDays: z.number("Enter a number.").int("Use whole numbers.").min(1, "Give a reopened ad at least 1 day.").max(30, "Keep reviews to 30 days or less."),
+  shortestHours: z.number("Enter a number.").int("Use whole numbers.").min(1, "Give a reviewer at least 1 hour.").max(72, "Keep the least time to 72 hours or less."),
+});
+
+/** Sets how long reviews may take. Ads already in the queue keep their due date. */
+export async function saveReviewTimes(input: ReviewTimes): Promise<ActionResult> {
+  return runAction(async () => {
+    const user = await requireActor(["lead"]);
+    const after = valid(times, input);
+    await db.transaction(async (tx) => {
+      const before = await reviewTimes(tx);
+      await tx.update(settings).set(after);
+      await record(tx, { actor: user, type: "review_times_changed", summary: "Changed how long reviews may take", data: { before, after } });
+    });
+    refresh();
+    return undefined;
+  });
+}
+
+/** Turns new ads on or off for a reviewer. Turning them off hands that person's waiting ads to the others. */
+export async function setTakesAds(reviewerId: string, takesAds: boolean): Promise<ActionResult<{ moved: number }>> {
+  return runAction(async () => {
+    const user = await requireActor(REVIEWERS);
+    if (user.role !== "lead" && user.id !== reviewerId) throw new UserError("Only the compliance lead can change this for someone else.");
+    const moved = await db.transaction(async (tx) => {
+      const [person] = await tx.update(users).set({ takesAds }).where(and(eq(users.id, reviewerId), inArray(users.role, REVIEWERS), ne(users.takesAds, takesAds))).returning();
+      if (!person) return 0;
+      await record(tx, { actor: user, type: takesAds ? "reviewer_available" : "reviewer_away", summary: `${person.name} ${takesAds ? "takes" : "stopped taking"} new ads` });
+      if (takesAds) return 0;
+      let count = 0;
+      const waiting = await tx.select().from(assets).where(and(eq(assets.reviewerId, reviewerId), eq(assets.status, "in_review"))).orderBy(assets.id).for("update");
+      for (const asset of waiting) {
+        const next = await pickReviewer(tx, asset.submitterId);
+        if (!next) break;
+        await tx.update(assets).set({ reviewerId: next.id }).where(eq(assets.id, asset.id));
+        await recordAssignment(tx, asset.id, next);
+        await notify(tx, [next.id], `${asset.title} is now yours to review. ${person.name} isn't taking ads`, `/assets/${asset.id}`);
+        count += 1;
+      }
+      return count;
+    });
+    refresh();
+    return { moved };
+  });
+}
+
 /** Lets a submitter take back an ad that isn't needed anymore. The record stays. */
 export async function withdrawAsset(assetId: string, rev: number): Promise<ActionResult> {
   return runAction(async () => {
     const user = await requireActor(["marketer", "affiliate"]);
     await db.transaction(async (tx) => {
-      const asset = await lockAsset(tx, assetId, rev);
-      if (!canView(user, asset)) throw new UserError("That ad doesn't exist.");
+      const asset = await lockAsset(tx, assetId, rev, user);
       await moveAsset(tx, asset, "withdrawn", { decidedAt: new Date(), reopenedReason: null }, { actor: user, type: "withdrawn", summary: `Withdrew version ${asset.currentVersion}` });
       if (asset.status === "in_review") await notify(tx, [asset.reviewerId], `${asset.title}: withdrawn by ${user.name}`, `/assets/${assetId}`);
     });
@@ -302,11 +351,13 @@ export async function rerunPrechecks(assetIds: string[]): Promise<ActionResult<{
     await requireActor(REVIEWERS);
     const ids = valid(z.array(z.string()).min(1).max(20, "Run up to 20 at a time."), assetIds);
     const visitor = await getVisitor();
-    const waiting = await db.select({ id: assets.id }).from(assets).where(and(inArray(assets.id, ids), eq(assets.status, "in_review")));
-    if (waiting.length === 0) throw new UserError("None of these are under review.");
-    await db.transaction(async (tx) => {
-      for (const { id } of waiting) await startPrecheck(tx, id, { waitForClaude: true });
+    const waiting = await db.transaction(async (tx) => {
+      // Locked, so an ad can't be approved while its check starts over.
+      const rows = await tx.select({ id: assets.id }).from(assets).where(and(inArray(assets.id, ids), eq(assets.status, "in_review"))).orderBy(assets.id).for("update");
+      for (const { id } of rows) await startPrecheck(tx, id, { waitForClaude: true });
+      return rows;
     });
+    if (waiting.length === 0) throw new UserError("None of these are under review.");
     after(async () => {
       const queue = waiting.map((asset) => asset.id);
       const worker = async () => {

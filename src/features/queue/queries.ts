@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, count, desc, eq, inArray, isNull, or, sql, type SQL } from "drizzle-orm";
+import { and, asc, count, desc, eq, inArray, sql, type SQL } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { db } from "@/db/client";
 import { affiliates, assets, comments, findings, users, versions } from "@/db/schema";
@@ -89,24 +89,29 @@ export async function countSentBack(user: CurrentUser): Promise<number> {
   return row.n;
 }
 
-/** The next asset for a reviewer: theirs or nobody's. Follows the list they were working through, then goes by soonest due. */
+/** With less time left than this, an ad can go to any reviewer, so none waits on one person. */
+const DUE_SOON_MS = 24 * 60 * 60 * 1000;
+
+/** The next ad for a reviewer: theirs or nobody's, then anyone's that is due soon. Follows the list they were working through, then goes by soonest due. */
 export async function nextInQueue(reviewerId: string, order: string[] = []): Promise<string | null> {
   const rows = await db
-    .select({ id: assets.id })
+    .select({ id: assets.id, reviewerId: assets.reviewerId, dueAt: assets.dueAt })
     .from(assets)
-    .where(and(eq(assets.status, "in_review"), sql`${assets.submitterId} <> ${reviewerId}`, or(isNull(assets.reviewerId), eq(assets.reviewerId, reviewerId))))
+    .where(and(eq(assets.status, "in_review"), sql`${assets.submitterId} <> ${reviewerId}`))
     .orderBy(asc(assets.dueAt), desc(assets.riskScore));
-  const open = new Set(rows.map((r) => r.id));
-  return order.find((id) => open.has(id)) ?? rows[0]?.id ?? null;
+  const first = (ids: string[]) => order.find((id) => ids.includes(id)) ?? ids[0];
+  const own = rows.filter((r) => r.reviewerId === null || r.reviewerId === reviewerId);
+  const dueSoon = rows.filter((r) => r.dueAt !== null && r.dueAt.getTime() < Date.now() + DUE_SOON_MS);
+  return first(own.map((r) => r.id)) ?? first(dueSoon.map((r) => r.id)) ?? null;
 }
 
 /** Everyone who can review, with how many assets each has waiting. */
-export async function listReviewers(): Promise<{ id: string; name: string; waiting: number }[]> {
+export async function listReviewers(): Promise<{ id: string; name: string; waiting: number; takesAds: boolean }[]> {
   return db
-    .select({ id: users.id, name: users.name, waiting: count(assets.id) })
+    .select({ id: users.id, name: users.name, waiting: count(assets.id), takesAds: users.takesAds })
     .from(users)
     .leftJoin(assets, and(eq(assets.reviewerId, users.id), eq(assets.status, "in_review")))
     .where(inArray(users.role, ["reviewer", "lead"]))
-    .groupBy(users.id, users.name)
+    .groupBy(users.id)
     .orderBy(asc(users.name));
 }

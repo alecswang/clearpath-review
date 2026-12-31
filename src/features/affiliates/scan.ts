@@ -13,10 +13,10 @@ import { comparePage, describeDifference, type PageComparison } from "./compare-
 
 export const SAMPLE_PREFIX = "/sites/";
 
-/** Sample sites live inside this app, so they're read from the database instead of over the internet. */
 /** The same errors show on the submit form, where pasting or uploading is an option. Here it isn't. */
 export const pageError = (message: string) => message.replace(/ (?:Check the address|Upload the file).*/, "");
 
+/** Sample sites live inside this app, so they're read from the database instead of over the internet. */
 export async function readLivePage(url: string): Promise<string> {
   if (!url.startsWith(SAMPLE_PREFIX)) return fetchPageText(url);
   const [page] = await db.select().from(samplePages).where(eq(samplePages.slug, url.slice(SAMPLE_PREFIX.length)));
@@ -24,7 +24,13 @@ export async function readLivePage(url: string): Promise<string> {
   return `${page.siteName}\n${page.headline}\n${page.showChanged ? page.changedBody : page.approvedBody}`;
 }
 
-const NOT_ALLOWED_LIVE: AssetStatus[] = ["changes_requested", "rejected", "withdrawn"];
+const TURNED_DOWN: AssetStatus[] = ["changes_requested", "rejected", "withdrawn"];
+/** Turned down after its approval, or waiting with a new version because of that. */
+const notAllowedLive = (asset: typeof assets.$inferSelect) => TURNED_DOWN.includes(asset.status) || (asset.status === "in_review" && asset.currentVersion !== asset.approvedVersion);
+
+/** The parts of an issue that say what's wrong with the page. */
+const whatIsWrong = (issue: Pick<typeof issues.$inferSelect, "kind" | "summary" | "missing" | "violations">) =>
+  JSON.stringify([issue.kind, issue.summary, issue.missing, issue.violations.map((v) => [v.ruleId, v.quote])]);
 
 export type ScanResult = "match" | "changed" | "unreachable";
 
@@ -67,7 +73,7 @@ export async function scanPlacement(placementId: string, actor: Actor): Promise<
     const book = await loadRulebook(asset.product);
     comparison = comparePage(page, body, contextOf(asset), book.rules, book.rates, await ratesAtApproval(asset));
     // An ad that was turned down after its approval has to come off the page, even word for word.
-    if (NOT_ALLOWED_LIVE.includes(asset.status)) {
+    if (notAllowedLive(asset)) {
       const total = sentences(body).length;
       const showing = comparison.missing.length < total;
       comparison = { matches: !showing, missing: [], violations: showing ? comparison.violations : [] };
@@ -86,17 +92,20 @@ export async function scanPlacement(placementId: string, actor: Actor): Promise<
 
     if (result === "match") {
       if (!open) return;
-      await tx.update(issues).set({ status: "resolved", resolution: asset.status === "approved" || asset.status === "in_review" ? "The live page matches the approved copy again." : "The ad is off the page.", resolvedAt: new Date() }).where(eq(issues.id, open.id));
-      await record(tx, { actor, assetId: asset.id, type: "issue_resolved", summary: asset.status === "approved" || asset.status === "in_review" ? "The live page matches the approved copy again" : "The ad is off the live page", data: { url: placement.url } });
+      await tx.update(issues).set({ status: "resolved", resolution: notAllowedLive(asset) ? "The ad is off the page." : "The live page matches the approved copy again.", resolvedAt: new Date() }).where(eq(issues.id, open.id));
+      await record(tx, { actor, assetId: asset.id, type: "issue_resolved", summary: notAllowedLive(asset) ? "The ad is off the live page" : "The live page matches the approved copy again", data: { url: placement.url } });
       return;
     }
     // A page that stops loading doesn't erase what an earlier scan found on it.
     if (result === "unreachable" && open && open.kind !== "unreachable") return;
-    const details = { kind: result, summary, liveText: page, missing: comparison?.missing ?? [], violations: comparison?.violations ?? [] };
+    const details = { kind: result as "changed" | "unreachable", summary, liveText: page, missing: comparison?.missing ?? [], violations: comparison?.violations ?? [] };
     if (open) {
       await tx.update(issues).set(details).where(eq(issues.id, open.id));
       return;
     }
+    // A reviewer already said this same difference is fine.
+    const [closed] = await tx.select().from(issues).where(and(eq(issues.placementId, placementId), isNotNull(issues.resolvedById))).orderBy(desc(issues.resolvedAt)).limit(1);
+    if (closed && whatIsWrong(closed) === whatIsWrong(details)) return;
     await tx.insert(issues).values({ placementId, assetId: asset.id, ...details });
     await record(tx, { actor, assetId: asset.id, type: "issue_opened", summary: `Opened an issue on a live page. ${summary}`, data: { url: placement.url, violations: details.violations } });
     await notify(tx, [asset.submitterId, ...(await reviewerIds(tx))], `Live page issue on ${asset.title}: ${summary}`, `/assets/${asset.id}`);

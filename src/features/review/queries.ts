@@ -46,8 +46,8 @@ export async function getAssetDetail(id: string, user: CurrentUser) {
 
   const current = findingRows.filter((f) => f.versionNumber === asset.currentVersion).sort(inReadingOrder);
   const earlier = findingRows.filter((f) => f.versionNumber === asset.currentVersion - 1).sort(inReadingOrder);
-  // Marketers and affiliates see a finding only once a reviewer has confirmed it and sent the decision.
-  const answered = asset.status !== "in_review" && decided.some((d) => d.versionNumber === asset.currentVersion);
+  // Marketers and affiliates see a finding only once a reviewer has confirmed it and sent a decision in this round of review.
+  const answered = asset.status !== "in_review" && decided.some((d) => d.versionNumber === asset.currentVersion && d.createdAt >= asset.roundStartedAt);
   const visible = reviewing ? current : !answered ? [] : current.filter((f) => f.status === "confirmed");
 
   return {

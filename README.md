@@ -22,10 +22,11 @@ Everything in the app is sample data. The lead can reset it from the Dashboard.
 | Screen | What it's for |
 |---|---|
 | Submit | Send an ad as text, a file or a web page, and pre-check it first |
+| My ads | Follow your ads, and send a new version when a reviewer asks |
 | Queue | See what to review next, and approve low-risk ads together |
 | Ad | Read the ad beside its findings and decide |
 | Affiliates | Watch live pages for changes after approval |
-| Rules | Edit what gets checked, and the rates ads are compared with |
+| Rules | Edit what gets checked, the rates ads are compared with, who gets new ads and how long reviews may take |
 | Dashboard | Track throughput and export the audit trail |
 
 ## Run it
@@ -43,6 +44,7 @@ It works with no keys. To turn on Claude, copy `env.example` to `.env.local` and
 
 ```bash
 npm test                               # unit tests
+npx playwright install chromium        # once, before the browser tests
 npm run build && npm run test:e2e      # browser tests, in their own database
 npm run eval                           # scores the pre-check on labeled ads
 ```

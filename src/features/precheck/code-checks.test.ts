@@ -47,6 +47,33 @@ describe("cases testers found", () => {
   });
 });
 
+describe("more cases testers found", () => {
+  const card = { product: "card" as const };
+  const mortgage = { product: "mortgage" as const };
+  it("catches plainly bad ads", () => {
+    for (const ad of ["Approval is 100% guaranteed.", "Guaranteed. Approval 100% guaranteed!"]) expect(ids(ad), ad).toContain("ALL-GUARANTEE");
+    expect(ids("Bad credit? No problem!")).toContain("ALL-NO-CREDIT-CHECK");
+    for (const context of [{}, card]) expect(ids("You\u2019re pre-approved for ClearPath.", context)).toContain("ALL-PREAPPROVED");
+    for (const ad of ["No fees, ever.", "Get $100,000 in minutes with a personal loan.", "Take 84 months to repay."]) expect(ids(ad), ad).toContain("ALL-RATE-SHEET");
+    expect(ids("Zero interest on everything.", card)).toContain("ALL-RATE-SHEET");
+    expect(ids("Borrow $10,000 for 36 months at a low monthly cost.")).toEqual(["LOAN-TRIGGER-TERMS"]);
+    expect(ids("Buy with as little as 3 percent down." + MTG_ID, mortgage)).toEqual(["MTG-TRIGGER-TERMS"]);
+  });
+  it("leaves honest ads alone", () => {
+    for (const ad of ["A $10,000 loan at 14.99% APR for 36 months is $346.60 a month.", "No fees to check your rate.", "Free credit monitoring for 12 months.", "Get $200 cash back when you borrow."]) expect(ids(ad), ad).toEqual([]);
+    expect(ids("You pay no interest on purchases when you pay your balance in full each month.", card)).toEqual([]);
+    expect(ids("Prequalification is different from preapproval." + MTG_ID, mortgage)).toEqual([]);
+    expect(ids("Down payments as low as 3%." + MTG_ID, mortgage)).toEqual(["MTG-TRIGGER-TERMS"]);
+    for (const ad of ["I get paid if you sign up through my link.", "ClearPath pays me if you apply.", "We are paid for referrals.", "We\u2019re paid when you apply."]) expect(ids(ad, { isAffiliate: true }), ad).toEqual([]);
+    expect(ids("I paid off my cards with ClearPath.", { isAffiliate: true })).toEqual(["ALL-AFFILIATE-DISCLOSURE"]);
+    expect(ids("You're pre-approved.", { ...card, audience: "prescreened" })).toEqual(["ALL-PRESCREEN-NOTICE"]);
+  });
+  it("suggests wording that passes its own check", () => {
+    const [finding] = check("No interest for 15 months on your new card. Intro offer.", card);
+    expect(ids(/"(.+)"/.exec(finding.suggestion!)![1], card)).toEqual([]);
+  });
+});
+
 describe("personal loans", () => {
   it("does not treat an APR alone as a trigger", () => {
     expect(ids("Personal loans from 8.99% APR. Check your rate today.")).toEqual([]);

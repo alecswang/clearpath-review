@@ -1,14 +1,17 @@
 import "server-only";
 import { createHash } from "node:crypto";
 import { and, eq, inArray, sql } from "drizzle-orm";
-import type { Transaction } from "@/db/client";
+import { db, type Transaction } from "@/db/client";
 import { assets, comments, decisions, findings, settings, uploads, users, versions } from "@/db/schema";
 import { notify, record, type Actor, type EventType } from "@/features/audit/record";
 import { sameProblem } from "@/features/precheck/compare";
 import { runCodeChecks } from "@/features/precheck/code-checks";
 import { contextOf, loadRulebook, precheckStates, refreshRisk, startPrecheck } from "@/features/precheck/service";
 import { locateQuote } from "@/features/precheck/text";
+import { canView } from "@/lib/access";
 import { addBusinessDays, formatDate } from "@/lib/dates";
+import { keepOrPickReviewer, pickReviewer, recordAssignment } from "./assign";
+import { dueDate, isRush, type ReviewTimes } from "./due-date";
 import { StaleError, UserError } from "@/lib/errors";
 import type { AssetStatus, Audience, Channel, DecisionType, Duration, Product } from "@/lib/types";
 import { STATUS_LABEL } from "@/lib/types";
@@ -16,17 +19,10 @@ import { approvalBlockers, canMove, DECISION_STATUS, stillBlocksAfterEdit } from
 
 export type AssetRow = typeof assets.$inferSelect;
 
-/** Reviewers aim to decide within this many business days, or a day before launch if that's sooner. */
-const REVIEW_DAYS = 3;
-/** An ad that lost its approval may still be running, so it can't wait as long. */
-const REOPENED_DAYS = 1;
-
-export function dueDate(submittedAt: Date, launchDate: string | null): Date {
-  const standard = addBusinessDays(submittedAt, REVIEW_DAYS);
-  if (!launchDate) return standard;
-  const dayBeforeLaunch = new Date(Date.parse(`${launchDate}T00:00:00Z`) - 8 * 60 * 60 * 1000);
-  const soonest = new Date(submittedAt.getTime() + 4 * 60 * 60 * 1000);
-  return new Date(Math.max(soonest.getTime(), Math.min(standard.getTime(), dayBeforeLaunch.getTime())));
+/** How long reviews may take right now. */
+export async function reviewTimes(reader: Pick<Transaction, "select"> = db): Promise<ReviewTimes> {
+  const [times] = await reader.select({ reviewDays: settings.reviewDays, reopenedDays: settings.reopenedDays, shortestHours: settings.shortestHours }).from(settings);
+  return times;
 }
 
 /** Holds the rules and rates still while an approval is saved. Take this lock before the ad's own, as a rate change does. */
@@ -35,9 +31,9 @@ export async function holdRules(tx: Transaction): Promise<void> {
 }
 
 /** Locks the asset. If the person's screen is out of date, stops with a clear message. */
-export async function lockAsset(tx: Transaction, assetId: string, expectedRev?: number): Promise<AssetRow> {
+export async function lockAsset(tx: Transaction, assetId: string, expectedRev?: number, viewer?: Parameters<typeof canView>[0]): Promise<AssetRow> {
   const [asset] = await tx.select().from(assets).where(eq(assets.id, assetId)).for("update");
-  if (!asset) throw new UserError("That ad doesn't exist.");
+  if (!asset || (viewer && !canView(viewer, asset))) throw new UserError("That ad doesn't exist.");
   if (expectedRev !== undefined && asset.rev !== expectedRev) {
     throw new StaleError(`Someone changed this ad while you had it open. It's now marked "${STATUS_LABEL[asset.status]}", and nothing you did was saved.`);
   }
@@ -88,6 +84,7 @@ export interface NewAsset {
   audience: Audience;
   launchDate: string | null;
   duration: Duration;
+  rushReason: string | null;
   body: string;
   sourceUrl: string | null;
   uploadId: string | null;
@@ -98,10 +95,11 @@ export async function createAsset(
   input: NewAsset,
   submitter: { id: string; name: string; affiliateId: string | null },
   options: { imported?: boolean } = {},
-): Promise<string> {
+): Promise<{ id: string; reviewerId: string | null }> {
   const [{ number }] = await tx.execute<{ number: string }>(sql`select nextval('asset_number_seq') as number`);
   const id = `CP-${number}`;
   const now = new Date();
+  const reviewer = await pickReviewer(tx, submitter.id);
   await tx.insert(assets).values({
     id,
     title: input.title,
@@ -112,15 +110,18 @@ export async function createAsset(
     duration: input.duration,
     affiliateId: submitter.affiliateId,
     submitterId: submitter.id,
+    reviewerId: reviewer?.id,
+    rushReason: input.rushReason,
     status: "in_review",
     submittedAt: now,
     roundStartedAt: now,
-    dueAt: dueDate(now, input.launchDate),
+    dueAt: dueDate(now, input.launchDate, await reviewTimes(tx)),
   });
   const fingerprint = await addVersion(tx, { assetId: id, number: 1, body: input.body, sourceUrl: input.sourceUrl, uploadId: input.uploadId, changeNote: null, createdById: submitter.id });
   await startPrecheck(tx, id, options.imported ? { waitForClaude: false, reason: "Imported. Run the pre-check from the queue." } : { waitForClaude: true });
   await record(tx, { actor: submitter, type: options.imported ? "imported" : "submitted", assetId: id, summary: options.imported ? "Imported from a CSV file" : "Submitted version 1", data: { version: 1, fingerprint } });
-  return id;
+  if (reviewer) await recordAssignment(tx, id, reviewer);
+  return { id, reviewerId: reviewer?.id ?? null };
 }
 
 export async function createNextVersion(
@@ -135,15 +136,18 @@ export async function createNextVersion(
   const now = new Date();
   const fingerprint = await addVersion(tx, { ...input, assetId: asset.id, number, createdById: actor.id });
   if (fingerprint === previous.fingerprint && launchDate === asset.launchDate) throw new UserError("Nothing changed since the last version. Edit the copy before you resubmit.");
+  const times = await reviewTimes(tx);
+  const reviewer = await keepOrPickReviewer(tx, asset);
   await moveAsset(
     tx,
     asset,
     "in_review",
-    { currentVersion: number, roundStartedAt: now, launchDate, dueAt: dueDate(now, launchDate), decidedAt: null, reopenedReason: null },
+    { reviewerId: reviewer?.id ?? null, rushReason: launchDate && isRush(launchDate, times.reviewDays, now) ? asset.rushReason : null, currentVersion: number, roundStartedAt: now, launchDate, dueAt: dueDate(now, launchDate, times), decidedAt: null, reopenedReason: null },
     { actor, type: "resubmitted", summary: `Submitted version ${number}${launchDate && launchDate !== asset.launchDate ? `, launching ${formatDate(launchDate)}` : ""}`, data: { version: number, fingerprint } },
   );
+  if (reviewer && reviewer.id !== asset.reviewerId) await recordAssignment(tx, asset.id, reviewer);
   await startPrecheck(tx, asset.id, { waitForClaude: true });
-  await notify(tx, asset.reviewerId ? [asset.reviewerId] : await reviewerIds(tx), `${asset.title}: version ${number} is ready to review`, `/assets/${asset.id}`);
+  await notify(tx, reviewer ? [reviewer.id] : await reviewerIds(tx), `${asset.title}: version ${number} is ready to review`, `/assets/${asset.id}`);
 }
 
 export async function readReviewState(tx: Transaction, asset: AssetRow) {
@@ -244,7 +248,7 @@ export async function editAndApprove(
 
   const book = await loadRulebook(asset.product, tx);
   const dismissed = state.findings.filter((f) => f.status === "dismissed");
-  const fromCode = runCodeChecks(input.body, contextOf(asset), book.rules, book.rates).filter((f) => (f.severity === "high" || state.findings.some((c) => c.status === "confirmed" && c.ruleId === f.ruleId && c.quote === f.quote)) && !dismissed.some((d) => sameProblem(d, f)));
+  const fromCode = runCodeChecks(input.body, contextOf(asset), book.rules, book.rates).filter((f) => (f.severity === "high" || state.findings.some((c) => c.status === "confirmed" && c.ruleId === f.ruleId && c.quote?.toLowerCase() === f.quote?.toLowerCase())) && !dismissed.some((d) => sameProblem(d, f)));
   const carried = state.findings.filter((f) => stillBlocksAfterEdit({ ...f, stillInCopy: f.quote !== null && locateQuote(input.body, f.quote) !== null }));
   const problems = [...fromCode, ...carried];
   if (problems.length) throw new UserError(`Your edit isn't saved yet. Still to fix: ${problems.map((p) => p.explanation).join(" ")}`);
@@ -263,13 +267,15 @@ export async function editAndApprove(
 export async function reopenAsset(tx: Transaction, asset: AssetRow, actor: Actor, reason: string): Promise<void> {
   if (asset.status !== "approved") throw new UserError("Only an approved ad can go back to the queue.");
   const now = new Date();
+  const reviewer = await keepOrPickReviewer(tx, asset);
   await moveAsset(
     tx,
     asset,
     "in_review",
-    { reopenedReason: reason, roundStartedAt: now, dueAt: addBusinessDays(now, REOPENED_DAYS), decidedAt: null },
+    { reviewerId: reviewer?.id ?? null, reopenedReason: reason, roundStartedAt: now, dueAt: addBusinessDays(now, (await reviewTimes(tx)).reopenedDays), decidedAt: null },
     { actor, type: "reopened", summary: `Sent back to the queue. ${reason}` },
   );
+  if (reviewer && reviewer.id !== asset.reviewerId) await recordAssignment(tx, asset.id, reviewer);
   await startPrecheck(tx, asset.id, { waitForClaude: false, reason: "Reopened. Run the pre-check again if the copy changes." });
-  await notify(tx, [asset.submitterId, ...(asset.reviewerId ? [asset.reviewerId] : await reviewerIds(tx))], `${asset.title}: back in the queue. ${reason}`, `/assets/${asset.id}`);
+  await notify(tx, [asset.submitterId, ...(reviewer ? [reviewer.id] : await reviewerIds(tx))], `${asset.title}: back in the queue. ${reason}`, `/assets/${asset.id}`);
 }
