@@ -17,10 +17,10 @@ describe("askClaude", () => {
     expect((await ask()).answer).toEqual({ ok: true });
     expect(fetch).toHaveBeenCalledTimes(2);
   });
-  it("gives up after a second unreadable answer", async () => {
+  it("gives up after a third unreadable answer", async () => {
     fetch.mockImplementation(async () => reply('{"ok": tr'));
     await expect(ask()).rejects.toThrow(ClaudeUnavailable);
-    expect(fetch).toHaveBeenCalledTimes(2);
+    expect(fetch).toHaveBeenCalledTimes(3);
   });
   it("says so when Claude declines, even partway through an answer", async () => {
     fetch.mockImplementation(async () => reply('{"ok": tr', "refusal"));

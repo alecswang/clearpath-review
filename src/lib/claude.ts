@@ -35,7 +35,7 @@ export async function askClaude<T>(input: {
   client ??= new Anthropic({ timeout: 100_000, maxRetries: 1 });
 
   try {
-    // Now and then an answer arrives cut off. Asking again fixes that. The client already retries failed requests itself.
+    // Now and then an answer doesn't fit the format. Asking again fixes that. The client already retries failed requests itself.
     for (let attempt = 1; ; attempt += 1) {
       const response = await client.beta.messages.create({
         model: MODEL,
@@ -50,7 +50,7 @@ export async function askClaude<T>(input: {
       const answer = response.stop_reason === "end_turn" ? readAnswer(response, input.schema) : null;
       if (answer !== null) return { answer, model: response.model };
       console.warn("Claude's answer wasn't usable", { attempt, stopReason: response.stop_reason, details: response.stop_details, model: response.model, outputTokens: response.usage.output_tokens });
-      if (attempt === 2) throw new ClaudeUnavailable(response.stop_reason === "refusal" ? "Claude declined to read this one." : "Claude's answer was incomplete.");
+      if (attempt === 3) throw new ClaudeUnavailable(response.stop_reason === "refusal" ? "Claude declined to read this one." : "Claude's answer was incomplete.");
     }
   } catch (error) {
     if (error instanceof ClaudeUnavailable) throw error;

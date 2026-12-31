@@ -26,7 +26,7 @@ export interface Rulebook {
 }
 
 export async function loadRulebook(product: Product, reader: Reader = db): Promise<Rulebook> {
-  const ruleRows = await reader.select().from(rulesTable);
+  const ruleRows = await reader.select().from(rulesTable).orderBy(rulesTable.id);
   const wording = new Map((await reader.select().from(disclosures)).map((d) => [d.id, d.body]));
   const [sheet] = await reader.select().from(rateSheets).where(eq(rateSheets.product, product)).orderBy(desc(rateSheets.version)).limit(1);
   const [versionsRow] = await reader.select().from(settings);
