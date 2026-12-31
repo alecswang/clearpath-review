@@ -1,9 +1,11 @@
 import "server-only";
 import { createHash } from "node:crypto";
+import { readFile } from "node:fs/promises";
+import path from "node:path";
 import { eq, sql } from "drizzle-orm";
 import { db, type Transaction } from "@/db/client";
 import {
-  affiliates, assets, comments, decisions, disclosures, events, findings, issues, notifications, placements, prechecks, rateSheets, rules, samplePages, settings, users, versions,
+  affiliates, assets, comments, decisions, disclosures, events, findings, issues, notifications, placements, prechecks, rateSheets, rules, samplePages, settings, uploads, users, versions,
 } from "@/db/schema";
 import { SYSTEM } from "@/features/audit/record";
 import { SAMPLE_PREFIX, scanPlacement } from "@/features/affiliates/scan";
@@ -12,8 +14,9 @@ import { contextOf, finishPrecheck, startPrecheck } from "@/features/precheck/se
 import { addVersion, dueDate } from "@/features/review/workflow";
 import { STARTING_DISCLOSURES, STARTING_RATES, STARTING_RULES } from "@/features/rules/rulebook";
 import { addDays, toDateString } from "@/lib/dates";
+import { ensureBucket, saveFile } from "@/lib/storage";
 import type { Channel, Product } from "@/lib/types";
-import { HISTORY_COPY, SAMPLE_ASSETS, type SampleAsset } from "./assets";
+import { HISTORY_COPY, SAMPLE_ASSETS, SAMPLE_IMAGE_ID, type SampleAsset } from "./assets";
 import { AFFILIATES, PEOPLE } from "./people";
 
 const HOUR = 3_600_000;
@@ -21,16 +24,28 @@ const FIRST_NUMBER = 1001;
 const HISTORY_COUNT = 72;
 const nameOf = (id: string) => PEOPLE.find((p) => p.id === id)!.name;
 
+/** The people, affiliates and banner image that the sample assets point to. Safe to run again. */
+async function prepareSamples(): Promise<void> {
+  await db.insert(affiliates).values(AFFILIATES).onConflictDoNothing();
+  await db.insert(users).values(PEOPLE).onConflictDoNothing();
+  const data = await readFile(path.join(process.cwd(), "src/db/sample/spring-card-banner.png"));
+  await ensureBucket();
+  await saveFile(SAMPLE_IMAGE_ID, data, "image/png");
+  await db
+    .insert(uploads)
+    .values({ id: SAMPLE_IMAGE_ID, ownerId: "maya", storageKey: SAMPLE_IMAGE_ID, sha256: createHash("sha256").update(data).digest("hex"), fileName: "spring-card-banner.png", mimeType: "image/png", size: data.length })
+    .onConflictDoNothing();
+}
+
 /** Clears everything visitors did and rebuilds the sample data, dated relative to now. */
 export async function resetSampleData(): Promise<void> {
+  await prepareSamples();
   const placementIds = await db.transaction(async (tx) => {
     await tx.execute(sql`select pg_advisory_xact_lock(727)`);
     await tx.execute(sql`select set_config('clearpath.resetting', 'on', true)`);
     for (const table of [notifications, issues, placements, comments, findings, prechecks, decisions, versions, assets, events, samplePages, rateSheets, rules, disclosures, settings]) {
       await tx.delete(table);
     }
-    await tx.insert(affiliates).values(AFFILIATES).onConflictDoNothing();
-    await tx.insert(users).values(PEOPLE).onConflictDoNothing();
     await tx.insert(settings).values({ id: 1 });
     await tx.insert(rules).values(STARTING_RULES);
     await tx.insert(disclosures).values(STARTING_DISCLOSURES);
