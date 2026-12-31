@@ -187,8 +187,8 @@ export async function scanPlacement(placementId: string, actor: Actor): Promise<
     });
     const news = `Live page issue on ${asset.title}: ${summary}`;
     await notify(tx, await reviewerIds(tx), news, `/live-ads#page-${placementId}`);
-    // Submitters can't open Live ads. They see their page beside the ad.
-    await notify(tx, [asset.submitterId], news, `/assets/${asset.id}?show=pages`);
+    // Submitters can't open Live ads. They see their page beside the ad, or under it when the ad was sent back.
+    await notify(tx, [asset.submitterId], news, `/assets/${asset.id}?show=pages#past-version`);
     return result;
   });
 }

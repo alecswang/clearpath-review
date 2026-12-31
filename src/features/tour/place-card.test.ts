@@ -25,6 +25,14 @@ describe("placeCard", () => {
     expect(at.top + card.height).toBeLessThanOrEqual(screen.height);
   });
 
+  it.each([-900, -300, -60, 850, 1000, 2000])("stays on the screen when the lit part is scrolled to %i", (top) => {
+    for (const height of [40, 400]) {
+      const at = placeCard({ left: 30, top, width: 1380, height }, card, screen);
+      expect(at.top).toBeGreaterThanOrEqual(0);
+      expect(at.top + card.height).toBeLessThanOrEqual(screen.height);
+    }
+  });
+
   it("keeps clear of the buttons at the bottom of a dialog too wide to sit beside", () => {
     const dialog = { left: 256, top: 60, width: 768, height: 600 };
     const at = placeCard(dialog, card, { width: 1280, height: 720 });

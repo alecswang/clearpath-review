@@ -216,3 +216,29 @@ test("a live page notification opens the page it's about", async ({ browser }) =
   await expect(omar.getByRole("region", { name: "On the page now" })).toBeVisible();
   await expect(omar.getByRole("button", { name: "Live pages" })).toHaveAttribute("aria-pressed", "true");
 });
+
+test("a live page notification reaches the page's problem on an ad that was sent back", async ({ browser }) => {
+  const dana = await as(browser, "Dana Brooks");
+  await dana.goto("/live-ads");
+  await dana.getByRole("button", { name: "Send ad back to queue" }).first().click();
+  await dana.getByLabel("Reason").fill("The live page says something else.");
+  await dana.getByRole("dialog").getByRole("button", { name: "Send back" }).click();
+  await expect(dana.getByText("The ad is back in the queue.")).toBeVisible();
+  await dana.goto("/assets/CP-1015");
+  await dana.getByRole("button", { name: "Request changes" }).click();
+  await dana.getByLabel("Message to the submitter").fill("Please fix the live page.");
+  await dana.getByRole("dialog").getByRole("button", { name: "Send", exact: true }).click();
+  await expect(dana.getByRole("dialog")).toHaveCount(0);
+
+  const omar = await as(browser, "Omar Haddad");
+  const open = async () => {
+    await omar.getByRole("button", { name: /^Notifications/ }).click();
+    await omar.getByRole("link", { name: /^Live page issue on CardWise/ }).click();
+    await expect(omar.getByRole("button", { name: "Live pages" })).toBeInViewport();
+  };
+  await open();
+  // Folding it and selecting the notification again brings it back.
+  await omar.getByText("Version 1 and history").click();
+  await omar.evaluate(() => window.scrollTo(0, 0));
+  await open();
+});

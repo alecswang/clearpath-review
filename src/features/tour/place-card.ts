@@ -36,8 +36,9 @@ export function placeCard(lit: Box | null, card: Size, screen: Size, press = lit
     left >= EDGE && { left, top: fit(lit.top, maxTop) },
   ];
   const stacked = [
-    below <= maxTop && { left: fit(lit.left, maxLeft), top: below },
-    above >= EDGE && { left: fit(lit.left, maxLeft), top: above },
+    // After someone scrolls, the lit part can be off the screen. The card never follows it there.
+    below >= EDGE && below <= maxTop && { left: fit(lit.left, maxLeft), top: below },
+    above >= EDGE && above <= maxTop && { left: fit(lit.left, maxLeft), top: above },
   ];
   const choices = lit.height < 120 ? [...stacked, ...beside] : [...beside, ...stacked];
   return choices.find((c) => c !== false) || { left: maxLeft, top: EDGE };

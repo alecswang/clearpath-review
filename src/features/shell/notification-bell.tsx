@@ -15,6 +15,15 @@ interface Note {
   age: string;
 }
 
+/** Selecting a notification again changes nothing in the address, so this takes people back to its spot on the page. */
+function showAgain(href: string) {
+  const { pathname, search, hash } = window.location;
+  if (!hash || pathname + search + hash !== href) return;
+  const spot = document.getElementById(hash.slice(1));
+  spot?.closest("details")?.setAttribute("open", "");
+  spot?.scrollIntoView();
+}
+
 export function NotificationBell({ notes }: { notes: Note[] }) {
   const [open, setOpen] = useState(false);
   const unread = notes.filter((n) => n.unread).length;
@@ -52,7 +61,10 @@ export function NotificationBell({ notes }: { notes: Note[] }) {
             <Link
               key={note.id}
               href={note.href}
-              onClick={() => change(false)}
+              onClick={() => {
+                change(false);
+                showAgain(note.href);
+              }}
               className={cn(
                 "block border-b border-line px-4 py-3 text-sm last:border-0 hover:bg-subtle",
                 note.unread && "bg-accent-soft/60",

@@ -330,7 +330,7 @@ export default async function AssetPage({ params, searchParams }: PageProps<"/as
       )}
 
       {mayRevise ? (
-        <details open={openHistory} className="rounded-lg border border-line bg-surface">
+        <details id="past-version" open={openHistory} className="scroll-mt-20 rounded-lg border border-line bg-surface">
           <summary className="cursor-pointer px-4 py-3 font-bold">Version {asset.currentVersion} and history</summary>
           <div className="border-t border-line">{workspace}</div>
         </details>
