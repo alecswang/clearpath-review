@@ -4,6 +4,8 @@ A compliance review app for ClearPath Financial, a made-up lender that sells per
 
 **The idea:** marketers fix obvious problems before they submit, reviewers decide with the evidence in front of them, and approved affiliate ads stay checked after launch. A person makes every decision.
 
+**Live app:** https://clearpath-review-eta.vercel.app
+
 ## Try it in three minutes
 
 Open the app and select **Take the 3-minute tour**. Or explore on your own:
