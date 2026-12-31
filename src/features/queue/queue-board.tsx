@@ -193,7 +193,7 @@ export function QueueBoard({ waiting, decided, defaultExpiry, minExpiry, maxExpi
 
       {rows.length === 0 ? (
         filtered ? (
-          <EmptyState title="No ads match"><Button look="quiet" size="small" onClick={() => { setSearch(""); setProduct(""); setOwner(""); setClean(false); }}>Clear the filters</Button></EmptyState>
+          <EmptyState title="No ads match">{clean && canPick && <p className="mb-2">Only ads with a full check and nothing found show up here.</p>}<Button look="quiet" size="small" onClick={() => { setSearch(""); setProduct(""); setOwner(""); setClean(false); }}>Clear the filters</Button></EmptyState>
         ) : (
           <EmptyState title={tab === "review" ? "The queue is empty" : "No decisions yet"}>{tab === "review" && "New submissions show up here."}</EmptyState>
         )

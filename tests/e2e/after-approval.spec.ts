@@ -67,7 +67,7 @@ test("an ad sent back for its live page keeps the problem in view", async ({ bro
   await dana.getByRole("button", { name: "Send ad back to queue" }).first().click();
   await dana.getByLabel("Reason").fill("The live page says something else.");
   await dana.getByRole("dialog").getByRole("button", { name: "Send back" }).click();
-  await expect(dana.getByText("Saved.")).toBeVisible();
+  await expect(dana.getByText("The ad is back in the queue.")).toBeVisible();
   await dana.goto("/assets/CP-1015");
   await expect(dana.getByText("A live page doesn't match the copy you approved.")).toBeVisible();
   await dana.getByRole("button", { name: "Live pages" }).click();

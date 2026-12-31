@@ -7,6 +7,7 @@ import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db/client";
 import { uploads, versions } from "@/db/schema";
+import { pageAddress, readLivePage } from "@/features/affiliates/scan";
 import { notify } from "@/features/audit/record";
 import { readTextFromFile } from "@/features/precheck/claude-checks";
 import { runCodeChecks } from "@/features/precheck/code-checks";
@@ -16,7 +17,6 @@ import { isRush } from "@/features/review/due-date";
 import { createAsset, createNextVersion, lockAsset, reviewerIds, reviewTimes } from "@/features/review/workflow";
 import { runAction, type ActionResult } from "@/lib/action-result";
 import { ClaudeUnavailable, claudeIsConfigured } from "@/lib/claude";
-import { fetchPageText } from "@/lib/safe-fetch";
 import { UserError } from "@/lib/errors";
 import { requireActor, type CurrentUser } from "@/lib/session";
 import { saveFile } from "@/lib/storage";
@@ -83,7 +83,7 @@ export async function uploadFile(form: FormData): Promise<ActionResult<UploadRes
 export async function readWebPage(address: string): Promise<ActionResult<string>> {
   return runAction(async () => {
     await requireActor(SUBMITTERS);
-    return (await fetchPageText(valid(z.string().max(2000), address))).slice(0, 5 * MAX_COPY);
+    return (await readLivePage(await pageAddress(valid(z.string().max(2000), address)))).slice(0, 5 * MAX_COPY);
   });
 }
 

@@ -88,7 +88,7 @@ export const STEPS: Step[] = [
   { part: 3, title: "Now you're Priya, the compliance lead", text: "When a rate changes, ads you already approved can become wrong.", next: "Open the rate sheet" },
   {
     part: 3, open: { as: "priya", href: "/rules?tab=rates" }, free: true, title: "Try a rate change", text: "You see the effect before anything is saved.",
-    todo: "Change \"Lowest APR\" to 9.49, then click \"Preview the change\".", light: () => [tour("rates-loan")],
+    todo: "Raise \"Lowest APR\" a little, then click \"Preview the change\".", light: () => [tour("rates-loan")],
     press: () => (has(`${PREVIEW}:not(:disabled)`) ? "button[type=submit]" : "input"), done: () => has(DIALOG),
   },
   {

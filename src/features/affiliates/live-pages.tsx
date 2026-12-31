@@ -36,7 +36,11 @@ export function LivePage({ page, canAct, approved }: { page: PageView; canAct: b
   const [closing, setClosing] = useState<"not_a_problem" | "back_to_queue" | null>(null);
   const [reason, setReason] = useState("");
   const [removing, setRemoving] = useState(false);
-  const { label, tone } = page.status === "match" && !approved ? { label: "No problem found", tone: "good" as const } : STATUS[page.status];
+  // Without an approval there's nothing for the page to match. After a rate change, for one, the words are still the same.
+  const { label, tone } = approved ? STATUS[page.status]
+    : page.status === "match" ? { label: "No problem found", tone: "good" as const }
+    : page.status === "changed" && !page.issue?.wording ? { label: "Not approved now", tone: "high" as const }
+    : STATUS[page.status];
   return (
     <div data-tour={page.issue ? "page-with-issue" : "page"} className="py-4 first:pt-0 last:pb-0">
       <div data-tour="page-top">
@@ -66,9 +70,10 @@ export function LivePage({ page, canAct, approved }: { page: PageView; canAct: b
             </div>
           )}
           {!canAct && <p className="mt-2">{page.status === "unreachable" ? "Bring the page back, or ask the reviewer to stop watching it." : approved ? "Put the approved copy back." : "Take the ad down until it's approved again."}</p>}
-          {canAct && (
+          {canAct && !approved && <p className="mt-2">This ad isn&apos;t approved now, so the issue stays open until the page is fixed or taken down.</p>}
+          {canAct && approved && (
             <div className="mt-3 flex flex-wrap gap-2">
-              {approved && <Button size="small" onClick={() => setClosing("back_to_queue")}>Send ad back to queue</Button>}
+              <Button size="small" onClick={() => setClosing("back_to_queue")}>Send ad back to queue</Button>
               <Button size="small" look="quiet" onClick={() => setClosing("not_a_problem")}>Not a problem</Button>
             </div>
           )}
@@ -78,7 +83,7 @@ export function LivePage({ page, canAct, approved }: { page: PageView; canAct: b
         <div className="flex justify-end gap-2"><Button onClick={() => setRemoving(false)}>Cancel</Button><Button look="danger" busy={busy} onClick={() => run(() => removePlacement(page.id), () => { setRemoving(false); toast.success("Stopped watching the page."); })}>Stop watching</Button></div>
       </Dialog>
       <Dialog open={closing !== null} onOpenChange={(o) => !o && setClosing(null)} title={closing === "back_to_queue" ? "Send the ad back to the queue" : "Close this issue"} description={closing === "back_to_queue" ? "Its approval ends now, and someone reviews it again. This issue stays open until the page is fixed." : "The approval stays. If the page changes again, the next check opens a new issue."}>
-        <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); run(() => closeIssue(page.issue!.id, page.issue!.key, closing!, reason), () => { setClosing(null); setReason(""); toast.success("Saved."); }); }}>
+        <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); run(() => closeIssue(page.issue!.id, page.issue!.key, closing!, reason), () => { setClosing(null); setReason(""); toast.success(closing === "back_to_queue" ? "The ad is back in the queue." : "Issue closed."); }); }}>
           <Field id="close-reason" label="Reason"><Textarea id="close-reason" rows={3} value={reason} onChange={(e) => setReason(e.target.value)} required minLength={5} /></Field>
           <div className="flex justify-end gap-2"><Button onClick={() => setClosing(null)}>Cancel</Button><Button type="submit" look="primary" busy={busy}>{closing === "back_to_queue" ? "Send back" : "Close issue"}</Button></div>
         </form>

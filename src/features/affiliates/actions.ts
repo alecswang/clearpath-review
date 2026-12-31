@@ -1,7 +1,6 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { headers } from "next/headers";
 import { and, eq, isNotNull, isNull } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db/client";
@@ -11,23 +10,12 @@ import { LIVE_PAGE_REASON } from "@/features/review/rules-of-review";
 import { lockAsset, reopenAsset } from "@/features/review/workflow";
 import { canView } from "@/lib/access";
 import { runAction, type ActionResult } from "@/lib/action-result";
-import { parsePublicUrl } from "@/lib/safe-fetch";
 import { StaleError, UserError } from "@/lib/errors";
 import { requireActor } from "@/lib/session";
 import { issueKey } from "./compare-page";
-import { pageError, readLivePage, SAMPLE_PREFIX, scanAll, scanPlacement, type ScanResult } from "./scan";
+import { pageAddress, pageError, readLivePage, SAMPLE_PREFIX, scanAll, scanPlacement, type ScanResult } from "./scan";
 
 const refresh = () => revalidatePath("/", "layout");
-
-/** The sample affiliate sites live inside this app, so their addresses are kept as paths. */
-async function pageAddress(typed: string): Promise<string> {
-  const text = typed.trim();
-  if (text.startsWith(SAMPLE_PREFIX)) return text;
-  const host = (await headers()).get("host");
-  const [, typedHost, path] = /^(?:https?:\/\/)?([^/]+)(\/[^?#]*)/i.exec(text) ?? [];
-  if (typedHost && typedHost === host && path.startsWith(SAMPLE_PREFIX)) return path;
-  return parsePublicUrl(text).toString();
-}
 
 export async function addPlacement(assetId: string, address: string): Promise<ActionResult<{ result: ScanResult }>> {
   return runAction(async () => {
@@ -103,6 +91,8 @@ export async function closeIssue(issueId: string, seen: string, choice: "not_a_p
         await reopenAsset(tx, await lockAsset(tx, issue.assetId), user, `${LIVE_PAGE_REASON}${why}`);
         return;
       }
+      const [asset] = await tx.select({ status: assets.status }).from(assets).where(eq(assets.id, issue.assetId)).for("share");
+      if (asset.status !== "approved") throw new StaleError("This ad isn't approved now, so the issue stays open until the page is fixed.");
       await tx.update(issues).set({ status: "resolved", resolution: why, resolvedById: user.id, resolvedAt: new Date() }).where(eq(issues.id, issue.id));
       await tx.update(placements).set({ lastStatus: "accepted" }).where(eq(placements.id, issue.placementId));
       await record(tx, { actor: user, assetId: issue.assetId, type: "issue_resolved", summary: `Closed a live page issue: ${why}` });

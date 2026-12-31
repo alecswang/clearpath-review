@@ -10,7 +10,9 @@ function issueView(issue: typeof issues.$inferSelect | null | undefined, asset: 
   if (!issue) return null;
   const { id, kind, summary, missing, violations, liveText } = issue;
   const wording = kind === "changed" && !notAllowedLive(asset) && liveText && approvedBody ? sideBySide(liveText, approvedBody, missing, violations) : null;
-  return { id, key: issueKey(issue, approvedBody ?? ""), kind, summary, violations, wording };
+  // After a rate change the page can still say exactly what was approved. Two equal columns would explain nothing.
+  const differs = wording && [...wording.approved, ...wording.page].some((line) => line.differs);
+  return { id, key: issueKey(issue, approvedBody ?? ""), kind, summary, violations, wording: differs ? wording : null };
 }
 export type IssueView = NonNullable<ReturnType<typeof issueView>>;
 

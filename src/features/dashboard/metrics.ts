@@ -76,15 +76,16 @@ export function assetsInViolation(found: { assetId: string; createdAt: Date }[],
   return new Set(found.filter((i) => i.createdAt >= from && i.createdAt < to).map((i) => i.assetId)).size;
 }
 
-/** "Waiting" counts only findings a reviewer still has to answer. One on a rejected or replaced version never will be. */
+/** Findings nobody answered before the ad was decided or replaced are left out, so the columns add up. */
 export function ruleQuality(rows: { ruleId: string; status: FindingStatus; inQueue: boolean }[]) {
   const byRule = new Map<string, { found: number; confirmed: number; dismissed: number; waiting: number }>();
   for (const { ruleId, status, inQueue } of rows) {
+    if (status === "open" && !inQueue) continue;
     const entry = byRule.get(ruleId) ?? { found: 0, confirmed: 0, dismissed: 0, waiting: 0 };
     entry.found += 1;
     if (status === "confirmed") entry.confirmed += 1;
     if (status === "dismissed") entry.dismissed += 1;
-    if (status === "open" && inQueue) entry.waiting += 1;
+    if (status === "open") entry.waiting += 1;
     byRule.set(ruleId, entry);
   }
   return [...byRule]

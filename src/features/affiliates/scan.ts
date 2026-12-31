@@ -1,11 +1,12 @@
 import "server-only";
+import { headers } from "next/headers";
 import { and, desc, eq, inArray, isNotNull, isNull, notLike, sql } from "drizzle-orm";
 import { db } from "@/db/client";
 import { assets, decisions, disclosures, issues, placements, rateSheets, samplePages, versions } from "@/db/schema";
 import { notify, record, type Actor } from "@/features/audit/record";
 import { contextOf, loadRulebook } from "@/features/precheck/service";
 import { reviewerIds } from "@/features/review/workflow";
-import { fetchPageText } from "@/lib/safe-fetch";
+import { fetchPageText, parsePublicUrl } from "@/lib/safe-fetch";
 import { UserError } from "@/lib/errors";
 import type { AssetStatus } from "@/lib/types";
 import { comparePage, describeDifference, issueKey, stillShows, type PageComparison } from "./compare-page";
@@ -14,6 +15,16 @@ export const SAMPLE_PREFIX = "/sites/";
 
 /** The same errors show on the submit form, where pasting or uploading is an option. Here it isn't. */
 export const pageError = (message: string) => message.replace(/ (?:Check the address|Upload the file).*/, "");
+
+/** The sample affiliate sites live inside this app, so their addresses are kept as paths. */
+export async function pageAddress(typed: string): Promise<string> {
+  const text = typed.trim();
+  if (text.startsWith(SAMPLE_PREFIX)) return text;
+  const host = (await headers()).get("host");
+  const [, typedHost, path] = /^(?:https?:\/\/)?([^/]+)(\/[^?#]*)/i.exec(text) ?? [];
+  if (typedHost && typedHost === host && path.startsWith(SAMPLE_PREFIX)) return path;
+  return parsePublicUrl(text).toString();
+}
 
 /** Sample sites live inside this app, so they're read from the database instead of over the internet. */
 export async function readLivePage(url: string): Promise<string> {

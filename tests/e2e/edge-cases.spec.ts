@@ -297,3 +297,38 @@ test("an approval lasts at least until launch, and a rejected ad's findings stop
   await expect(priya.getByText("Rejected.", { exact: false }).first()).toBeVisible();
   expect(await waiting()).toBe(before - 1);
 });
+
+test("a live page keeps its issue once the ad has lost its approval", async ({ browser }) => {
+  const priya = await as(browser, "Priya Shah");
+  // This also covers the reset itself, after everything the tests above changed.
+  await priya.goto("/dashboard");
+  await priya.getByRole("button", { name: "Reset sample data" }).click();
+  await priya.getByRole("button", { name: "Reset for everyone" }).click();
+  await expect(priya.getByText("The sample data is back to the start.")).toBeVisible();
+  await priya.goto("/live-ads");
+  const card = priya.locator("[data-tour=page-with-issue]").filter({ hasText: "CardWise everyday card review" });
+  await card.getByRole("button", { name: "Send ad back to queue" }).click();
+  await priya.getByLabel("Reason").fill("The page has the wrong rate.");
+  await priya.getByRole("button", { name: "Send back", exact: true }).click();
+  await expect(priya.getByText("The ad is back in the queue.")).toBeVisible();
+  await expect(card.getByText("This ad isn't approved now", { exact: false })).toBeVisible();
+  await expect(card.getByRole("button", { name: "Not a problem" })).toHaveCount(0);
+
+  // After a rate change the page's words are the same, so it isn't called changed.
+  await priya.goto("/rules?tab=rates");
+  await priya.getByLabel(/Lowest APR/).first().fill("9.49");
+  await priya.getByRole("button", { name: "Preview the change" }).first().click();
+  await priya.getByRole("dialog").getByRole("button", { name: /Save/ }).click();
+  await expect(priya.getByRole("dialog")).toHaveCount(0);
+  await priya.goto("/live-ads");
+  const guide = priya.locator("[data-tour=page-with-issue]").filter({ hasText: "LoanScout personal loan guide" });
+  await expect(guide.getByText("Not approved now")).toBeVisible();
+  await expect(guide.getByRole("region", { name: "On the page now" })).toHaveCount(0);
+
+  const nina = await as(browser, "Nina Patel");
+  await nina.goto("/submit");
+  await nina.getByRole("button", { name: "Web page" }).click();
+  await nina.getByLabel("Web address").fill("/sites/loanscout-guide");
+  await nina.getByRole("button", { name: "Read page" }).click();
+  await expect(nina.getByLabel("Words in the ad")).toHaveValue(/LoanScout/);
+});
