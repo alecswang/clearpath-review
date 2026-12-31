@@ -25,7 +25,7 @@ export function NotificationBell({ notes }: { notes: Note[] }) {
   };
   return (
     <Popover.Root open={open} onOpenChange={change}>
-      <Popover.Trigger className="relative grid size-10 place-items-center rounded-md text-muted hover:bg-page hover:text-ink" aria-label={unread ? `Notifications, ${unread} new` : "Notifications"}>
+      <Popover.Trigger className="relative grid size-10 place-items-center rounded-md text-muted hover:bg-page hover:text-ink" aria-label={unread ? `Notifications, ${unread > 9 ? "9+" : unread} new` : "Notifications"}>
         <Bell className="size-5" />
         {unread > 0 && <span aria-hidden className="absolute top-1 right-1 grid h-4 min-w-4 place-items-center rounded-full bg-high px-1 text-[0.625rem] font-bold text-white">{unread > 9 ? "9+" : unread}</span>}
       </Popover.Trigger>
