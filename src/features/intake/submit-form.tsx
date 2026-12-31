@@ -29,6 +29,7 @@ export function SubmitForm({ userId, start, minDate, isAffiliate, wording }: { u
   const router = useRouter();
   const sending = useAction();
   const draftCheck = useDraftCheck();
+  const [reading, setReading] = useState(false);
   const [details, setDetails] = useState<Details>({ title: start?.title ?? "", product: start?.product ?? "", channel: start?.channel ?? "", audience: start?.audience ?? "general", launchDate: "", duration: start?.duration ?? "" });
   // Once someone answers this themselves, changing the channel leaves it alone.
   const [choseDuration, setChoseDuration] = useState(false);
@@ -132,11 +133,11 @@ export function SubmitForm({ userId, start, minDate, isAffiliate, wording }: { u
             </Field>
           </div>
           <div className="mt-6 border-t border-line pt-5">
-            <CopySource key={formKey} value={copy} onChange={(value) => { setCopy(value); clearError("body"); }} error={errors.body} />
+            <CopySource key={formKey} onBusy={setReading} value={copy} onChange={(value) => { setCopy(value); clearError("body"); }} error={errors.body} />
           </div>
           <div className="mt-6 flex flex-wrap items-center gap-3">
-            <Button look={draftCheck.result && !stale ? "secondary" : "primary"} busy={draftCheck.busy} onClick={check} data-tour="check">{draftCheck.result ? "Check again" : "Check it now"}</Button>
-            <Button type="submit" look={draftCheck.result && !stale ? "primary" : "secondary"} busy={sending.busy} disabled={draftCheck.busy} data-tour="submit">Submit for review</Button>
+            <Button look={draftCheck.result && !stale ? "secondary" : "primary"} busy={draftCheck.busy} disabled={reading} onClick={check} data-tour="check">{draftCheck.result ? "Check again" : "Check it now"}</Button>
+            <Button type="submit" look={draftCheck.result && !stale ? "primary" : "secondary"} busy={sending.busy} disabled={draftCheck.busy || reading} data-tour="submit">Submit for review</Button>
             {!copy.body && !details.title && <Button look="quiet" className="max-sm:px-0" onClick={fillExample} data-tour="example">Fill in an example</Button>}
             {highLeft > 0 && <p className="text-sm text-high">{highLeft === 1 ? "1 high-severity finding" : `${highLeft} high-severity findings`} to fix. The reviewer will likely send it back.</p>}
           </div>

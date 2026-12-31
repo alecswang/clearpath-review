@@ -8,6 +8,11 @@ const draft = (over: Partial<FindingDraft>): FindingDraft => ({
 const earlier = (over: Partial<EarlierFinding>): EarlierFinding => ({ ...draft({}), status: "open", dismissReason: null, ...over });
 
 describe("mergeFindings", () => {
+  it("asks again when a dismissed code finding gets worse", () => {
+    const old = [earlier({ source: "code", quote: null, explanation: "Missing how to opt out.", status: "dismissed", dismissReason: "It's on the envelope" })];
+    expect(mergeFindings(old, [draft({ source: "code", quote: null, explanation: "Missing how to opt out." })], "x", true)[0].status).toBe("dismissed");
+    expect(mergeFindings(old, [draft({ source: "code", quote: null, explanation: "Missing how to opt out and a toll-free number." })], "x", true)[0].status).toBe("open");
+  });
   it("marks a repeated problem as carried over and a new one as new", () => {
     const merged = mergeFindings([earlier({})], [draft({}), draft({ ruleId: "R2" })], "act now", true);
     expect(merged.map((f) => [f.ruleId, f.carriedOver])).toEqual([["R1", true], ["R2", false]]);

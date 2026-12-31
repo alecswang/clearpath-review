@@ -58,7 +58,7 @@ export default async function MyAssetsPage({ searchParams }: PageProps<"/assets"
               <p className="col-span-2 text-[0.8125rem] text-muted md:col-span-1">
                 {asset.status === "in_review" && asset.dueAt && `${reviewerName ?? "A reviewer"} decides by ${formatDate(asset.dueAt)}`}
                 {asset.status === "changes_requested" && "Fix it and send a new version"}
-                {asset.status === "approved" && asset.expiresAt && (daysUntil(asset.expiresAt) <= 14 ? <strong className="text-medium">OK to use for {plural(daysUntil(asset.expiresAt), "more day")}</strong> : `OK to use until ${formatDate(asset.expiresAt)}`)}
+                {asset.status === "approved" && asset.expiresAt && (daysUntil(asset.expiresAt) <= 14 ? <strong className="text-medium">{daysUntil(asset.expiresAt) <= 0 ? "Last day to use it" : `OK to use for ${plural(daysUntil(asset.expiresAt), "more day")}`}</strong> : `OK to use until ${formatDate(asset.expiresAt)}`)}
                 {asset.status === "approved" && asset.duration === "once" && (isFinished(asset) ? "One time, finished" : `One time${asset.launchDate ? `, launches ${formatDate(asset.launchDate)}` : ""}`)}
               </p>
             </li>

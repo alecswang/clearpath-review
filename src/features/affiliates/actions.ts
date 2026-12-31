@@ -13,7 +13,7 @@ import { runAction, type ActionResult } from "@/lib/action-result";
 import { parsePublicUrl } from "@/lib/safe-fetch";
 import { UserError } from "@/lib/errors";
 import { requireActor } from "@/lib/session";
-import { SAMPLE_PREFIX, scanAll, scanPlacement, type ScanResult } from "./scan";
+import { readLivePage, SAMPLE_PREFIX, scanAll, scanPlacement, type ScanResult } from "./scan";
 
 const refresh = () => revalidatePath("/", "layout");
 
@@ -21,6 +21,10 @@ export async function addPlacement(assetId: string, address: string): Promise<Ac
   return runAction(async () => {
     const user = await requireActor(["affiliate", "reviewer", "lead"]);
     const url = parsePublicUrl(z.string().max(2000).parse(address)).toString();
+    // An address with a typo is caught here, before it's watched and reported to reviewers.
+    await readLivePage(url).catch((error) => {
+      throw error instanceof UserError ? new UserError(`${error.message.replace(/ Check the address.*| Upload the file.*/, "")} Check the address. The page isn't being watched yet.`) : error;
+    });
     const id = await db.transaction(async (tx) => {
       const asset = await lockAsset(tx, assetId);
       if (!canView(user, asset)) throw new UserError("That ad doesn't exist.");
@@ -34,6 +38,20 @@ export async function addPlacement(assetId: string, address: string): Promise<Ac
     const result = await scanPlacement(id, user);
     refresh();
     return { result };
+  });
+}
+
+/** Only reviewers can stop watching a page, so an affiliate can't hide one that changed. */
+export async function removePlacement(placementId: string): Promise<ActionResult> {
+  return runAction(async () => {
+    const user = await requireActor(["reviewer", "lead"]);
+    await db.transaction(async (tx) => {
+      const [gone] = await tx.delete(placements).where(eq(placements.id, z.uuid().parse(placementId))).returning();
+      if (!gone) throw new UserError("That page isn't being watched anymore.");
+      await record(tx, { actor: user, assetId: gone.assetId, type: "placement_removed", summary: `Stopped watching ${gone.url}` });
+    });
+    refresh();
+    return undefined;
   });
 }
 
@@ -79,6 +97,7 @@ export async function closeIssue(issueId: string, choice: "not_a_problem" | "bac
 /** Swaps the wording on a sample affiliate site, to show what a scan catches. */
 export async function toggleSamplePage(slug: string): Promise<ActionResult> {
   return runAction(async () => {
+    await requireActor(["marketer", "affiliate", "reviewer", "lead"]);
     const [page] = await db.select().from(samplePages).where(eq(samplePages.slug, slug));
     if (!page) throw new UserError("That sample page doesn't exist.");
     await db.update(samplePages).set({ showChanged: !page.showChanged }).where(eq(samplePages.slug, slug));

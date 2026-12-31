@@ -8,7 +8,7 @@ import { Dialog } from "@/components/ui/dialog";
 import { useAction } from "@/components/use-action";
 import { plural } from "@/lib/utils";
 import { importAssets } from "./actions";
-import { CSV_COLUMNS, DURATION_COLUMN, parseTracker, type CsvRow } from "./csv";
+import { CSV_COLUMNS, DURATION_COLUMN, parseTracker, readCsvBytes, type CsvRow } from "./csv";
 
 export function ImportCsv({ templateDate }: { templateDate: string }) {
   const { busy, run } = useAction();
@@ -20,7 +20,7 @@ export function ImportCsv({ templateDate }: { templateDate: string }) {
 
   const read = async (file: File | undefined) => {
     if (!file) return;
-    const parsed = /\.xlsx?$/i.test(file.name) ? { rows: [], error: "That's an Excel workbook. In Excel, choose Save As, pick CSV, then choose that file here." } : file.size > 1_500_000 ? { rows: [], error: "That file is too large. Keep it under 1.5 MB." } : parseTracker(await file.text());
+    const parsed = /\.xlsx?$/i.test(file.name) ? { rows: [], error: "That's an Excel workbook. In Excel, choose Save As, pick CSV, then choose that file here." } : file.size > 1_500_000 ? { rows: [], error: "That file is too large. Keep it under 1.5 MB." } : parseTracker(readCsvBytes(await file.arrayBuffer()));
     setRows(parsed.rows);
     setError(parsed.error);
   };

@@ -27,6 +27,26 @@ describe("realistic wording", () => {
   });
 });
 
+describe("cases testers found", () => {
+  const card = { product: "card" as const };
+  it("leaves correct ads alone", () => {
+    for (const ad of ["Rates include a 0.25% AutoPay discount. 8.99% to 29.99% APR.", "Lower your interest rate by 5%.", "We've been lending for over 10 months.", "Home prices rose 7% over 12 months.", "Save $200 a month by consolidating.", "Origination fees from 1% to 6%.", "Loans from $2,000 to $50,000.", "Personal loans up to $50k."]) expect(ids(ad), ad).toEqual([]);
+    for (const ad of ["0% foreign transaction fees.", "19.99% to 29.99% variable APR. The no-annual-fee card.", "19.99% to 29.99% variable APR. Annual fee: none.", "No interest on purchases for 15 months with our intro APR, then 19.99% to 29.99% variable APR. No annual fee."]) expect(ids(ad, card), ad).toEqual([]);
+    for (const ad of ["We are compensated for referrals.", "ClearPath pays us when you apply."]) expect(ids(ad, { isAffiliate: true }), ad).toEqual([]);
+    expect(ids("Up to 97% financing. Rates from 6.25% APR." + MTG_ID, { product: "mortgage" })).toEqual([]);
+  });
+  it("catches real problems", () => {
+    for (const ad of ["Why not enjoy guaranteed approval?", "Approval is guaranteed."]) expect(ids(ad), ad).toContain("ALL-GUARANTEE");
+    for (const ad of ["Just $99 a mo!", "$99 per mo.", "Lower your payment to $99 a month."]) expect(ids(ad), ad).toContain("LOAN-TRIGGER-TERMS");
+    for (const ad of ["0% financing on your next project.", "No origination fees, ever.", "Loans with a 0% origination fee.", "Borrow from $500.", "Borrow interest-free for 12 months.", "Loans up to $2M."]) expect(ids(ad), ad).toContain("ALL-RATE-SHEET");
+    expect(ids("Mortgages up to $5 million." + MTG_ID, { product: "mortgage" })).toContain("ALL-RATE-SHEET");
+    const later = " Then 19.99% to 29.99% variable APR. $0 annual fee.";
+    for (const ad of ["0% intro APR for 21 billing cycles." + later, "0% intro APR on purchases. Enjoy it for 18 months." + later]) expect(ids(ad, card), ad).toContain("ALL-RATE-SHEET");
+    expect(ids("No interest for 15 months with our intro APR.", card)).toEqual(["CARD-DEFERRED-INTEREST"]);
+    expect(ids("You're prescreened. To opt out call 1-888-567-8688.", { audience: "prescreened" })).toEqual(["ALL-PRESCREEN-NOTICE"]);
+  });
+});
+
 describe("personal loans", () => {
   it("does not treat an APR alone as a trigger", () => {
     expect(ids("Personal loans from 8.99% APR. Check your rate today.")).toEqual([]);

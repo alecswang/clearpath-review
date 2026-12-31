@@ -77,7 +77,7 @@ test("round two shows the reviewer what they asked for, and an ad can be withdra
   await maya.goto(path);
   await fillWhenReady(maya, "See your personal loan options. Apply in a few minutes. Not all applicants will be approved.");
   await maya.getByRole("button", { name: "Send version 2" }).click();
-  await expect(maya.getByText("A reviewer has your ad.", { exact: false })).toBeVisible();
+  await expect(maya.getByText("is reviewing your ad.", { exact: false })).toBeVisible();
   await dana.goto(path);
   await expect(dana.getByText(/Changes requested on version 1: [1-9]\d* fixed, 0 still there/)).toBeVisible();
 
@@ -179,4 +179,32 @@ test("only wording that belongs in the ad is offered", async ({ browser }) => {
   await nina.getByLabel("Product").selectOption("loan");
   await nina.getByText("Approved wording").click();
   await expect(nina.getByText("Affiliate disclosure")).toBeVisible();
+});
+
+test("an ad can't be sent while its file is still uploading", async ({ browser }) => {
+  const maya = await as(browser, "Maya Chen");
+  await maya.goto("/submit");
+  await fillWhenReady(maya, "Personal loans from ClearPath.");
+  await maya.route("**/submit", async (route) => {
+    if (route.request().method() === "POST") await new Promise((done) => setTimeout(done, 1500));
+    await route.continue();
+  });
+  await maya.getByRole("button", { name: "Upload" }).click();
+  await maya.locator('input[accept*="application/pdf"]').setInputFiles("src/db/sample/spring-card-banner.png");
+  await expect(maya.getByRole("button", { name: "Submit for review" })).toBeDisabled();
+  await expect(maya.getByRole("button", { name: "Replace" })).toBeVisible({ timeout: 10_000 });
+  await expect(maya.getByRole("button", { name: "Submit for review" })).toBeEnabled();
+});
+
+test("a CSV saved by Excel on Windows keeps its punctuation", async ({ browser }) => {
+  const maya = await as(browser, "Maya Chen");
+  await maya.goto("/submit");
+  await maya.getByRole("button", { name: "Import from Excel" }).click();
+  const csv = 'title,product,channel,audience,launch_date,copy\nWindows file,Credit card,Email,General public,1/15/2030,"Don\x92t wait \x96 see the card."\n';
+  await maya.locator('input[accept*=".csv"]').setInputFiles({ name: "tracker.csv", mimeType: "text/csv", buffer: Buffer.from(csv, "latin1") });
+  await maya.getByRole("button", { name: "Import 1 ad" }).click();
+  await expect(maya.getByText("Imported 1 ad.", { exact: false })).toBeVisible();
+  await maya.goto("/assets?q=Windows+file");
+  await maya.getByRole("link", { name: "Windows file" }).click();
+  await expect(maya.getByText("Don\u2019t wait \u2013 see the card.").first()).toBeVisible();
 });

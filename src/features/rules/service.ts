@@ -16,8 +16,14 @@ export async function assetsAffectedBy(product: Product, terms: RateSheetTerms, 
     .from(assets)
     .innerJoin(versions, and(eq(versions.assetId, assets.id), eq(versions.number, assets.approvedVersion)))
     .where(and(eq(assets.product, product), eq(assets.status, "approved")));
+  const [sheet] = await reader.select().from(rateSheets).where(eq(rateSheets.product, product)).orderBy(desc(rateSheets.version)).limit(1);
+  const check = (body: string, asset: typeof assets.$inferSelect, rates: RateSheetTerms) => runCodeChecks(body, contextOf(asset), [{ ...rule, enabled: true }], rates);
   return rows
-    .map(({ asset, body }) => ({ asset, problems: runCodeChecks(body, contextOf(asset), [{ ...rule, enabled: true }], terms) }))
+    .map(({ asset, body }) => {
+      // A problem that was already there when a reviewer approved the ad isn't caused by this change.
+      const before = new Set(check(body, asset, sheet.terms).map((f) => f.quote));
+      return { asset, problems: check(body, asset, terms).filter((f) => !before.has(f.quote)) };
+    })
     .filter((row) => row.problems.length > 0 && !isFinished(row.asset));
 }
 

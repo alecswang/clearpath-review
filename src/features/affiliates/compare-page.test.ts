@@ -11,6 +11,18 @@ describe("comparePage", () => {
   it("ignores the rest of the page", () => {
     expect(compare(`Home  About  Contact\n\nCheck your  rate in minutes!\nNot all applicants will be approved.\nWe may earn a commission if you apply through our link.\n\u00a9 LoanScout`).matches).toBe(true);
   });
+  it("doesn't mistake a different sentence for the approved one", () => {
+    const differs = (page: string, copy: string) => comparePage(page, copy, context, STARTING_RULES, STARTING_RATES.loan).missing;
+    expect(differs("29.99% APR for qualified borrowers.", "9.99% APR for qualified borrowers.")).toHaveLength(1);
+    expect(differs("No Approval required.", "Approval required.")).toHaveLength(1);
+    expect(differs("Approval required for some loans.", "Approval required.")).toHaveLength(1);
+    expect(differs("Today: \u201cApproval required\u201d | Menu", "Approval required.")).toEqual([]);
+  });
+  it("reads a very long page in a few seconds", () => {
+    const start = Date.now();
+    compare("Personal loans from 8.99% APR for you. ".repeat(38_000));
+    expect(Date.now() - start).toBeLessThan(5_000);
+  });
   it("reports removed sentences and new problems", () => {
     const result = compare("Guaranteed approval! Check your rate in minutes. We may earn a commission if you apply through our link.");
     expect(result.matches).toBe(false);

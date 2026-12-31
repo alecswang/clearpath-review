@@ -28,7 +28,7 @@ export function Comments({ assetId, comments, reviewing }: { assetId: string; co
     <Card id="comments" className="scroll-mt-20">
       <div className="flex items-center justify-between gap-2 border-b border-line px-4 py-3">
         <h2 className="font-bold">Comments</h2>
-        {unread && <Button size="small" busy={busy} onClick={() => run(() => markRepliesRead(assetId))}>Mark replies read</Button>}
+        {unread && <Button size="small" busy={busy} onClick={() => run(() => markRepliesRead(assetId, comments.filter((c) => c.needsReview).map((c) => c.id)))}>Mark replies read</Button>}
       </div>
       {comments.length > 0 && (
         <ul className="divide-y divide-line">

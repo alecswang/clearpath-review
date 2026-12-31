@@ -23,7 +23,7 @@ import { saveFile } from "@/lib/storage";
 import type { FindingDraft, Role, Severity } from "@/lib/types";
 import { plural } from "@/lib/utils";
 import { MAX_ROWS } from "./csv";
-import { assetCopy, detectFileType, MAX_COPY, MAX_FILE_BYTES, draftToCheck, newAsset, type DraftToCheck, type NewAssetInput } from "./validation";
+import { assetCopy, assetDetails, detectFileType, MAX_COPY, MAX_FILE_BYTES, draftToCheck, newAsset, type DraftToCheck, type NewAssetInput } from "./validation";
 
 const SUBMITTERS: Role[] = ["marketer", "affiliate"];
 
@@ -83,7 +83,7 @@ export async function uploadFile(form: FormData): Promise<ActionResult<UploadRes
 export async function readWebPage(address: string): Promise<ActionResult<string>> {
   return runAction(async () => {
     await requireActor(SUBMITTERS);
-    return (await fetchPageText(valid(z.string().max(2000), address))).slice(0, MAX_COPY);
+    return (await fetchPageText(valid(z.string().max(2000), address))).slice(0, 5 * MAX_COPY);
   });
 }
 
@@ -130,7 +130,7 @@ export async function submitAsset(input: NewAssetInput): Promise<ActionResult<{ 
   });
 }
 
-const resubmission = assetCopy.extend({ assetId: z.string(), rev: z.number().int(), changeNote: z.string().trim().max(1000) });
+const resubmission = assetCopy.extend({ launchDate: assetDetails.shape.launchDate, assetId: z.string(), rev: z.number().int(), changeNote: z.string().trim().max(1000) });
 
 export async function submitNextVersion(input: z.infer<typeof resubmission>): Promise<ActionResult> {
   return runAction(async () => {
@@ -145,7 +145,7 @@ export async function submitNextVersion(input: z.infer<typeof resubmission>): Pr
         const [used] = await tx.select({ id: versions.id }).from(versions).where(and(eq(versions.assetId, asset.id), eq(versions.uploadId, next.uploadId))).limit(1);
         if (!used) await checkUploadOwner(next.uploadId, user);
       }
-      await createNextVersion(tx, asset, { body: next.body, sourceUrl: next.sourceUrl, uploadId: next.uploadId, changeNote: next.changeNote || null }, user);
+      await createNextVersion(tx, asset, { body: next.body, sourceUrl: next.sourceUrl, uploadId: next.uploadId, changeNote: next.changeNote || null, launchDate: next.launchDate }, user);
     });
     after(() => finishPrecheck(next.assetId, visitor));
     revalidatePath("/", "layout");

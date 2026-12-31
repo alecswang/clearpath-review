@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { addDays, toDateString } from "@/lib/dates";
-import { parseTracker } from "./csv";
+import { parseTracker, readCsvBytes } from "./csv";
 import { detectFileType, newAsset } from "./validation";
 
 const soon = toDateString(addDays(new Date(), 10));
@@ -44,5 +44,12 @@ describe("detectFileType", () => {
   it("goes by content, not by name", () => {
     expect(detectFileType(new TextEncoder().encode("%PDF-1.7"))).toBe("application/pdf");
     expect(detectFileType(new TextEncoder().encode("<html><script>"))).toBeNull();
+  });
+});
+
+describe("readCsvBytes", () => {
+  it("reads files saved in either encoding", () => {
+    expect(readCsvBytes(new TextEncoder().encode("don\u2019t \u2013 wait").buffer as ArrayBuffer)).toBe("don\u2019t \u2013 wait");
+    expect(readCsvBytes(new Uint8Array([100, 111, 110, 0x92, 116, 32, 0x96]).buffer)).not.toContain("\ufffd");
   });
 });

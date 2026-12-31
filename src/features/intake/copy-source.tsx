@@ -1,14 +1,14 @@
 "use client";
 
 import { FileText, Globe, Trash2, Upload } from "lucide-react";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Field, Input, invalid, Textarea } from "@/components/ui/field";
 import { useAction } from "@/components/use-action";
 import { cn } from "@/lib/utils";
 import { readWebPage, uploadFile } from "./actions";
-import { MAX_COPY, MAX_FILE_BYTES } from "./validation";
+import { MAX_FILE_BYTES } from "./validation";
 
 export interface CopyValue {
   body: string;
@@ -25,8 +25,10 @@ const SOURCES = [
 ];
 
 /** The ad itself: typed in, uploaded or read from a page. The words always end up in an editable box. */
-export function CopySource({ value, onChange, error }: { value: CopyValue; onChange: (value: CopyValue) => void; error?: string }) {
+export function CopySource({ value, onChange, onBusy, error }: { value: CopyValue; onChange: (value: CopyValue) => void; onBusy: (busy: boolean) => void; error?: string }) {
   const { busy, run } = useAction();
+  // Sending or checking the ad now would leave out what's still being read.
+  useEffect(() => onBusy(busy), [busy, onBusy]);
   const [source, setSource] = useState<Source>(value.uploadId ? "file" : "text");
   const [address, setAddress] = useState(value.sourceUrl ?? "");
   const [note, setNote] = useState<string | null>(null);
@@ -103,7 +105,7 @@ export function CopySource({ value, onChange, error }: { value: CopyValue; onCha
       )}
 
       <Field id="body" label={source === "text" ? "Ad text" : "Words in the ad"} hint={note} error={error}>
-        <Textarea id="body" rows={11} maxLength={MAX_COPY} value={value.body} onChange={(e) => onChange({ ...value, body: e.target.value })} className="font-copy text-[1.0625rem]" {...invalid("body", error)} />
+        <Textarea id="body" rows={11} readOnly={busy} aria-busy={busy} value={value.body} onChange={(e) => onChange({ ...value, body: e.target.value })} className="font-copy text-[1.0625rem]" {...invalid("body", error)} />
       </Field>
     </div>
   );

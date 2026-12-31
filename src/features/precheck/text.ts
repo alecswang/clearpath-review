@@ -18,9 +18,20 @@ export function sentences(text: string): Span[] {
   return spans;
 }
 
+// A long page has thousands of rates, and each one asks for its sentence. Splitting the page once keeps that quick.
+let lastSplit: { text: string; spans: Span[] } = { text: "", spans: [] };
+
 export function sentenceAt(text: string, index: number): Span {
-  const found = sentences(text).find((s) => index >= s.start && index < s.end);
-  return found ?? { start: 0, end: text.length, quote: text };
+  if (lastSplit.text !== text) lastSplit = { text, spans: sentences(text) };
+  const { spans } = lastSplit;
+  let [low, high] = [0, spans.length - 1];
+  while (low <= high) {
+    const middle = (low + high) >> 1;
+    if (index < spans[middle].start) high = middle - 1;
+    else if (index >= spans[middle].end) low = middle + 1;
+    else return spans[middle];
+  }
+  return { start: 0, end: text.length, quote: text };
 }
 
 const escape = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -54,7 +65,10 @@ export function locateQuote(text: string, quote: string): Span | null {
 
 /** True when the words just before a phrase turn it into a denial, such as "this is not guaranteed approval". */
 export function isNegated(text: string, start: number): boolean {
-  const before = text.slice(Math.max(0, start - 28), start).toLowerCase();
+  const before = text.slice(Math.max(0, start - 40), start).toLowerCase();
+  // "Why not enjoy" and "you can't beat" are praise, not denials.
+  if (/\bwhy not\b[^.!?\n]*$/.test(before)) return false;
   // A bare "no" only denies the next word: "no guaranteed approval", but not "no hassle, guaranteed approval".
-  return /\b(?:no\s+|(?:not|never|no one|nobody|isn['\u2019]t|doesn['\u2019]t|don['\u2019]t|can(?:no|['\u2019])t)\s+(?:\w+\s+){0,2})$/.test(before);
+  // Other denials reach across small words only: "not a promise of guaranteed approval".
+  return /\b(?:no\s+|(?:not|never|no one|nobody|isn['\u2019]t|doesn['\u2019]t|don['\u2019]t|can(?:no|['\u2019])t)\s+(?:(?:is|a|an|the|any|to|of|be|offer|offers|promise|promises|mean|make|claim|provide|give|have|need|gets?|call|say)\s+){0,3})$/.test(before);
 }

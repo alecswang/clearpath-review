@@ -15,6 +15,13 @@ export interface MergedFinding extends FindingDraft {
 const normal = (quote: string | null) => (quote ?? "").toLowerCase().replace(/\s+/g, " ").trim();
 const sameQuote = (a: { quote: string | null }, b: { quote: string | null }) => normal(a.quote) === normal(b.quote);
 
+/**
+ * True when a dismissed finding still covers this one. Code words its explanation the same way each time,
+ * so new wording means the problem changed, such as a second missing notice. Claude's wording varies, so its quote decides.
+ */
+export const sameProblem = (dismissed: FindingDraft, now: FindingDraft) =>
+  dismissed.ruleId === now.ruleId && sameQuote(dismissed, now) && (now.source !== "code" || dismissed.explanation === now.explanation);
+
 /** Pairs findings about the same problem. Exact quotes pair first, then any left under the same rule. */
 export function pairFindings<A extends { ruleId: string; quote: string | null }, B extends { ruleId: string; quote: string | null }>(
   earlier: A[],
@@ -38,7 +45,7 @@ export function pairFindings<A extends { ruleId: string; quote: string | null },
 /**
  * Builds the findings for a new version.
  * - A problem that is still there keeps its place and is marked as carried over.
- * - A finding the reviewer dismissed stays dismissed if the exact words are unchanged.
+ * - A finding the reviewer dismissed stays dismissed if the problem is exactly the same.
  * - A finding from Claude or a reviewer isn't dropped just because it wasn't reported again.
  *   It stays while its words are still in the copy.
  */
@@ -48,7 +55,7 @@ export function mergeFindings(earlier: EarlierFinding[], drafts: FindingDraft[],
 
   const merged = drafts.map((draft): MergedFinding => {
     const match = pairs.get(draft);
-    const stillDismissed = match?.status === "dismissed" && sameQuote(match, draft);
+    const stillDismissed = match?.status === "dismissed" && sameProblem(match, draft);
     return {
       ...draft,
       status: stillDismissed ? "dismissed" : "open",

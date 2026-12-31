@@ -29,7 +29,7 @@ export function Withdraw({ assetId, rev }: { assetId: string; rev: number }) {
   return (
     <>
       <Button look="quiet" className="max-sm:-ml-4" onClick={() => setOpen(true)}>Withdraw</Button>
-      <Dialog open={open} onOpenChange={setOpen} title="Withdraw this ad?" description="It leaves the review queue. You can't undo this, but you can submit it again as a new ad.">
+      <Dialog open={open} onOpenChange={setOpen} title="Withdraw this ad?" description="It won't be reviewed. You can't undo this, but you can submit it again as a new ad.">
         <div className="flex justify-end gap-2">
           <Button onClick={() => setOpen(false)}>Keep it</Button>
           <Button look="danger" busy={busy} onClick={() => run(() => withdrawAsset(assetId, rev), () => { setOpen(false); toast.success("Withdrawn."); })}>Withdraw</Button>

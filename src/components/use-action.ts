@@ -18,13 +18,13 @@ function isMove(error: unknown): boolean {
 export function useAction() {
   const router = useRouter();
   const [busy, start] = useTransition();
-  const run = useCallback(<T,>(work: () => Promise<ActionResult<T>>, onDone?: (data: T) => void, onFail?: () => void) =>
+  const run = useCallback(<T,>(work: () => Promise<ActionResult<T>>, onDone?: (data: T) => void, onFail?: () => void, options?: { /** Leaves the page alone when it's out of date, so typed text stays on screen. */ keepPage?: boolean }) =>
     start(async () => {
       try {
         const result = await work();
         if (result.ok) return onDone?.(result.data);
         toast.error(result.error, { duration: 9000 });
-        if (result.stale) router.refresh();
+        if (result.stale && !options?.keepPage) router.refresh();
       } catch (error) {
         // Next.js reports an action that moved to another page as an error. By now the move is already under way, so the action worked.
         if (isMove(error)) return onDone?.(undefined as T);

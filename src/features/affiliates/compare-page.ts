@@ -1,5 +1,5 @@
 import { runCodeChecks } from "@/features/precheck/code-checks";
-import { locateQuote, sentences } from "@/features/precheck/text";
+import { findPhrase, sentences } from "@/features/precheck/text";
 import type { AssetContext, RateSheetTerms, Rule, Severity } from "@/lib/types";
 import { plural } from "@/lib/utils";
 
@@ -20,6 +20,10 @@ export interface PageComparison {
 
 const EDGE_PUNCTUATION = /^[\s"'\u201c\u201d*\u2022-]+|[\s"'\u201c\u201d*.!?:;,]+$/g;
 
+/** The words have to stand as their own sentence. "29.99% APR" doesn't contain "9.99% APR", and "No approval required" isn't "Approval required". */
+const hasSentence = (page: string, core: string) =>
+  findPhrase(page, core).some(({ start, end }) => /(?:^|[\n.!?:;|\u2022*\u2013\u2014-])[\s"'\u201c\u201d(*]*$/.test(page.slice(Math.max(0, start - 12), start)) && /^[\s"'\u201c\u201d)*]*(?:$|[\n.!?:;,|\u2022])/.test(page.slice(end, end + 12)));
+
 /**
  * Compares a live page with the approved copy.
  * A hash of the page can't do this, because a site's menus and footers are part of the page.
@@ -30,7 +34,7 @@ export function comparePage(page: string, approved: string, context: AssetContex
     .map((s) => s.quote)
     .filter((quote) => {
       const core = quote.replace(EDGE_PUNCTUATION, "");
-      return core.length > 2 && locateQuote(page, core) === null;
+      return core.length > 2 && !hasSentence(page, core);
     });
   const key = (f: { ruleId: string; quote: string | null }) => `${f.ruleId}|${(f.quote ?? "").toLowerCase()}`;
   const known = new Set(runCodeChecks(approved, context, rules, rates).map(key));

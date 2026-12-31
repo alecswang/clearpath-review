@@ -7,17 +7,21 @@ import { contextOf, loadRulebook } from "@/features/precheck/service";
 import { reviewerIds } from "@/features/review/workflow";
 import { fetchPageText } from "@/lib/safe-fetch";
 import { UserError } from "@/lib/errors";
+import { sentences } from "@/features/precheck/text";
+import type { AssetStatus } from "@/lib/types";
 import { comparePage, describeDifference, type PageComparison } from "./compare-page";
 
 export const SAMPLE_PREFIX = "/sites/";
 
 /** Sample sites live inside this app, so they're read from the database instead of over the internet. */
-async function readLivePage(url: string): Promise<string> {
+export async function readLivePage(url: string): Promise<string> {
   if (!url.startsWith(SAMPLE_PREFIX)) return fetchPageText(url);
   const [page] = await db.select().from(samplePages).where(eq(samplePages.slug, url.slice(SAMPLE_PREFIX.length)));
   if (!page) throw new UserError("That sample page doesn't exist.");
   return `${page.siteName}\n${page.headline}\n${page.showChanged ? page.changedBody : page.approvedBody}`;
 }
+
+const NOT_ALLOWED_LIVE: AssetStatus[] = ["changes_requested", "rejected", "withdrawn"];
 
 export type ScanResult = "match" | "changed" | "unreachable";
 
@@ -45,9 +49,16 @@ export async function scanPlacement(placementId: string, actor: Actor): Promise<
   if (page !== null) {
     const book = await loadRulebook(asset.product);
     comparison = comparePage(page, body, contextOf(asset), book.rules, book.rates);
+    // An ad that was turned down after its approval has to come off the page, even word for word.
+    if (NOT_ALLOWED_LIVE.includes(asset.status)) {
+      const total = sentences(body).length;
+      const showing = comparison.missing.length < total;
+      comparison = { matches: !showing, missing: [], violations: showing ? comparison.violations : [] };
+      problem = "The page still shows this ad, which isn't approved anymore.";
+    }
   }
   const result: ScanResult = comparison === null ? "unreachable" : comparison.matches ? "match" : "changed";
-  const summary = comparison ? describeDifference(comparison) : problem;
+  const summary = problem || describeDifference(comparison!);
 
   await db.transaction(async (tx) => {
     // Locking the placement keeps two scans from opening the same issue twice.
@@ -58,8 +69,8 @@ export async function scanPlacement(placementId: string, actor: Actor): Promise<
 
     if (result === "match") {
       if (!open) return;
-      await tx.update(issues).set({ status: "resolved", resolution: "The live page matches the approved copy again.", resolvedAt: new Date() }).where(eq(issues.id, open.id));
-      await record(tx, { actor, assetId: asset.id, type: "issue_resolved", summary: "The live page matches the approved copy again", data: { url: placement.url } });
+      await tx.update(issues).set({ status: "resolved", resolution: asset.status === "approved" || asset.status === "in_review" ? "The live page matches the approved copy again." : "The ad is off the page.", resolvedAt: new Date() }).where(eq(issues.id, open.id));
+      await record(tx, { actor, assetId: asset.id, type: "issue_resolved", summary: asset.status === "approved" || asset.status === "in_review" ? "The live page matches the approved copy again" : "The ad is off the live page", data: { url: placement.url } });
       return;
     }
     // A page that stops loading doesn't erase what an earlier scan found on it.

@@ -39,6 +39,15 @@ function explain(field: string, message: string, raw: Record<string, string>): s
   return message;
 }
 
+/** Excel on Windows often saves a CSV in its older encoding, which would turn curly quotes and dashes into boxes. */
+export function readCsvBytes(data: ArrayBuffer): string {
+  try {
+    return new TextDecoder("utf-8", { fatal: true }).decode(data);
+  } catch {
+    return new TextDecoder("windows-1252").decode(data);
+  }
+}
+
 export function parseTracker(file: string): { rows: CsvRow[]; error: string | null } {
   const parsed = Papa.parse<Record<string, string>>(file.replace(/^\uFEFF/, ""), {
     header: true,

@@ -28,7 +28,7 @@ test("an ad goes from draft to approval over two versions", async ({ browser }) 
   await expect(maya.getByRole("button", { name: "Send version 2" })).toBeDisabled();
   await fillWhenReady(maya, "Check your personal loan rate today. Not all applicants will be approved.");
   await maya.getByRole("button", { name: "Send version 2" }).click();
-  await expect(maya.getByText("A reviewer has your ad.")).toBeVisible();
+  await expect(maya.getByText("is reviewing your ad.")).toBeVisible();
 
   await dana.goto(path);
   await precheckDone(dana);

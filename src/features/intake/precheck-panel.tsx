@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useRef } from "react";
 import { CircleAlert, CircleCheck, ShieldCheck } from "lucide-react";
 import { SeverityBadge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -15,8 +16,13 @@ export function PrecheckPanel({ result, stale, busy, disclosures, onInsert }: {
   disclosures: { id: string; title: string; useWhen: string; body: string }[];
   onInsert: (text: string) => void;
 }) {
+  const top = useRef<HTMLDivElement>(null);
+  // On a phone the results sit below the form, so finishing a check would look like nothing happened.
+  useEffect(() => {
+    if (result && top.current && top.current.getBoundingClientRect().top > window.innerHeight * 0.75) top.current.scrollIntoView({ behavior: "smooth", block: "start" });
+  }, [result]);
   return (
-    <div className="space-y-5 lg:sticky lg:top-20">
+    <div ref={top} className="scroll-mt-20 space-y-5 lg:sticky lg:top-20">
       <Card data-tour={result && !busy ? "results" : undefined}>
         <h2 className="border-b border-line px-4 py-3 font-bold">Pre-check</h2>
         <div aria-live="polite">

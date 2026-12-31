@@ -2,8 +2,9 @@ import "server-only";
 import { createHash } from "node:crypto";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import type { Transaction } from "@/db/client";
-import { assets, comments, decisions, findings, uploads, users, versions } from "@/db/schema";
+import { assets, comments, decisions, findings, settings, uploads, users, versions } from "@/db/schema";
 import { notify, record, type Actor, type EventType } from "@/features/audit/record";
+import { sameProblem } from "@/features/precheck/compare";
 import { runCodeChecks } from "@/features/precheck/code-checks";
 import { contextOf, loadRulebook, precheckStates, refreshRisk, startPrecheck } from "@/features/precheck/service";
 import { locateQuote } from "@/features/precheck/text";
@@ -24,6 +25,11 @@ export function dueDate(submittedAt: Date, launchDate: string | null): Date {
   const dayBeforeLaunch = new Date(Date.parse(`${launchDate}T00:00:00Z`) - 8 * 60 * 60 * 1000);
   const soonest = new Date(submittedAt.getTime() + 4 * 60 * 60 * 1000);
   return new Date(Math.max(soonest.getTime(), Math.min(standard.getTime(), dayBeforeLaunch.getTime())));
+}
+
+/** Holds the rules and rates still while an approval is saved. Take this lock before the ad's own, as a rate change does. */
+export async function holdRules(tx: Transaction): Promise<void> {
+  await tx.select().from(settings).for("share");
 }
 
 /** Locks the asset. If the person's screen is out of date, stops with a clear message. */
@@ -118,20 +124,21 @@ export async function createAsset(
 export async function createNextVersion(
   tx: Transaction,
   asset: AssetRow,
-  input: { body: string; sourceUrl: string | null; uploadId: string | null; changeNote: string | null },
+  { launchDate, ...input }: { body: string; sourceUrl: string | null; uploadId: string | null; changeNote: string | null; launchDate: string | null },
   actor: { id: string; name: string },
 ): Promise<void> {
+  if (asset.status !== "changes_requested") throw new UserError("You can send a new version once a reviewer asks for changes.");
   const [previous] = await tx.select().from(versions).where(and(eq(versions.assetId, asset.id), eq(versions.number, asset.currentVersion)));
   const number = asset.currentVersion + 1;
   const now = new Date();
   const fingerprint = await addVersion(tx, { ...input, assetId: asset.id, number, createdById: actor.id });
-  if (fingerprint === previous.fingerprint) throw new UserError("Nothing changed since the last version. Edit the copy before you resubmit.");
+  if (fingerprint === previous.fingerprint && launchDate === asset.launchDate) throw new UserError("Nothing changed since the last version. Edit the copy before you resubmit.");
   await moveAsset(
     tx,
     asset,
     "in_review",
-    { currentVersion: number, roundStartedAt: now, dueAt: dueDate(now, asset.launchDate), decidedAt: null, reopenedReason: null },
-    { actor, type: "resubmitted", summary: `Submitted version ${number}`, data: { version: number, fingerprint } },
+    { currentVersion: number, roundStartedAt: now, launchDate, dueAt: dueDate(now, launchDate), decidedAt: null, reopenedReason: null },
+    { actor, type: "resubmitted", summary: `Submitted version ${number}${launchDate && launchDate !== asset.launchDate ? `, launching ${formatDate(launchDate)}` : ""}`, data: { version: number, fingerprint } },
   );
   await startPrecheck(tx, asset.id, { waitForClaude: true });
   await notify(tx, asset.reviewerId ? [asset.reviewerId] : await reviewerIds(tx), `${asset.title}: version ${number} is ready to review`, `/assets/${asset.id}`);
@@ -140,7 +147,7 @@ export async function createNextVersion(
 export async function readReviewState(tx: Transaction, asset: AssetRow) {
   const current = await tx.select().from(findings).where(and(eq(findings.assetId, asset.id), eq(findings.versionNumber, asset.currentVersion)));
   const waiting = await tx.select({ id: comments.id }).from(comments).where(and(eq(comments.assetId, asset.id), eq(comments.needsReview, true)));
-  const check = (await precheckStates([asset.id])).get(asset.id);
+  const check = (await precheckStates([asset.id], tx)).get(asset.id);
   return {
     status: asset.status,
     submitterId: asset.submitterId,
@@ -233,8 +240,8 @@ export async function editAndApprove(
   if (version.body === input.body) throw new UserError("You didn't change the copy. Use Approve instead.");
 
   const book = await loadRulebook(asset.product, tx);
-  const dismissed = new Set(state.findings.filter((f) => f.status === "dismissed").map((f) => `${f.ruleId}|${f.quote ?? ""}`));
-  const fromCode = runCodeChecks(input.body, contextOf(asset), book.rules, book.rates).filter((f) => f.severity === "high" && !dismissed.has(`${f.ruleId}|${f.quote ?? ""}`));
+  const dismissed = state.findings.filter((f) => f.status === "dismissed");
+  const fromCode = runCodeChecks(input.body, contextOf(asset), book.rules, book.rates).filter((f) => f.severity === "high" && !dismissed.some((d) => sameProblem(d, f)));
   const carried = state.findings.filter((f) => stillBlocksAfterEdit({ ...f, stillInCopy: f.quote !== null && locateQuote(input.body, f.quote) !== null }));
   const problems = [...fromCode, ...carried];
   if (problems.length) throw new UserError(`Your edit isn't saved yet. Still to fix: ${problems.map((p) => p.explanation).join(" ")}`);

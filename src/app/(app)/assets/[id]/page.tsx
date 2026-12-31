@@ -18,7 +18,7 @@ import { BackToQueue, CopyText, ReviewerPicker, SendBack, Withdraw } from "@/fea
 import { PrecheckStatus } from "@/features/review/precheck-status";
 import { getAssetDetail } from "@/features/review/queries";
 import { ReviewWorkspace } from "@/features/review/review-workspace";
-import { approvalBlockers, LIVE_PAGE_REASON } from "@/features/review/rules-of-review";
+import { approvalBlockers, isFinished, LIVE_PAGE_REASON } from "@/features/review/rules-of-review";
 import { VersionCompare } from "@/features/review/version-compare";
 import { approvedWording } from "@/features/rules/queries";
 import { wordingFor } from "@/features/rules/wording";
@@ -62,6 +62,7 @@ export default async function AssetPage({ params }: PageProps<"/assets/[id]">) {
   const wrongPages = detail.placements.filter(({ issue }) => issue?.kind === "changed").length;
   // One strip says it all when the ad came back because of that page.
   const sentBackForPage = canAnswer && wrongPages > 0 && Boolean(asset.reopenedReason?.startsWith(LIVE_PAGE_REASON));
+  const finished = isFinished(asset);
   const wording = mayRevise ? await approvedWording() : [];
 
   const pages = asset.affiliateId && asset.approvedVersion && (
@@ -96,7 +97,7 @@ export default async function AssetPage({ params }: PageProps<"/assets/[id]">) {
           {!reviewing && (underReview || asset.status === "changes_requested") && <Withdraw assetId={asset.id} rev={asset.rev} />}
           {!reviewing && (asset.status === "approved" || closed) && (
             <div className="flex flex-wrap gap-2">
-              {asset.status === "approved" && !version.file && <CopyText text={version.body} />}
+              {asset.status === "approved" && !finished && !version.file && <CopyText text={version.body} />}
               <Link href={`/submit?from=${asset.id}`} className={buttonStyle()}>Start a new ad from this</Link>
             </div>
           )}
@@ -125,7 +126,8 @@ export default async function AssetPage({ params }: PageProps<"/assets/[id]">) {
         {!underReview && lastDecision?.note && (
           <div className="mt-3 rounded-md border border-line bg-surface px-4 py-3 text-sm"><strong>{detail.reviewerName ?? "The reviewer"} wrote:</strong><p className="mt-1 whitespace-pre-wrap">{lastDecision.note}</p></div>
         )}
-        {!reviewing && underReview && <p className="mt-3 rounded-md bg-accent-soft px-4 py-2.5 text-sm">A reviewer has your ad. You&apos;ll get a notification when there&apos;s a decision or a question.</p>}
+        {!reviewing && underReview && <p className="mt-3 rounded-md bg-accent-soft px-4 py-2.5 text-sm">{detail.reviewerName ? `${detail.reviewerName} is reviewing your ad.` : "Your ad is in the queue."} You&apos;ll get a notification when there&apos;s a decision or a question.</p>}
+        {!reviewing && finished && <p className="mt-3 rounded-md bg-accent-soft px-4 py-2.5 text-sm"><strong>This one-time ad has already run.</strong> To use it again, start a new ad from it.</p>}
         {!reviewing && asset.status === "approved" && lastDecision?.reviewerEdited && <p className="mt-3 rounded-md bg-good-soft px-4 py-2.5 text-sm"><strong>Approved with edits.</strong> Use this version. Open &ldquo;What changed&rdquo; to see the edits.</p>}
       </header>
 
@@ -135,8 +137,9 @@ export default async function AssetPage({ params }: PageProps<"/assets/[id]">) {
             assetId={asset.id}
             rev={asset.rev}
             nextNumber={asset.currentVersion + 1}
-            // The pre-check asks for a launch date that hasn't passed. The asset keeps its own date.
-            details={{ duration: asset.duration, title: asset.title, product: asset.product, channel: asset.channel, audience: asset.audience, launchDate: asset.launchDate && daysUntil(asset.launchDate) >= 0 ? asset.launchDate : today() }}
+            minDate={today()}
+            // A launch date that has passed starts empty, so the submitter picks a new one.
+            details={{ duration: asset.duration, title: asset.title, product: asset.product, channel: asset.channel, audience: asset.audience, launchDate: asset.launchDate && daysUntil(asset.launchDate) >= 0 ? asset.launchDate : "" }}
             toFix={findings.map((f) => ({ id: f.id, title: f.ruleTitle, severity: f.severity, explanation: f.explanation, suggestion: f.suggestion }))}
             copy={{ body: version.body, sourceUrl: version.sourceUrl, uploadId: version.uploadId, fileName: version.file?.name ?? null }}
             disclosures={wordingFor(wording, { product: asset.product, audience: asset.audience, isAffiliate: asset.affiliateId !== null })}

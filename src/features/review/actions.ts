@@ -16,9 +16,10 @@ import { runAction, type ActionResult } from "@/lib/action-result";
 import { daysUntil } from "@/lib/dates";
 import { StaleError, UserError } from "@/lib/errors";
 import { isReviewer, requireActor } from "@/lib/session";
+import { plural } from "@/lib/utils";
 import type { Role } from "@/lib/types";
 import { isFastLane } from "./rules-of-review";
-import { decide, editAndApprove, lockAsset, moveAsset, readReviewState, reopenAsset, reviewerIds } from "./workflow";
+import { holdRules, decide, editAndApprove, lockAsset, moveAsset, readReviewState, reopenAsset, reviewerIds } from "./workflow";
 
 const REVIEWERS: Role[] = ["reviewer", "lead"];
 const EVERYONE: Role[] = ["marketer", "affiliate", "reviewer", "lead"];
@@ -82,9 +83,11 @@ export async function answerFinding(input: z.infer<typeof findingChange>): Promi
     const change = valid(findingChange, input);
     if (change.to === "dismissed" && !change.reason) throw new UserError("Say why you're dismissing it. The reason goes in the history.");
     await db.transaction(async (tx) => {
+      const [target] = await tx.select({ assetId: findings.assetId }).from(findings).where(eq(findings.id, change.findingId));
+      const asset = target && (await lockAsset(tx, target.assetId));
+      // Read after the lock, because someone else may have answered while this waited.
       const [found] = await tx.select().from(findings).where(eq(findings.id, change.findingId));
-      if (!found) throw new UserError("The pre-check ran again and replaced this finding. Refresh to see the latest.");
-      const asset = await lockAsset(tx, found.assetId);
+      if (!asset || !found) throw new StaleError("The pre-check ran again and replaced this finding. Here's the latest.");
       if (asset.status !== "in_review" || asset.currentVersion !== found.versionNumber) throw new UserError("This version isn't under review anymore.");
       if (found.status !== change.from) throw new StaleError("Another reviewer just answered this finding. Here's the latest.");
       await tx
@@ -193,10 +196,16 @@ export async function addComment(input: z.infer<typeof newComment>): Promise<Act
   });
 }
 
-export async function markRepliesRead(assetId: string): Promise<ActionResult> {
+/** Marks only the replies that were on the reviewer's screen, so one that just arrived still gets read. */
+export async function markRepliesRead(assetId: string, commentIds: string[]): Promise<ActionResult> {
   return runAction(async () => {
-    await requireActor(REVIEWERS);
-    await db.update(comments).set({ needsReview: false }).where(and(eq(comments.assetId, assetId), eq(comments.needsReview, true)));
+    const user = await requireActor(REVIEWERS);
+    const ids = valid(z.array(z.uuid()).min(1).max(500), commentIds);
+    await db.transaction(async (tx) => {
+      const asset = await lockAsset(tx, assetId);
+      const read = await tx.update(comments).set({ needsReview: false }).where(and(eq(comments.assetId, asset.id), inArray(comments.id, ids), eq(comments.needsReview, true))).returning({ id: comments.id });
+      if (read.length) await record(tx, { actor: user, assetId: asset.id, type: "commented", summary: `Marked ${plural(read.length, "reply", "replies")} read`, internal: true });
+    });
     refresh();
     return undefined;
   });
@@ -224,6 +233,7 @@ export async function decideAsset(input: z.infer<typeof decision>, order: string
     const user = await requireActor(REVIEWERS);
     const choice = valid(decision, input);
     await db.transaction(async (tx) => {
+      await holdRules(tx);
       const asset = await lockAsset(tx, choice.assetId, choice.rev);
       await decide(tx, asset, user, { type: choice.type, note: choice.note || null, use: choice.type === "approve" ? choice.use : null });
     });
@@ -245,6 +255,7 @@ export async function approveWithEdits(input: z.infer<typeof edited>, order: str
     const user = await requireActor(REVIEWERS);
     const change = valid(edited, input);
     await db.transaction(async (tx) => {
+      await holdRules(tx);
       const asset = await lockAsset(tx, change.assetId, change.rev);
       await editAndApprove(tx, asset, user, { body: change.body, note: change.note || null, use: change.use });
     });
@@ -265,6 +276,7 @@ export async function approveFastLane(input: z.infer<typeof batch>): Promise<Act
     for (const item of items) {
       try {
         await db.transaction(async (tx) => {
+          await holdRules(tx);
           const asset = await lockAsset(tx, item.id, item.rev);
           if (!isFastLane(await readReviewState(tx, asset))) throw new UserError("It now needs a closer look.");
           await decide(tx, asset, user, { type: "approve", note: null, use: asset.duration === "once" ? { duration: "once" } : { duration: "ongoing", expiresAt }, inGroup: true });

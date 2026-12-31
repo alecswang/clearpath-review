@@ -5,7 +5,7 @@ import { revalidatePath } from "next/cache";
 import { desc, eq } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db/client";
-import { rateSheets, rules } from "@/db/schema";
+import { rateSheets, rules, settings } from "@/db/schema";
 import { record } from "@/features/audit/record";
 import { reopenAsset } from "@/features/review/workflow";
 import { runAction, type ActionResult } from "@/lib/action-result";
@@ -60,13 +60,15 @@ export async function saveRates(input: z.infer<typeof rateChange>): Promise<Acti
     const user = await requireActor(["lead"]);
     const { product, terms, version } = valid(rateChange, input);
     const reopened = await db.transaction(async (tx) => {
+      // Approvals in progress finish first, so none slips past this change.
+      await tx.select().from(settings).for("update");
       const [current] = await tx.select().from(rateSheets).where(eq(rateSheets.product, product)).orderBy(desc(rateSheets.version)).limit(1).for("update");
       if (current.version !== version) throw new UserError("Someone else changed these rates. Refresh to see them first.");
       const changed = (Object.keys(terms) as (keyof typeof terms)[]).filter((key) => terms[key] !== current.terms[key]);
       if (changed.length === 0) throw new UserError("Nothing changed.");
+      const affected = await assetsAffectedBy(product, terms, tx);
       await tx.insert(rateSheets).values({ product, version: version + 1, terms, changedById: user.id });
       await bump(tx, "rateSheetVersion");
-      const affected = await assetsAffectedBy(product, terms, tx);
       await record(tx, {
         actor: user,
         type: "rates_changed",

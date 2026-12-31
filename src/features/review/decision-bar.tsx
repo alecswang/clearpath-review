@@ -111,7 +111,7 @@ export function DecisionBar({ assetId, rev, version, body, isFile, blockers, ope
         </form>
       </Dialog>
 
-      <Dialog open={open === "edit"} onOpenChange={close} wide title="Edit and approve" description={`Your edit becomes version ${version + 1}, and it's checked again before it's approved.`}>
+      <Dialog open={open === "edit"} onOpenChange={close} wide title="Edit and approve" description={`Your edit becomes version ${version + 1}, and the code checks run on it before it's approved.`}>
         <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); finish(() => approveWithEdits({ assetId, rev, body: copy, note, use }, queuePlace.after(assetId)), "Edited and approved."); }}>
           <Field id="edit-copy" label="Ad text"><Textarea id="edit-copy" rows={12} value={copy} onChange={(e) => setCopy(e.target.value)} className="font-copy" required /></Field>
           {useFields}

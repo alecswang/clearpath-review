@@ -78,7 +78,7 @@
       "extra": [
         {
           "rule": "ALL-NET-IMPRESSION",
-          "why": "The wording presents 9.99% as the one rate for all personal loans, but the current rate sheet runs from 8.99% to 29.99% APR. Many readers could expect a much lower rate than they would be offered."
+          "why": "The ad presents 9.99% as the one rate for ClearPath personal loans, but the current rate sheet runs from 8.99% to 29.99% APR. A reasonable reader could expect 9.99% and then be offered a much higher rate."
         }
       ]
     },
@@ -139,7 +139,7 @@
       "extra": [
         {
           "rule": "ALL-UNSUPPORTED-CLAIM",
-          "why": "This is a specific speed claim that needs evidence on file, and the request doesn't show any."
+          "why": "This is a specific speed claim, and nothing in the request shows evidence that applicants typically finish in five minutes. It needs proof on file before it runs."
         }
       ]
     },

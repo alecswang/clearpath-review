@@ -4,6 +4,7 @@ import {
   downPayments,
   financeCharges,
   maxLoanAmounts,
+  originationFees,
   paymentAmounts,
   rateMentions,
   repaymentPeriods,
@@ -66,13 +67,14 @@ const prescreenNotice: Check = ({ text }) => {
   if (!/\bpre-?screen(?:ed)?\b/i.test(text)) missing.push('a statement that the offer is "prescreened"');
   if (!/\bopt(?:ing)?[\s-]?out\b|stop receiving/i.test(text)) missing.push("how to opt out");
   if (!/\b1?[\s.-]?\(?8(?:00|33|44|55|66|77|88)\)?[\s.-]?\d{3}[\s.-]?\d{4}\b/.test(text)) missing.push("a toll-free number");
+  if (!/\bnotice\b|\bsee\s+(?:the\s+)?(?:reverse|back|other side|below)\b/i.test(text)) missing.push("where to find the full opt-out notice");
   return missing.length
     ? [{ span: null, explanation: `This goes to a prescreened list, but the ad doesn't include ${list(missing)}.` }]
     : [];
 };
 
 const AFFILIATE_DISCLOSURE =
-  /\b(?:earn|receive|get|paid|pays?)\b[^.!?\n]{0,40}\b(?:commissions?|compensation|fee)\b|\bcompensat(?:ed|ion)\b[^.!?\n]{0,60}\b(?:partners?|advertisers?|lenders?|clearpath)\b|\bpaid (?:partner(?:ship)?|promotion|advertisement)\b|\bsponsored\b|\badvertiser disclosure\b|(?:^|\s)#(?:ad|sponsored)\b|\baffiliate (?:links?|partner|commission)\b/i;
+  /\b(?:earn|receive|get|paid|pays?)\b[^.!?\n]{0,40}\b(?:commissions?|compensation|fee)\b|\bcompensat(?:ed|ion)\b|\bpays?\s+us\b|\bpaid (?:partner(?:ship)?|promotion|advertisement)\b|\bsponsored\b|\badvertiser disclosure\b|(?:^|\s)#(?:ad|sponsored)\b|\baffiliate (?:links?|partner|commission)\b/i;
 
 const affiliateDisclosure: Check = ({ text }) =>
   AFFILIATE_DISCLOSURE.test(text)
@@ -150,12 +152,17 @@ const introRate: Check = ({ text }) => {
     });
 };
 
-const deferredInterest: Check = ({ text }) => {
+const deferredInterest: Check = ({ text, rates: sheet }) => {
   const pattern = /\b(?:no interest|interest[\s-]free|same as cash|deferred interest)\b[^.!?\n]*/gi;
   return [...text.matchAll(pattern)].flatMap((m): Hit[] => {
     const span: Span = { start: m.index, end: m.index + m[0].length, quote: m[0].trim() };
     const period = /\b\d{1,2}[\s-]+months?\b|\buntil\b|\bfor\b/i.exec(m[0]);
     if (!period) return [];
+    // A 0% intro APR isn't deferred interest, so "if paid in full" would describe it wrongly.
+    if (sheet.introApr === 0 && /\bintro(?:ductory)?\b/i.test(text) && !/paid in full|deferred|same as cash/i.test(text)) {
+      if (rateMentions(text).some((rate) => rate.kind === "apr" && !rate.promotional)) return [];
+      return [{ span, explanation: "The ad promises no interest for a period, but doesn't say what APR applies afterward.", suggestion: `Write it as "0% intro APR for ${sheet.introMonths} months, then ${pct(sheet.aprMin)} to ${pct(sheet.aprMax)} variable APR."` }];
+    }
     const missing: string[] = [];
     const paidInFull = /if (?:it's |it is )?paid in full/i.exec(m[0]);
     if (!paidInFull || paidInFull.index > period.index) missing.push('"if paid in full" before the period');
@@ -195,6 +202,17 @@ function rateProblem(rate: RateMention, sheet: RateSheetTerms): string | null {
   return null;
 }
 
+/** The intro period, from the rate's own sentence or the one after it: "0% intro APR on purchases. Enjoy it for 18 months." */
+function introPeriod(text: string, rate: RateMention): RegExpExecArray | null {
+  const own = sentenceAt(text, rate.start);
+  const pattern = /\b(\d{1,2})[\s-]+(?:months?|billing cycles?)\b/i;
+  const here = pattern.exec(own.quote);
+  if (here) return here;
+  const rest = /^[.!?]*\s*([^\n]*)/.exec(text.slice(own.end))![1];
+  const next = sentenceAt(rest, 0).quote;
+  return /\b(?:bonus|spend|earn|rewards?)\b/i.test(next) ? null : pattern.exec(next);
+}
+
 const rateSheetMatch: Check = ({ text, rates: sheet, context }) => {
   const hits: Hit[] = [];
   for (const rate of rateMentions(text)) {
@@ -203,6 +221,9 @@ const rateSheetMatch: Check = ({ text, rates: sheet, context }) => {
   }
   if (sheet.amountMax !== undefined) {
     for (const amount of maxLoanAmounts(text)) {
+      if (amount.exact && sheet.amountMin !== undefined && amount.value < sheet.amountMin) {
+        hits.push({ span: amount, explanation: `ClearPath's smallest loan is ${usd(sheet.amountMin)}, not ${usd(amount.value)}.` });
+      }
       if (amount.value > sheet.amountMax) {
         hits.push({ span: amount, explanation: `ClearPath lends up to ${usd(sheet.amountMax)}, not ${usd(amount.value)}.` });
       }
@@ -215,6 +236,18 @@ const rateSheetMatch: Check = ({ text, rates: sheet, context }) => {
       }
     }
   }
+  if (sheet.originationFeeMin !== undefined && sheet.originationFeeMax !== undefined) {
+    const range = `${pct(sheet.originationFeeMin)} to ${pct(sheet.originationFeeMax)}`;
+    for (const fee of originationFees(text)) {
+      const wrong = fee.low < sheet.originationFeeMin || fee.high > sheet.originationFeeMax || (fee.low !== fee.high && (fee.low !== sheet.originationFeeMin || fee.high !== sheet.originationFeeMax));
+      if (wrong) hits.push({ span: fee, explanation: `The origination fee is ${range}, but the ad says "${fee.quote}".` });
+    }
+  }
+  if (context.product !== "card") {
+    for (const m of text.matchAll(/\b(?:interest[\s-]free|(?:no|zero) interest(?!\s+rates?))\b/gi)) {
+      hits.push({ span: { start: m.index, end: m.index + m[0].length, quote: m[0] }, explanation: `ClearPath charges ${pct(sheet.aprMin)} to ${pct(sheet.aprMax)} APR on this product, so the ad can't say "${m[0]}".` });
+    }
+  }
   if (sheet.annualFee !== undefined && context.product === "card") {
     for (const fee of annualFees(text)) {
       if (fee.value !== sheet.annualFee) hits.push({ span: fee, explanation: `The annual fee is ${usd(sheet.annualFee)}, not ${usd(fee.value)}.` });
@@ -222,7 +255,7 @@ const rateSheetMatch: Check = ({ text, rates: sheet, context }) => {
   }
   if (sheet.introMonths !== undefined && context.product === "card") {
     for (const rate of rateMentions(text).filter((r) => r.promotional)) {
-      const months = /\b(\d{1,2})[\s-]+months?\b/i.exec(sentenceAt(text, rate.start).quote);
+      const months = introPeriod(text, rate);
       if (months && Number(months[1]) !== sheet.introMonths) {
         hits.push({ span: rate, explanation: `The intro period is ${sheet.introMonths} months, not ${months[1]}.` });
       }

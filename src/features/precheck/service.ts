@@ -1,6 +1,6 @@
 import "server-only";
 import { createHash } from "node:crypto";
-import { and, desc, eq, inArray, isNull, ne, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull, max, ne, sql } from "drizzle-orm";
 import { db, type Transaction } from "@/db/client";
 import { aiCache, assets, disclosures, findings, prechecks, rateSheets, rules as rulesTable, settings, uploads, versions } from "@/db/schema";
 import { fillDisclosure } from "@/features/rules/rulebook";
@@ -9,11 +9,11 @@ import { readStoredFile } from "@/lib/storage";
 import type { AssetContext, FindingDraft, PrecheckMode, Product, RateSheetTerms, Rule } from "@/lib/types";
 import { PROMPT_VERSION, runClaudeChecks, toFindings, type ClaudeAnswer } from "./claude-checks";
 import { runCodeChecks } from "./code-checks";
-import { mergeFindings } from "./compare";
+import { mergeFindings, sameProblem } from "./compare";
 import { scoreRisk } from "./risk";
 import { claimClaudeCall } from "./usage";
 
-type Reader = Pick<typeof db, "select">;
+type Reader = Pick<typeof db, "select" | "selectDistinctOn">;
 
 /** A pre-check that has been "running" longer than this has died, and can be retried. */
 export const STALLED_AFTER_MS = 3 * 60 * 1000;
@@ -35,7 +35,7 @@ export async function loadRulebook(product: Product, reader: Reader = db): Promi
     const body = rule.wordingId ? wording.get(rule.wordingId) : undefined;
     return body ? { ...rule, suggestion: `${rule.suggestion} ${fillDisclosure(body, sheet.terms)}` } : rule;
   });
-  return { rules, rates: sheet.terms, rulebookVersion: versionsRow.rulebookVersion, rateSheetVersion: versionsRow.rateSheetVersion };
+  return { rules, rates: sheet.terms, rulebookVersion: versionsRow.rulebookVersion, rateSheetVersion: sheet.version };
 }
 
 export const contextOf = (asset: Pick<typeof assets.$inferSelect, "product" | "channel" | "audience" | "affiliateId">): AssetContext => ({
@@ -63,7 +63,7 @@ export async function claudePart(input: {
 }): Promise<ClaudeOutcome> {
   const { text, context, book, codeFindings } = input;
   const key = createHash("sha256")
-    .update(JSON.stringify([PROMPT_VERSION, MODEL, text, context, input.uploadId, book.rulebookVersion, book.rateSheetVersion]))
+    .update(JSON.stringify([PROMPT_VERSION, MODEL, text, context, input.uploadId, [...book.rules].sort((a, b) => a.id.localeCompare(b.id)).map(({ id, enabled, title, description, kind, params }) => [id, enabled, title, description, kind, params]), book.rates]))
     .digest("hex");
   const finish = (saved: { answer: ClaudeAnswer; model: string }): ClaudeOutcome => ({
     findings: toFindings(saved.answer, text, context, book.rules, codeFindings),
@@ -125,11 +125,11 @@ export async function savePrecheck(
       ? await tx.select().from(findings).where(and(eq(findings.assetId, assetId), eq(findings.versionNumber, version.number - 1)))
       : [];
   // A second run on the same version must not lose Claude's findings if Claude fails this time.
-  const unhandledClaude = existing.filter((f) => f.source === "ai" && f.handledById === null && !f.carriedOver);
+  const unhandledClaude = existing.filter((f) => f.source === "ai" && f.handledById === null);
   const drafts = input.mode === "full" ? input.drafts : [...input.drafts, ...unhandledClaude];
 
   const merged = mergeFindings(earlier, drafts, version.body, input.mode === "full");
-  const fresh = merged.filter((item) => !handled.some((h) => h.ruleId === item.ruleId && (h.quote ?? "") === (item.quote ?? "")));
+  const fresh = merged.filter((item) => !handled.some((h) => h.status === "dismissed" ? sameProblem(h, item) : h.ruleId === item.ruleId && (h.quote ?? "") === (item.quote ?? "")));
   if (fresh.length) {
     await tx.insert(findings).values(
       fresh.map((f) => ({
@@ -212,18 +212,19 @@ export interface PrecheckState {
 }
 
 /** The latest pre-check for each asset's current version. */
-export async function precheckStates(assetIds: string[]): Promise<Map<string, PrecheckState>> {
+export async function precheckStates(assetIds: string[], reader: Reader = db): Promise<Map<string, PrecheckState>> {
   if (assetIds.length === 0) return new Map();
-  const [current] = await db.select().from(settings);
-  const rows = await db
-    .selectDistinctOn([assets.id], { assetId: assets.id, precheck: prechecks })
+  const [current] = await reader.select().from(settings);
+  const sheets = new Map((await reader.select({ product: rateSheets.product, version: max(rateSheets.version) }).from(rateSheets).groupBy(rateSheets.product)).map((s) => [s.product, s.version]));
+  const rows = await reader
+    .selectDistinctOn([assets.id], { assetId: assets.id, product: assets.product, precheck: prechecks })
     .from(assets)
     .innerJoin(versions, and(eq(versions.assetId, assets.id), eq(versions.number, assets.currentVersion)))
     .innerJoin(prechecks, eq(prechecks.versionId, versions.id))
     .where(inArray(assets.id, assetIds))
     .orderBy(assets.id, sql`${prechecks.createdAt} desc`);
   return new Map(
-    rows.map(({ assetId, precheck }) => {
+    rows.map(({ assetId, product, precheck }) => {
       const stalled = precheck.mode === "running" && Date.now() - precheck.createdAt.getTime() > STALLED_AFTER_MS;
       return [
         assetId,
@@ -231,7 +232,7 @@ export async function precheckStates(assetIds: string[]): Promise<Map<string, Pr
           mode: stalled ? "code_only" : precheck.mode,
           reason: stalled ? "Claude's check didn't finish." : precheck.reason,
           createdAt: precheck.createdAt,
-          outdated: precheck.rulebookVersion !== current.rulebookVersion || precheck.rateSheetVersion !== current.rateSheetVersion,
+          outdated: precheck.rulebookVersion !== current.rulebookVersion || precheck.rateSheetVersion !== sheets.get(product),
         },
       ];
     }),

@@ -17,7 +17,7 @@
 | Approving clean ads together | A filter shows low-risk ads where the checks found no problems. A reviewer can approve several at once, under their own name. Nothing is approved automatically, because the checks can miss things |
 | One time or ongoing | A one-time email is finished after it goes out, so nobody reviews it again. An ongoing ad gets a last day it's OK to use, then comes back for review |
 | Approval of an exact version | See below |
-| Edit and approve | One missing sentence shouldn't cost three days. The edit becomes a new version and is checked again before it's approved |
+| Edit and approve | One missing sentence shouldn't cost three days. The edit becomes a new version, and the code checks run on it before it's approved. Claude doesn't read it again, because a reviewer just did |
 | Handing work over | Anyone who reviews can assign an ad to someone else, and sees how many each person has waiting. Nothing gets stuck when a reviewer is away |
 | Starting from an approved ad | Most new ads are small changes to old ones. The new ad still gets its own review |
 | Who gets sent back most | One conversation with a marketer or affiliate can save many review rounds |
