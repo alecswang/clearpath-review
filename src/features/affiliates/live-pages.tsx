@@ -34,7 +34,7 @@ export function LivePage({ page, canAct }: { page: PageView; canAct: boolean }) 
   const [reason, setReason] = useState("");
   const { label, tone } = STATUS[page.status];
   return (
-    <div className="py-4 first:pt-0 last:pb-0">
+    <div data-tour={page.issue ? "page-with-issue" : "page"} className="py-4 first:pt-0 last:pb-0">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           {page.asset && <a href={`/assets/${page.asset.id}`} className="font-semibold hover:text-accent hover:underline">{page.asset.title}</a>}
@@ -57,7 +57,7 @@ export function LivePage({ page, canAct }: { page: PageView; canAct: boolean }) 
               <ul className="mt-1 list-disc space-y-1 pl-5 font-copy">{page.issue.missing.map((m) => <li key={m}>{m}</li>)}</ul>
             </details>
           )}
-          <p className="mt-2 text-muted">{canAct ? "The affiliate has been notified. The issue closes by itself once a scan finds the approved copy again." : "Put the approved copy back. The issue closes by itself at the next scan."}</p>
+          {!canAct && <p className="mt-2">Put the approved copy back.</p>}
           {canAct && (
             <div className="mt-3 flex flex-wrap gap-2">
               <Button size="small" onClick={() => setClosing("back_to_queue")}>Send ad back to queue</Button>

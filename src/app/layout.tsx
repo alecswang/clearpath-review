@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { Public_Sans, Source_Serif_4 } from "next/font/google";
 import { Toaster } from "sonner";
 import { TopBar } from "@/features/shell/top-bar";
-import { TourProvider } from "@/features/shell/tour";
+import { TourProvider } from "@/features/tour/tour";
 import { getCurrentUser } from "@/lib/session";
 import "./globals.css";
 

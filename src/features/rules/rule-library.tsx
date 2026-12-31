@@ -26,7 +26,7 @@ export function RuleLibrary({ rules, canEdit }: { rules: Rule[]; canEdit: boolea
   return (
     <Card>
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-4 py-3">
-        <p className="text-sm text-muted">{shown.length} rules. {canEdit ? "Changes apply to the next pre-check." : "Only the compliance lead can change them."}</p>
+        <p className="text-sm text-muted">{shown.length} rules{!canEdit && ". Only the compliance lead can change them."}</p>
         <Select aria-label="Product" value={product} onChange={(e) => setProduct(e.target.value as Product | "")} className="w-auto">
           <option value="">All products</option>
           {Object.entries(PRODUCT_LABEL).map(([value, label]) => <option key={value} value={value}>{label}</option>)}

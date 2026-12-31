@@ -29,7 +29,7 @@ export default async function MyAssetsPage({ searchParams }: PageProps<"/assets"
   if (tab.id === "approved") items.sort((a, b) => (a.asset.expiresAt ?? "9999").localeCompare(b.asset.expiresAt ?? "9999"));
   return (
     <>
-      <PageHeader title={user.affiliateName ? `${user.affiliateName}'s assets` : "My assets"} description="Anything that needs your changes comes first." action={<Link href="/submit" className={buttonStyle({ look: "primary" })}>Submit an ad</Link>} />
+      <PageHeader title={user.affiliateName ? `${user.affiliateName}'s assets` : "My assets"} action={<Link href="/submit" className={buttonStyle({ look: "primary" })}>Submit an ad</Link>} />
       <Card>
         <div className="flex flex-wrap items-center justify-between gap-x-4 border-b border-line px-2">
         <nav aria-label="Status" className="flex">

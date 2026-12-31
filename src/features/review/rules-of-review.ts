@@ -40,7 +40,7 @@ export function approvalBlockers(state: ReviewState, reviewerId: string): string
   return blockers;
 }
 
-/** The fast lane is only for assets with nothing left to answer and a finished pre-check. A person still approves them. */
+/** "Ready to approve" in the queue is only for assets with nothing left to answer and a finished pre-check. A person still approves them. */
 export function isFastLane(state: ReviewState & { riskScore: number; outdated: boolean; reopened: boolean }): boolean {
   return (
     state.status === "in_review" &&

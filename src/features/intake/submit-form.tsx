@@ -91,7 +91,7 @@ export function SubmitForm({ minDate, disclosures }: { minDate: string; disclosu
                 {Object.entries(AUDIENCE_LABEL).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
               </Select>
             </Field>
-            <Field id="launchDate" label="Launch date" error={errors.launchDate} hint="Sets the review deadline.">
+            <Field id="launchDate" label="Launch date" error={errors.launchDate}>
               <Input id="launchDate" type="date" min={minDate} value={details.launchDate} onChange={set("launchDate")} {...invalid("launchDate", errors.launchDate)} />
             </Field>
           </div>
@@ -99,9 +99,9 @@ export function SubmitForm({ minDate, disclosures }: { minDate: string; disclosu
             <CopySource key={formKey} value={copy} onChange={(value) => { setCopy(value); clearError("body"); }} error={errors.body} />
           </div>
           <div className="mt-6 flex flex-wrap items-center gap-3">
-            <Button look={draftCheck.result && !stale ? "secondary" : "primary"} busy={draftCheck.busy} onClick={check}>{draftCheck.result ? "Check again" : "Check it now"}</Button>
-            <Button type="submit" look={draftCheck.result && !stale ? "primary" : "secondary"} busy={sending.busy} disabled={draftCheck.busy}>Submit for review</Button>
-            {!copy.body && !details.title && <Button look="quiet" className="max-sm:px-0" onClick={fillExample}>Fill in an example</Button>}
+            <Button look={draftCheck.result && !stale ? "secondary" : "primary"} busy={draftCheck.busy} onClick={check} data-tour="check">{draftCheck.result ? "Check again" : "Check it now"}</Button>
+            <Button type="submit" look={draftCheck.result && !stale ? "primary" : "secondary"} busy={sending.busy} disabled={draftCheck.busy} data-tour="submit">Submit for review</Button>
+            {!copy.body && !details.title && <Button look="quiet" className="max-sm:px-0" onClick={fillExample} data-tour="example">Fill in an example</Button>}
             {highLeft > 0 && <p className="text-sm text-high">{highLeft === 1 ? "1 high-severity finding is" : `${highLeft} high-severity findings are`} left. The reviewer will likely send it back.</p>}
           </div>
         </form>

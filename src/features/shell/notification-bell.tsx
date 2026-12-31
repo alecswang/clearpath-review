@@ -32,7 +32,7 @@ export function NotificationBell({ notes }: { notes: Note[] }) {
       <Popover.Portal>
         <Popover.Content align="end" sideOffset={6} collisionPadding={12} className="z-50 max-h-[70dvh] w-[min(22rem,calc(100vw-1.5rem))] overflow-y-auto rounded-lg border border-line bg-surface shadow-lg">
           <p className="border-b border-line px-4 py-3 text-sm font-bold">Notifications</p>
-          {notes.length === 0 && <p className="px-4 py-8 text-center text-sm text-muted">Nothing yet. Decisions, comments and live page issues show up here.</p>}
+          {notes.length === 0 && <p className="px-4 py-8 text-center text-sm text-muted">Nothing yet</p>}
           {notes.map((note) => (
             <Link key={note.id} href={note.href} onClick={() => change(false)} className={cn("block border-b border-line px-4 py-3 text-sm last:border-0 hover:bg-page", note.unread && "bg-accent-soft/60")}>
               {note.text}

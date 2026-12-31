@@ -156,7 +156,7 @@ export async function decide(
   tx: Transaction,
   asset: AssetRow,
   reviewer: { id: string; name: string },
-  input: { type: DecisionType; note: string | null; expiresAt: string | null; via?: "fast lane" },
+  input: { type: DecisionType; note: string | null; expiresAt: string | null; inGroup?: boolean },
 ): Promise<void> {
   if (asset.submitterId === reviewer.id) throw new UserError("You submitted this asset, so someone else has to decide.");
   if (input.type === "approve") {
@@ -170,7 +170,7 @@ async function saveDecision(
   tx: Transaction,
   asset: AssetRow,
   reviewer: { id: string; name: string },
-  input: { type: DecisionType; note: string | null; expiresAt: string | null; reviewerEdited: boolean; via?: "fast lane" },
+  input: { type: DecisionType; note: string | null; expiresAt: string | null; reviewerEdited: boolean; inGroup?: boolean },
 ): Promise<void> {
   const [version] = await tx.select().from(versions).where(and(eq(versions.assetId, asset.id), eq(versions.number, asset.currentVersion)));
   const now = new Date();
@@ -186,7 +186,7 @@ async function saveDecision(
     createdAt: now,
   });
   const summary = {
-    approve: `Approved version ${version.number}${input.reviewerEdited ? " after editing it" : ""}${input.via ? ` in the ${input.via}` : ""}${input.expiresAt ? `, valid through ${formatDate(input.expiresAt)}` : ""}`,
+    approve: `Approved version ${version.number}${input.reviewerEdited ? " after editing it" : ""}${input.inGroup ? " together with others" : ""}${input.expiresAt ? `, valid through ${formatDate(input.expiresAt)}` : ""}`,
     request_changes: `Requested changes to version ${version.number}`,
     reject: `Rejected version ${version.number}`,
   }[input.type];

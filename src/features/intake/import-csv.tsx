@@ -29,7 +29,7 @@ export function ImportCsv({ templateDate }: { templateDate: string }) {
   return (
     <>
       <Button onClick={() => { setRows([]); setError(null); setOpen(true); }}><FileSpreadsheet className="size-4" aria-hidden /> Import from Excel</Button>
-      <Dialog open={open} onOpenChange={setOpen} wide title="Import from Excel" description="Save your tracker as a CSV file, then choose it here. You'll see every row before anything is imported.">
+      <Dialog open={open} onOpenChange={setOpen} wide title="Import from Excel" description="Save your tracker as a CSV file, then choose it here.">
         <input ref={picker} type="file" accept=".csv,text/csv" className="sr-only" tabIndex={-1} aria-hidden onChange={(e) => { void read(e.target.files?.[0]); e.target.value = ""; }} />
         <div className="flex flex-wrap items-center gap-3">
           <Button onClick={() => picker.current?.click()}>{rows.length ? "Choose another file" : "Choose a CSV file"}</Button>

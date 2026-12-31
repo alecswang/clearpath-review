@@ -85,7 +85,7 @@ export function QueueBoard({ waiting, decided, defaultExpiry }: { waiting: Queue
 
   const tabs: { id: Tab; label: string; count: number }[] = [
     { id: "review", label: "To review", count: waiting.length },
-    { id: "fast", label: "Fast lane", count: fast.length },
+    { id: "fast", label: "Ready to approve", count: fast.length },
     { id: "decided", label: "Decided", count: decided.length },
   ];
 
@@ -119,12 +119,6 @@ export function QueueBoard({ waiting, decided, defaultExpiry }: { waiting: Queue
         </div>
       </div>
 
-      {tab === "fast" && (
-        <p className="border-b border-line bg-page/60 px-4 py-2.5 text-sm text-muted">
-          Low-risk assets with a finished pre-check and nothing left to answer. Skim each one, then approve them together. Every approval is recorded under your name.
-        </p>
-      )}
-
       {selected.length > 0 && (
         <div className="sticky top-14 z-10 flex flex-wrap items-center gap-3 border-b border-line bg-accent-soft px-4 py-2.5 text-sm">
           <span className="font-semibold">{selected.length} selected</span>
@@ -141,7 +135,7 @@ export function QueueBoard({ waiting, decided, defaultExpiry }: { waiting: Queue
         filtered ? (
           <EmptyState title="No assets match"><Button look="quiet" size="small" onClick={() => { setSearch(""); setProduct(""); setOwner(""); }}>Clear the filters</Button></EmptyState>
         ) : tab === "fast" ? (
-          <EmptyState title="Nothing qualifies right now">An asset lands here when Claude and the code checks both finish and find nothing, and its risk is low.</EmptyState>
+          <EmptyState title="Nothing is ready to approve">Low-risk ads show up here when the checks find no problems.</EmptyState>
         ) : (
           <EmptyState title={tab === "review" ? "The queue is empty" : "No decisions yet"}>{tab === "review" && "New submissions show up here."}</EmptyState>
         )
@@ -152,7 +146,7 @@ export function QueueBoard({ waiting, decided, defaultExpiry }: { waiting: Queue
         </div>
         <ul>
           {rows.map((row) => (
-            <li key={row.id} className="flex items-stretch border-b border-line last:border-0 hover:bg-page/60">
+            <li key={row.id} data-tour-row={row.id} className="flex items-stretch border-b border-line last:border-0 hover:bg-page/60">
               {canPick && (
                 <label className="flex w-11 shrink-0 cursor-pointer items-center justify-center">
                   <input type="checkbox" className="size-4 accent-accent" checked={picked.has(row.id)} onChange={() => toggle(row.id)} aria-label={`Select ${row.title}`} />

@@ -8,7 +8,7 @@ A compliance review app for ClearPath Financial, a made-up lender that sells per
 
 ## Try it in three minutes
 
-Open the app and select **Take the 3-minute tour**. Or explore on your own:
+Open the app and select **Take the 3-minute tour**. It lights up each control and follows one ad from draft to decision. Or explore on your own:
 
 1. As **Maya** (marketer), select **Fill in an example**, then **Check it now**.
 2. As **Dana** (reviewer), open **Debt consolidation email**. Confirm a finding, then select **Request changes** and see the message write itself.

@@ -1,13 +1,12 @@
 import { cn } from "@/lib/utils";
 
-/** A number, how it compares with the period before, and what it means. */
-export function Stat({ label, value, change, meaning, main }: { label: string; value: string; change?: { text: string; better: boolean | null }; meaning: string; main?: boolean }) {
+/** A number, and how it compares with the period before. */
+export function Stat({ label, value, change, main }: { label: string; value: string; change?: { text: string; better: boolean | null }; main?: boolean }) {
   return (
     <div className="p-5">
       <p className="text-sm font-semibold">{label}</p>
       <p className={cn("mt-1 font-bold tracking-tight tabular-nums", main ? "text-5xl" : "text-2xl")}>{value}</p>
       {change && <p className={cn("mt-1 text-[0.8125rem] font-semibold", change.better === null ? "text-muted" : change.better ? "text-good" : "text-high")}>{change.text}</p>}
-      <p className="mt-1 text-[0.8125rem] text-muted">{meaning}</p>
     </div>
   );
 }

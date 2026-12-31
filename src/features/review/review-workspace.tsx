@@ -83,7 +83,7 @@ export function ReviewWorkspace({ body, file, findings, fixed, canAnswer, listFi
       </Card>
 
       <div className="min-w-0 space-y-5">
-        {listFindings && (canAnswer || findings.length > 0 || findingsEmpty) && <Card>
+        {listFindings && (canAnswer || findings.length > 0 || findingsEmpty) && <Card data-tour="findings">
           <div className="flex min-h-12 items-center justify-between gap-2 border-b border-line px-4 py-2">
             <h2 className="font-bold">{findingsTitle} <span className="font-normal text-muted tabular-nums">{findings.length || ""}</span></h2>
             {addFinding}

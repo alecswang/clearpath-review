@@ -18,31 +18,30 @@ const shortDate = (date: Date) => new Intl.DateTimeFormat("en-US", { month: "num
 
 export default async function DashboardPage() {
   const user = await requirePageUser(["reviewer", "lead"]);
-  const { current, previous, weeks, waiting, overdue, backlog, laterViolations, rules } = await getDashboard();
+  const { current, previous, weeks, overdue, backlog, laterViolations, rules } = await getDashboard();
   return (
     <>
-      <PageHeader title="Dashboard" description="Numbers cover the last 4 weeks unless they say otherwise. The history is sample data." action={<a href="/api/audit" className={buttonStyle()} download>Export audit trail</a>} />
+      <PageHeader title="Dashboard" action={<a href="/api/audit" className={buttonStyle()} download>Export audit trail</a>} />
 
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,2fr)_minmax(0,5fr)]">
-        <Card>
-          <Stat main label="Decisions per reviewer per week" value={oneDecimal(current.perReviewerPerWeek)} change={compare(current.perReviewerPerWeek, previous.perReviewerPerWeek, oneDecimal, true)} meaning="The main measure of the team's throughput." />
+        <Card data-tour="throughput" className="flex flex-col *:flex-1 *:content-center">
+          <Stat main label="Decisions per reviewer per week" value={oneDecimal(current.perReviewerPerWeek)} change={compare(current.perReviewerPerWeek, previous.perReviewerPerWeek, oneDecimal, true)} />
           <div className="border-t border-line">
-            <Stat label="Approved ads later found in violation" value={show(laterViolations, (n) => `${(n * 100).toFixed(1)}%`)} meaning="All time. If this climbs, the team is going too fast." />
+            <Stat label="Approved ads later found in violation, all time" value={show(laterViolations, (n) => `${(n * 100).toFixed(1)}%`)} />
           </div>
         </Card>
-        <Card className="min-w-0 p-5">
+        <Card className="min-w-0 p-5 pb-12">
           <h2 className="mb-4 font-bold">Decisions each week, last 8 weeks</h2>
           <ColumnChart unit="decisions" data={weeks.map((w) => ({ label: shortDate(w.from), value: w.decisions }))} />
-          <p className="mt-9 text-[0.8125rem] text-muted">Each label is the first day of the week.</p>
         </Card>
       </div>
 
-      <h2 className="mt-8 mb-3 text-lg font-bold">What drives it</h2>
+      <h2 className="mt-8 mb-3 text-lg font-bold">Last 4 weeks</h2>
       <Card className="grid divide-line max-lg:divide-y sm:grid-cols-2 lg:grid-cols-4 lg:divide-x">
-        <Stat label="Median time to decision" value={show(current.medianHours, time)} change={compare(current.medianHours, previous.medianHours, time, false)} meaning="From when a version is sent to the decision." />
-        <Stat label="Approved on the first try" value={show(current.firstPassRate, percent)} change={compare(current.firstPassRate, previous.firstPassRate, percent, true)} meaning="No changes requested and no reviewer edits." />
-        <Stat label="Versions per approval" value={show(current.versionsPerApproval, oneDecimal)} change={compare(current.versionsPerApproval, previous.versionsPerApproval, oneDecimal, false)} meaning="Fewer means less back and forth." />
-        <Stat label="Overdue right now" value={show(overdue, percent)} meaning={`${Math.round((overdue ?? 0) * waiting)} of ${waiting} assets in the queue.`} />
+        <Stat label="Median time to decision" value={show(current.medianHours, time)} change={compare(current.medianHours, previous.medianHours, time, false)} />
+        <Stat label="Approved on the first try" value={show(current.firstPassRate, percent)} change={compare(current.firstPassRate, previous.firstPassRate, percent, true)} />
+        <Stat label="Versions per approval" value={show(current.versionsPerApproval, oneDecimal)} change={compare(current.versionsPerApproval, previous.versionsPerApproval, oneDecimal, false)} />
+        <Stat label="Overdue right now" value={show(overdue, percent)} />
       </Card>
 
       <div className="mt-8 grid grid-cols-1 gap-5">
@@ -52,8 +51,7 @@ export default async function DashboardPage() {
         </Card>
         <Card className="min-w-0">
           <div className="px-5 pt-5 pb-3">
-            <h2 className="font-bold">Problems that come up most</h2>
-            <p className="text-[0.8125rem] text-muted">Last 8 weeks. If reviewers often dismiss one, its check needs work. If they often confirm it, teach marketers about it.</p>
+            <h2 className="font-bold">Most common problems, last 8 weeks</h2>
           </div>
           {rules.length === 0 ? <EmptyState title="No findings yet" /> : (
             <div className="overflow-x-auto">

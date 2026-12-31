@@ -39,7 +39,7 @@ export function FindingCard({ finding, number, active, canAnswer, showChange, on
   const settled = finding.status === "dismissed";
 
   return (
-    <li ref={ref} data-finding-card={finding.id} className={cn("scroll-my-32 border-b border-line last:border-0", active && "bg-accent-soft/50")}>
+    <li ref={ref} data-finding-card={finding.id} data-status={finding.status} className={cn("scroll-my-32 border-b border-line last:border-0", active && "bg-accent-soft/50")}>
       <div className="p-4">
         <div className="flex items-start gap-3">
           <button type="button" onClick={onPick} aria-label={`Show finding ${number} in the copy`} className={cn("mt-px grid size-6 shrink-0 place-items-center rounded-full text-xs font-bold", settled ? "bg-low-soft text-low" : "bg-ink text-white")}>{number}</button>
@@ -94,7 +94,7 @@ export function FindingCard({ finding, number, active, canAnswer, showChange, on
               <div className="mt-3 -ml-9 flex flex-wrap items-center gap-1 sm:ml-0 sm:gap-2">
                 {canAnswer && finding.status === "open" && (
                   <>
-                    <Button size="small" busy={busy} onClick={() => answer("confirmed")}><Check className="size-3.5" aria-hidden /> Confirm</Button>
+                    <Button size="small" busy={busy} onClick={() => answer("confirmed")} data-tour="confirm"><Check className="size-3.5" aria-hidden /> Confirm</Button>
                     <Button size="small" disabled={busy} onClick={() => setMode("dismiss")}>Dismiss</Button>
                     <Button size="small" look="quiet" disabled={busy} onClick={() => setMode("edit")}>Edit fix</Button>
                   </>

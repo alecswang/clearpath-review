@@ -52,7 +52,7 @@ export function DecisionBar({ assetId, rev, version, body, isFile, blockers, ope
   const mainIsChanges = confirmedCount > 0;
 
   const expiryField = (
-    <Field id="expires" label="Approval ends on" hint="It goes back to the queue on this date.">
+    <Field id="expires" label="Approval ends on">
       <Input id="expires" type="date" min={minExpiry} max={maxExpiry} value={expiresAt} onChange={(e) => setExpiresAt(e.target.value)} required />
     </Field>
   );
@@ -64,16 +64,14 @@ export function DecisionBar({ assetId, rev, version, body, isFile, blockers, ope
           <div className="min-w-0 flex-1 basis-64 text-sm" role="status">
             {blocked ? (
               <p><strong>Before you can approve:</strong> {blockers.join(" ")}{hasReplies && <> <a href="#comments" className="font-semibold text-accent underline">Go to comments</a></>}</p>
-            ) : openOther ? (
-              <p>Ready to decide. {openOther} smaller {openOther === 1 ? "finding is" : "findings are"} unanswered.</p>
             ) : (
-              <p>Ready to decide on version {version}.</p>
+              openOther > 0 && <p>{openOther} smaller {openOther === 1 ? "finding is" : "findings are"} unanswered.</p>
             )}
           </div>
           <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto">
             <Button look="quiet" disabled={ownWork} onClick={() => show("reject")} className="text-high hover:bg-high-soft">Reject</Button>
             {!isFile && <Button disabled={ownWork} onClick={() => show("edit")}>Edit and approve</Button>}
-            <Button look={mainIsChanges ? "primary" : "secondary"} disabled={ownWork} onClick={() => show("changes")}>Request changes</Button>
+            <Button look={mainIsChanges ? "primary" : "secondary"} disabled={ownWork} onClick={() => show("changes")} data-tour="request-changes">Request changes</Button>
             <Button look={mainIsChanges ? "secondary" : "primary"} disabled={blocked} onClick={() => show("approve")} className={isFile ? "max-sm:col-span-2" : undefined}>Approve</Button>
           </div>
         </div>
@@ -87,21 +85,21 @@ export function DecisionBar({ assetId, rev, version, body, isFile, blockers, ope
         </form>
       </Dialog>
 
-      <Dialog open={open === "changes"} onOpenChange={close} wide title="Request changes" description={confirmedCount ? "Drafted from the findings you confirmed. Edit it before you send it." : "Confirm findings first and this note writes itself, or type your own."}>
+      <Dialog open={open === "changes"} onOpenChange={close} wide title="Request changes">
         <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); finish(() => decideAsset({ type: "request_changes", assetId, rev, note }), "Changes requested."); }}>
           <Field id="changes-note" label="Message to the submitter"><Textarea id="changes-note" rows={12} value={note} onChange={(e) => setNote(e.target.value)} required minLength={5} /></Field>
-          <div className="flex justify-end gap-2"><Button onClick={() => setOpen(null)}>Cancel</Button><Button type="submit" look="primary" busy={busy}>Send</Button></div>
+          <div className="flex justify-end gap-2"><Button onClick={() => setOpen(null)}>Cancel</Button><Button type="submit" look="primary" busy={busy} data-tour="send">Send</Button></div>
         </form>
       </Dialog>
 
-      <Dialog open={open === "reject"} onOpenChange={close} title="Reject this asset" description="Use this when no edit would make it acceptable. The submitter has to start over.">
+      <Dialog open={open === "reject"} onOpenChange={close} title="Reject this asset" description="The submitter has to start over.">
         <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); finish(() => decideAsset({ type: "reject", assetId, rev, note }), "Rejected."); }}>
           <Field id="reject-note" label="Reason"><Textarea id="reject-note" rows={4} value={note} onChange={(e) => setNote(e.target.value)} required minLength={5} /></Field>
           <div className="flex justify-end gap-2"><Button onClick={() => setOpen(null)}>Cancel</Button><Button type="submit" look="danger" busy={busy}>Reject</Button></div>
         </form>
       </Dialog>
 
-      <Dialog open={open === "edit"} onOpenChange={close} wide title="Edit and approve" description={`For small fixes. Your edit is saved as version ${version + 1}, checked again and approved. The submitter sees what you changed.`}>
+      <Dialog open={open === "edit"} onOpenChange={close} wide title="Edit and approve" description={`Your edit becomes version ${version + 1}, and it's checked again before it's approved.`}>
         <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); finish(() => approveWithEdits({ assetId, rev, body: copy, note, expiresAt }), "Edited and approved."); }}>
           <Field id="edit-copy" label="Ad text"><Textarea id="edit-copy" rows={12} value={copy} onChange={(e) => setCopy(e.target.value)} className="font-copy" required /></Field>
           <div className="grid gap-4 sm:grid-cols-2">

@@ -76,7 +76,7 @@ export function CopySource({ value, onChange, error }: { value: CopyValue; onCha
             </>
           ) : (
             <>
-              <p className="text-sm text-muted">{busy ? "Uploading and reading the words. This can take 20 seconds." : "PNG, JPG, WebP or PDF, up to 4 MB. The image gets checked too, not only its words."}</p>
+              <p className="text-sm text-muted">{busy ? "Uploading and reading the words. This can take 20 seconds." : "PNG, JPG, WebP or PDF, up to 4 MB."}</p>
               <Button size="small" busy={busy} onClick={() => picker.current?.click()}>Choose a file</Button>
             </>
           )}
@@ -90,7 +90,7 @@ export function CopySource({ value, onChange, error }: { value: CopyValue; onCha
         </div>
       )}
 
-      <Field id="body" label={source === "text" ? "Ad text" : "Words in the ad"} hint={note ?? "Include every word, down to the fine print."} error={error}>
+      <Field id="body" label={source === "text" ? "Ad text" : "Words in the ad"} hint={note} error={error}>
         <Textarea id="body" rows={11} maxLength={MAX_COPY} value={value.body} onChange={(e) => onChange({ ...value, body: e.target.value })} className="font-copy text-[1.0625rem]" {...invalid("body", error)} />
       </Field>
     </div>

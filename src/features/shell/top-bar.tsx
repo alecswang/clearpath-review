@@ -2,13 +2,13 @@ import { desc, eq } from "drizzle-orm";
 import Link from "next/link";
 import { db } from "@/db/client";
 import { notifications, users } from "@/db/schema";
+import { TourButton } from "@/features/tour/tour";
 import { describeAge } from "@/lib/dates";
 import { homePath, isReviewer, type CurrentUser } from "@/lib/session";
 import { ROLE_LABEL } from "@/lib/types";
 import { NavLinks } from "./nav-links";
 import { NotificationBell } from "./notification-bell";
 import { RoleMenu } from "./role-menu";
-import { TourButton } from "./tour";
 
 const REVIEW_LINKS = [
   { href: "/queue", label: "Queue" },

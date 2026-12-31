@@ -11,8 +11,7 @@ export function ResetDemo() {
   const { busy, run } = useAction();
   const [open, setOpen] = useState(false);
   return (
-    <div className="mt-8 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-5 text-sm text-muted">
-      <p>This demo is shared. Reset it to put the sample data back the way it started.</p>
+    <div className="mt-8 flex flex-wrap items-center justify-end gap-3 border-t border-line pt-5 text-sm text-muted">
       <Button size="small" onClick={() => setOpen(true)}>Reset sample data</Button>
       <Dialog open={open} onOpenChange={setOpen} title="Reset the sample data?" description="This deletes everything visitors have submitted or decided, for everyone. You can't undo it.">
         <div className="flex justify-end gap-2">

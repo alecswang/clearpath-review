@@ -18,6 +18,16 @@
   --color-low-soft: #e8edf0;
   --color-good: #1a6640;
   --color-good-soft: #e1f2e8;
+  --color-spot: #f5b83d;
+  --animate-spot: spot 1.5s ease-out infinite;
+  @keyframes spot {
+    from {
+      box-shadow: 0 0 0 0 rgb(245 184 61 / 0.7);
+    }
+    to {
+      box-shadow: 0 0 0 10px rgb(245 184 61 / 0);
+    }
+  }
   --font-sans: var(--font-public-sans), system-ui, sans-serif;
   --font-copy: var(--font-source-serif), Georgia, serif;
 }
@@ -49,6 +59,16 @@ button:not(:disabled),
 select:not(:disabled),
 summary {
   cursor: pointer;
+}
+
+/* On phones the tour card takes the top of the screen, so dialogs sit at the bottom while it runs. */
+@media (width < 40rem) {
+  body:has([data-tour-layer]) [role="dialog"] {
+    top: auto;
+    bottom: 0.75rem;
+    translate: none;
+    max-height: calc(100dvh - 14.5rem);
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

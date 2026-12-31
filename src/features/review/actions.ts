@@ -238,8 +238,8 @@ export async function approveFastLane(input: z.infer<typeof batch>): Promise<Act
       try {
         await db.transaction(async (tx) => {
           const asset = await lockAsset(tx, item.id, item.rev);
-          if (!isFastLane(await readReviewState(tx, asset))) throw new UserError("It no longer qualifies for the fast lane.");
-          await decide(tx, asset, user, { type: "approve", note: null, expiresAt, via: "fast lane" });
+          if (!isFastLane(await readReviewState(tx, asset))) throw new UserError("It now needs a closer look.");
+          await decide(tx, asset, user, { type: "approve", note: null, expiresAt, inGroup: true });
         });
         approved += 1;
       } catch (error) {

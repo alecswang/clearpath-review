@@ -37,10 +37,10 @@ export function RateSheet({ product, terms, version, changed, canEdit }: { produ
   const input = { product, terms: next, version };
 
   return (
-    <Card className="p-5">
+    <Card className="p-5" data-tour={`rates-${product}`}>
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h2 className="text-lg font-bold">{PRODUCT_LABEL[product]}</h2>
-        <p className="text-[0.8125rem] text-muted">Version {version}, {changed}</p>
+        <p title={`Changed ${changed}`} className="text-[0.8125rem] text-muted">Version {version}</p>
       </div>
       <form className="mt-4" onSubmit={(e) => { e.preventDefault(); run(() => previewRates(input), setAffected); }}>
         <div className="grid grid-cols-2 items-end gap-x-4 gap-y-3">
@@ -65,7 +65,7 @@ export function RateSheet({ product, terms, version, changed, canEdit }: { produ
           </ul>
         )}
         <div className="mt-4 flex justify-end gap-2">
-          <Button onClick={() => setAffected(null)}>Cancel</Button>
+          <Button onClick={() => setAffected(null)} data-tour="cancel-rates">Cancel</Button>
           <Button look="primary" busy={busy} onClick={() => run(() => saveRates(input), ({ reopened }) => { setAffected(null); toast.success(reopened ? `Saved. ${plural(reopened, "ad")} went back to the queue.` : "Saved."); })}>Save rates</Button>
         </div>
       </Dialog>

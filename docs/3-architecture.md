@@ -17,7 +17,8 @@ src/features/      One folder per area, with its own actions, queries, component
   rules/           Rule library and rate sheet
   dashboard/       Metrics and charts
   audit/           Writing and exporting the audit trail
-  shell/           Top bar, demo roles, notifications, tour
+  shell/           Top bar, demo roles, notifications
+  tour/            Guided tour that lights up each control
 src/db/            Schema, migrations, sample data
 src/lib/           Shared helpers with no business rules
 src/components/    Shared interface parts

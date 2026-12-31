@@ -17,7 +17,7 @@ export default async function SubmitPage() {
   const waiting = mine.filter((item) => item.asset.status === "changes_requested");
   return (
     <>
-      <PageHeader title="Submit an ad" description="Check it first, fix what comes up, then send it to compliance." action={<ImportCsv templateDate={toDateString(addDays(new Date(), 30))} />} />
+      <PageHeader title="Submit an ad" action={<ImportCsv templateDate={toDateString(addDays(new Date(), 30))} />} />
       {waiting.length > 0 && (
         <p className="mb-5 rounded-lg border border-medium/30 bg-medium-soft px-4 py-3 text-sm">
           <strong>Waiting for your changes:</strong>{" "}

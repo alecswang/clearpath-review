@@ -54,7 +54,6 @@ export default async function AssetPage({ params }: PageProps<"/assets/[id]">) {
 
   const pages = asset.affiliateId && asset.approvedVersion && (
     <div>
-      <p className="mb-4 text-sm text-muted">Where this ad is live. Each page is compared with approved version {asset.approvedVersion}.</p>
       {detail.placements.length === 0 && <p className="mb-4 text-sm">No live pages added yet.</p>}
       <div className="divide-y divide-line">
         {detail.placements.map(({ placement, issue }) => (

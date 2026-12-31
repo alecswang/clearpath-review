@@ -14,7 +14,7 @@
 | Findings with a quote, a rule, a source and a fix | A reviewer can check the claim without leaving the page |
 | Rate sheet | Many ads break a rule because a number is old. When a rate changes, approved ads that no longer match go back to the queue |
 | Risk score with reasons | It's a sum of points a reviewer can read, not a guess from a model |
-| Fast lane | Low-risk ads with a finished pre-check and nothing to answer can be approved together, under the reviewer's name |
+| Ready to approve | Low-risk ads where the checks found no problems can be approved together, under the reviewer's name |
 | Approval of an exact version | See below |
 | Edit and approve | One missing sentence shouldn't cost three days. The edit becomes a new version and is checked again before it's approved |
 | Affiliate page scan | An approval means little if the live page says something else |

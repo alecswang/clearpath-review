@@ -17,22 +17,22 @@ export function PrecheckPanel({ result, stale, busy, disclosures, onInsert }: {
 }) {
   return (
     <div className="space-y-5 lg:sticky lg:top-20">
-      <Card>
+      <Card data-tour={result && !busy ? "results" : undefined}>
         <h2 className="border-b border-line px-4 py-3 font-bold">Pre-check</h2>
         <div aria-live="polite">
           {busy ? (
-            <p className="p-4 text-sm text-muted">Checking the rules and today&apos;s rates, then Claude reads it like a reviewer would. This takes up to 30 seconds.</p>
+            <p className="p-4 text-sm text-muted">Checking the ad. This can take up to 30 seconds.</p>
           ) : !result ? (
-            <p className="flex gap-3 p-4 text-sm text-muted"><ShieldCheck className="size-5 shrink-0 text-accent" aria-hidden /> <span>Select <strong>Check it now</strong> and problems show up here, before a reviewer sees them. Nothing is sent until you submit.</span></p>
+            <p className="flex gap-3 p-4 text-sm text-muted"><ShieldCheck className="size-5 shrink-0 text-accent" aria-hidden /> <span>Problems show up here after you check the ad.</span></p>
           ) : (
             <>
               {stale && <p className="border-b border-line bg-medium-soft px-4 py-2 text-sm">You changed something since this check.</p>}
               {result.problem && <p className="flex gap-2 border-b border-line bg-medium-soft px-4 py-2 text-sm"><CircleAlert className="mt-0.5 size-4 shrink-0 text-medium" aria-hidden /><span><strong>Code checks only.</strong> {result.problem} You can still submit.</span></p>}
               {result.findings.length === 0 ? (
-                <p className="flex gap-2 p-4 text-sm"><CircleCheck className="size-5 shrink-0 text-good" aria-hidden /> {result.problem ? "The code checks found nothing." : "Nothing found. A reviewer still makes the decision."}</p>
+                <p className="flex gap-2 p-4 text-sm"><CircleCheck className="size-5 shrink-0 text-good" aria-hidden /> {result.problem ? "The code checks found nothing." : "Nothing found."}</p>
               ) : (
                 <>
-                  <p className="border-b border-line px-4 py-2.5 text-sm text-muted">{plural(result.findings.length, "thing")} to look at. Fixing them now saves a round of review.</p>
+                  <p className="border-b border-line px-4 py-2.5 text-sm text-muted">{plural(result.findings.length, "thing")} to look at</p>
                   <ul className="divide-y divide-line">
                     {result.findings.map((f, i) => (
                       <li key={i} className="px-4 py-3 text-sm">
