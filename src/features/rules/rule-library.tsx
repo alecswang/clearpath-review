@@ -19,9 +19,11 @@ const GROUPS: { label: string; has: (rule: Rule) => boolean }[] = [
 
 const WHO: Record<Rule["scope"], string> = { all: "", affiliate: "Affiliate ads only", prescreened: "Prescreened lists only" };
 
-export function RuleLibrary({ rules, canEdit }: { rules: Rule[]; canEdit: boolean }) {
+type SavedRule = Rule & { version: number };
+
+export function RuleLibrary({ rules, canEdit }: { rules: SavedRule[]; canEdit: boolean }) {
   const [product, setProduct] = useState<Product | "">("");
-  const [editing, setEditing] = useState<Rule | null>(null);
+  const [editing, setEditing] = useState<SavedRule | null>(null);
   const [adding, setAdding] = useState(false);
   const shown = rules.filter((r) => !product || r.products.includes(product));
   return (
@@ -73,14 +75,14 @@ export function RuleLibrary({ rules, canEdit }: { rules: Rule[]; canEdit: boolea
   );
 }
 
-function EditRule({ rule, onClose }: { rule: Rule; onClose: () => void }) {
+function EditRule({ rule, onClose }: { rule: SavedRule; onClose: () => void }) {
   const { busy, run } = useAction();
   const [severity, setSeverity] = useState<Severity>(rule.severity);
   const [enabled, setEnabled] = useState(rule.enabled);
   const [phrases, setPhrases] = useState(rule.params.phrases?.join("\n") ?? "");
   const save = () =>
     run(
-      () => saveRule({ id: rule.id, severity, enabled, phrases: rule.params.phrases ? phrases.split("\n").map((p) => p.trim()).filter(Boolean) : undefined }),
+      () => saveRule({ id: rule.id, version: rule.version, severity, enabled, phrases: rule.params.phrases ? phrases.split("\n").map((p) => p.trim()).filter(Boolean) : undefined }),
       () => { toast.success("Saved. Ads in the queue are marked so you can check them again."); onClose(); },
     );
   return (

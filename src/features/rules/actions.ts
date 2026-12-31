@@ -11,7 +11,7 @@ import { scanPagesOf } from "@/features/affiliates/scan";
 import { record, SYSTEM } from "@/features/audit/record";
 import { reopenAsset } from "@/features/review/workflow";
 import { runAction, type ActionResult } from "@/lib/action-result";
-import { UserError } from "@/lib/errors";
+import { StaleError, UserError } from "@/lib/errors";
 import { requireActor } from "@/lib/session";
 import { PRODUCT_LABEL } from "@/lib/types";
 import { plural } from "@/lib/utils";
@@ -88,6 +88,7 @@ export async function saveRates(input: z.infer<typeof rateChange>): Promise<Acti
 }
 
 const ruleChange = z.object({
+  version: z.number().int(),
   id: z.string(),
   severity: z.enum(["high", "medium", "low"]),
   enabled: z.boolean(),
@@ -101,6 +102,7 @@ export async function saveRule(input: z.infer<typeof ruleChange>): Promise<Actio
     await db.transaction(async (tx) => {
       const [rule] = await tx.select().from(rules).where(eq(rules.id, change.id)).for("update");
       if (!rule) throw new UserError("That rule doesn't exist.");
+      if (rule.version !== change.version) throw new StaleError("Someone else changed this rule while you had it open. Close it and open it again to see their change.");
       const editsPhrases = rule.params.phrases !== undefined && change.phrases !== undefined;
       const phrases = editsPhrases ? [...new Set(change.phrases)] : rule.params.phrases;
       if (editsPhrases && phrases!.length === 0) throw new UserError("Keep at least one phrase, or turn the rule off.");

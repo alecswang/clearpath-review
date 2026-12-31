@@ -476,3 +476,54 @@ test("nothing typed during a slow save gets lost", async ({ browser }) => {
   await priya.getByRole("dialog").getByRole("button", { name: "Cancel" }).click();
   await expect(loan.getByLabel("Lowest APR")).not.toHaveAttribute("readonly");
 });
+
+test("pressing Enter twice reads a web page once, and Undo brings the typed text back", async ({ browser }) => {
+  const maya = await as(browser, "Maya Chen");
+  await maya.goto("/submit");
+  await maya.getByLabel("Ad text", { exact: true }).fill("My own words.");
+  await maya.getByRole("button", { name: "Web page" }).click();
+  await maya.getByLabel("Web address").fill("/sites/loanscout-guide");
+  let reads = 0;
+  await maya.route("**/submit", async (route) => {
+    if (route.request().method() === "POST") { reads += 1; await new Promise((done) => setTimeout(done, 1000)); }
+    await route.continue();
+  });
+  await maya.getByLabel("Web address").press("Enter");
+  await maya.getByLabel("Web address").press("Enter");
+  await expect(maya.getByLabel("Words in the ad")).toHaveValue(/LoanScout/);
+  await maya.getByRole("button", { name: "Undo" }).click();
+  await expect(maya.getByLabel("Words in the ad")).toHaveValue("My own words.");
+  expect(reads).toBe(1);
+});
+
+test("two people can't overwrite each other's rule or issue", async ({ browser }) => {
+  const [first, second] = [await as(browser, "Priya Shah"), await as(browser, "Priya Shah")];
+  for (const page of [first, second]) {
+    await page.goto("/rules");
+    await page.getByRole("button", { name: /^Edit No unsupported "best"/ }).click();
+  }
+  await first.getByLabel("Phrases to flag").press("End");
+  await first.getByLabel("Phrases to flag").pressSequentially("\ncheapest money around");
+  await first.getByRole("button", { name: "Save rule" }).click();
+  await expect(first.getByText("Saved.", { exact: false })).toBeVisible();
+  await second.getByLabel("Severity").last().selectOption("low");
+  await second.getByRole("button", { name: "Save rule" }).click();
+  await expect(second.getByText("Someone else changed this rule", { exact: false })).toBeVisible();
+  // The keyboard focus stays on the button instead of dropping to the top of the page.
+  await expect(second.getByRole("button", { name: "Save rule" })).toBeFocused();
+
+  await first.goto("/dashboard");
+  await first.getByRole("button", { name: "Reset sample data" }).click();
+  await first.getByRole("button", { name: "Reset for everyone" }).click();
+  await expect(first.getByText("The sample data is back to the start.")).toBeVisible();
+  for (const page of [first, second]) {
+    await page.goto("/live-ads");
+    await page.locator("[data-tour=page-with-issue]").filter({ hasText: "CardWise everyday card review" }).getByRole("button", { name: "Not a problem" }).click();
+    await page.getByLabel("Reason").fill("The partner agreed this wording.");
+  }
+  await first.getByRole("button", { name: "Close issue" }).click();
+  await expect(first.getByText("Issue closed.")).toBeVisible();
+  await second.getByRole("button", { name: "Close issue" }).click();
+  await expect(second.getByText("This issue is already closed.")).toBeVisible();
+  await expect(second.getByRole("dialog")).toHaveCount(0);
+});

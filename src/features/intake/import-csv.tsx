@@ -18,6 +18,7 @@ export function ImportCsv({ templateDate, reviewDays }: { templateDate: string; 
   const [rows, setRows] = useState<CsvRow[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [found, setFound] = useState<Map<number, string[]>>(new Map());
+  const [unchecked, setUnchecked] = useState(false);
   const good = rows.flatMap((r) => (r.asset ? [r.asset] : []));
 
   const read = async (file: File | undefined) => {
@@ -26,8 +27,9 @@ export function ImportCsv({ templateDate, reviewDays }: { templateDate: string; 
     setRows(parsed.rows);
     setError(parsed.error);
     setFound(new Map());
+    setUnchecked(false);
     const ready = parsed.rows.filter((r) => r.asset);
-    if (ready.length) checking.run(() => checkRows(ready.map((r) => r.asset!)), (problems) => setFound(new Map(ready.map((r, i) => [r.line, problems[i]]))));
+    if (ready.length) checking.run(() => checkRows(ready.map((r) => r.asset!)), (problems) => setFound(new Map(ready.map((r, i) => [r.line, problems[i]]))), () => setUnchecked(true));
   };
   const template = `data:text/csv;charset=utf-8,${encodeURIComponent(`${CSV_COLUMNS.join(",")},${DURATION_COLUMN},${REASON_COLUMN}\nSpring card email,Credit card,Email,General public,${templateDate},"Earn 2% cash back on groceries and gas.",One time,\n`)}`;
 
@@ -47,7 +49,7 @@ export function ImportCsv({ templateDate, reviewDays }: { templateDate: string; 
               {rows.map((row) => (
                 <li key={row.line} className="flex flex-wrap justify-between gap-x-4 px-3 py-2 text-sm">
                   <span><span className="text-muted">Row {row.line}</span> {row.title}</span>
-                  {row.problems.length ? <span className="text-high">{row.problems.join(" ")}</span> : found.get(row.line)?.length ? <span className="text-medium">Likely to be sent back: {found.get(row.line)!.join(", ")}</span> : <span className="text-good">Ready</span>}
+                  {row.problems.length ? <span className="text-high">{row.problems.join(" ")}</span> : found.get(row.line)?.length ? <span className="text-medium">Likely to be sent back: {found.get(row.line)!.join(", ")}</span> : <span className={unchecked ? "text-muted" : "text-good"}>{unchecked ? "Ready, but the wording wasn\'t checked" : "Ready"}</span>}
                 </li>
               ))}
             </ul>

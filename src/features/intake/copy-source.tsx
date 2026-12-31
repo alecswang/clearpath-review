@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Field, Input, invalid, Textarea } from "@/components/ui/field";
+import { useSaving } from "@/components/ui/saving";
 import { useAction } from "@/components/use-action";
 import { cn } from "@/lib/utils";
 import { readWebPage, uploadFile } from "./actions";
@@ -28,6 +29,8 @@ const SOURCES = [
 /** The ad itself: typed in, uploaded or read from a page. The words always end up in an editable box. */
 export function CopySource({ value, onChange, onBusy, error }: { value: CopyValue; onChange: (value: CopyValue) => void; onBusy: (busy: boolean) => void; error?: string }) {
   const { busy, run } = useAction();
+  const saving = useSaving();
+  const locked = busy || saving;
   // Sending or checking the ad now would leave out what's still being read.
   useEffect(() => onBusy(busy), [busy, onBusy]);
   const [source, setSource] = useState<Source>(value.uploadId ? "file" : "text");
@@ -61,7 +64,7 @@ export function CopySource({ value, onChange, onBusy, error }: { value: CopyValu
     });
   };
   const read = () =>
-    run(() => readWebPage(address), (text) => {
+    !locked && run(() => readWebPage(address), (text) => {
       const before = latest.current;
       const next = { ...before, body: text, sourceUrl: address.trim() };
       offerUndo("The page's words replaced the text.", before, next);
@@ -83,7 +86,7 @@ export function CopySource({ value, onChange, onBusy, error }: { value: CopyValu
       {source === "file" && (
         <div
           onDragOver={(e) => e.preventDefault()}
-          onDrop={(e) => { e.preventDefault(); if (!busy) upload(e.dataTransfer.files[0]); }}
+          onDrop={(e) => { e.preventDefault(); if (!locked) upload(e.dataTransfer.files[0]); }}
           className="mb-3 flex flex-wrap items-center justify-between gap-3 rounded-md border border-dashed border-line-strong bg-subtle/60 p-4"
         >
           <input ref={picker} type="file" className="sr-only" tabIndex={-1} aria-hidden accept="image/png,image/jpeg,image/webp,application/pdf" onChange={(e) => { upload(e.target.files?.[0]); e.target.value = ""; }} />

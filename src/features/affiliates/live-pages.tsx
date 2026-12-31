@@ -38,7 +38,10 @@ export function LivePage({ page, canAct, adStatus }: { page: PageView; canAct: b
   const over = adStatus === "rejected" || adStatus === "withdrawn";
   const { busy, run } = useAction();
   const [closing, setClosing] = useState<"not_a_problem" | "back_to_queue" | null>(null);
-  const [reason, setReason] = useState("");
+  const [reasons, setReasons] = useState({ not_a_problem: "", back_to_queue: "" });
+  const reason = closing ? reasons[closing] : "";
+  // Someone else can close the issue while this window is open.
+  if (closing && !page.issue) setClosing(null);
   const [removing, setRemoving] = useState(false);
   // Without an approval there's nothing for the page to match. After a rate change, for one, the words are still the same.
   const { label, tone } = approved ? STATUS[page.status]
@@ -55,7 +58,7 @@ export function LivePage({ page, canAct, adStatus }: { page: PageView; canAct: b
           </div>
           {canAct && <Button size="small" className="shrink-0" busy={busy} onClick={() => run(() => scanOne(page.id), ({ result }) => toast[result === "match" || result === "accepted" ? "success" : "warning"](RESULT[result]))}>Check now</Button>}
         </div>
-        <p className="mt-1 flex flex-wrap items-center gap-2 text-[0.8125rem] text-muted"><Badge tone={tone}>{label}</Badge>{page.scanned && `Checked ${page.scanned}`}{canAct && <button type="button" className="font-semibold text-accent hover:underline" onClick={() => setRemoving(true)}>Stop watching</button>}</p>
+        <p className="mt-1 flex flex-wrap items-center gap-2 text-[0.8125rem] text-muted"><Badge tone={tone}>{label}</Badge>{page.scanned && `Checked ${page.scanned}`}{canAct && <button type="button" disabled={busy} className="font-semibold text-accent hover:underline disabled:opacity-50" onClick={() => setRemoving(true)}>Stop watching</button>}</p>
       </div>
       {page.issue && (
         <div className="mt-3 rounded-md border border-high/25 bg-high-soft/50 p-3 text-sm">
@@ -77,8 +80,8 @@ export function LivePage({ page, canAct, adStatus }: { page: PageView; canAct: b
           {canAct && !approved && <p className="mt-2">This ad isn&apos;t approved now, so the issue stays open until the page is fixed or taken down.</p>}
           {canAct && approved && (
             <div className="mt-3 flex flex-wrap gap-2">
-              <Button size="small" onClick={() => setClosing("back_to_queue")}>Send ad back to queue</Button>
-              <Button size="small" look="quiet" onClick={() => setClosing("not_a_problem")}>Not a problem</Button>
+              <Button size="small" disabled={busy} onClick={() => setClosing("back_to_queue")}>Send ad back to queue</Button>
+              <Button size="small" look="quiet" disabled={busy} onClick={() => setClosing("not_a_problem")}>Not a problem</Button>
             </div>
           )}
         </div>
@@ -87,8 +90,8 @@ export function LivePage({ page, canAct, adStatus }: { page: PageView; canAct: b
         <div className="flex justify-end gap-2"><Button onClick={() => setRemoving(false)}>Cancel</Button><Button look="danger" busy={busy} onClick={() => run(() => removePlacement(page.id), () => { setRemoving(false); toast.success("Stopped watching the page."); })}>Stop watching</Button></div>
       </Dialog>
       <Dialog busy={busy} open={closing !== null} onOpenChange={(o) => !o && setClosing(null)} title={closing === "back_to_queue" ? "Send the ad back to the queue" : "Close this issue"} description={closing === "back_to_queue" ? "Its approval ends now, and someone reviews it again. This issue stays open until the page is fixed." : "The approval stays. If the page changes again, the next check opens a new issue."}>
-        <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); run(() => closeIssue(page.issue!.id, page.issue!.key, closing!, reason), () => { setClosing(null); setReason(""); toast.success(closing === "back_to_queue" ? "The ad is back in the queue." : "Issue closed."); }); }}>
-          <Field id="close-reason" label="Reason"><Textarea id="close-reason" rows={3} value={reason} onChange={(e) => setReason(e.target.value)} required minLength={5} /></Field>
+        <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); run(() => closeIssue(page.issue!.id, page.issue!.key, closing!, reason), () => { setClosing(null); setReasons({ not_a_problem: "", back_to_queue: "" }); toast.success(closing === "back_to_queue" ? "The ad is back in the queue." : "Issue closed."); }); }}>
+          <Field id="close-reason" label="Reason"><Textarea id="close-reason" rows={3} value={reason} onChange={(e) => closing && setReasons({ ...reasons, [closing]: e.target.value })} required minLength={5} /></Field>
           <div className="flex justify-end gap-2"><Button onClick={() => setClosing(null)}>Cancel</Button><Button type="submit" look="primary" busy={busy}>{closing === "back_to_queue" ? "Send back" : "Close issue"}</Button></div>
         </form>
       </Dialog>
