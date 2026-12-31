@@ -162,3 +162,21 @@ test("a message survives closing the dialog by accident", async ({ browser }) =>
   await dana.getByRole("button", { name: "Request changes" }).click();
   await expect(dana.getByLabel("Message to the submitter")).toHaveValue("Please use the new banner.");
 });
+
+test("only wording that belongs in the ad is offered", async ({ browser }) => {
+  const maya = await as(browser, "Maya Chen");
+  await maya.goto("/submit");
+  await fillWhenReady(maya, "Personal loans from ClearPath.");
+  await maya.getByLabel("Product").selectOption("loan");
+  await maya.getByText("Approved wording").click();
+  await expect(maya.getByText("Approval limits")).toBeVisible();
+  await expect(maya.getByText("Affiliate disclosure")).toHaveCount(0);
+  await expect(maya.getByText("Prescreen opt-out notice (short)")).toHaveCount(0);
+  await maya.getByLabel("Who sees it").selectOption("prescreened");
+  await expect(maya.getByText("Prescreen opt-out notice (short)")).toBeVisible();
+  const nina = await as(browser, "Nina Patel");
+  await nina.goto("/submit");
+  await nina.getByLabel("Product").selectOption("loan");
+  await nina.getByText("Approved wording").click();
+  await expect(nina.getByText("Affiliate disclosure")).toBeVisible();
+});

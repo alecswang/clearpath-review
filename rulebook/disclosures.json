@@ -24,7 +24,7 @@
       "card"
     ],
     "useWhen": "The ad mentions the intro rate.",
-    "body": "{introApr}% intro APR for {introMonths} months, then {aprMin}% to {aprMax}% variable APR."
+    "body": "{introApr}% intro APR for {introMonths} months, then {aprMin}% to {aprMax}% variable APR. ${annualFee} annual fee."
   },
   {
     "id": "mortgage-example",

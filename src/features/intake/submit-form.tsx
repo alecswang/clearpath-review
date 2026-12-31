@@ -8,7 +8,8 @@ import { Field, Input, invalid, Select } from "@/components/ui/field";
 import { Card } from "@/components/ui/layout";
 import { useAction } from "@/components/use-action";
 import { addDays, toDateString } from "@/lib/dates";
-import { AUDIENCE_LABEL, CHANNEL_LABEL, DURATION_LABEL, PRODUCT_LABEL, USUAL_DURATION, type Channel, type Product } from "@/lib/types";
+import { AUDIENCE_LABEL, CHANNEL_LABEL, DURATION_LABEL, PRODUCT_LABEL, USUAL_DURATION, type Audience, type Channel, type Product } from "@/lib/types";
+import { wordingFor, type Wording } from "@/features/rules/wording";
 import { submitAsset } from "./actions";
 import { CopySource, type CopyValue } from "./copy-source";
 import { PrecheckPanel } from "./precheck-panel";
@@ -24,7 +25,7 @@ type Details = Record<"title" | "product" | "channel" | "audience" | "launchDate
 
 const EMPTY_DETAILS: Details = { title: "", product: "", channel: "", audience: "general", launchDate: "", duration: "" };
 
-export function SubmitForm({ userId, start, minDate, disclosures }: { userId: string; start: EarlierAd | null; minDate: string; disclosures: { id: string; title: string; products: Product[]; useWhen: string; text: Partial<Record<Product, string>> }[] }) {
+export function SubmitForm({ userId, start, minDate, isAffiliate, wording }: { userId: string; start: EarlierAd | null; minDate: string; isAffiliate: boolean; wording: Wording[] }) {
   const router = useRouter();
   const sending = useAction();
   const draftCheck = useDraftCheck();
@@ -93,10 +94,7 @@ export function SubmitForm({ userId, start, minDate, disclosures }: { userId: st
 
   const stale = draftCheck.isStale(draft);
   const highLeft = draftCheck.result && !stale ? draftCheck.result.findings.filter((f) => f.severity === "high").length : 0;
-  const forProduct = disclosures.flatMap((d) => {
-    const body = details.product ? d.text[details.product as Product] : undefined;
-    return body ? [{ id: d.id, title: d.title, useWhen: d.useWhen, body }] : [];
-  });
+  const disclosures = wordingFor(wording, { product: (details.product || null) as Product | null, audience: details.audience as Audience, isAffiliate });
 
   return (
     <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
@@ -148,7 +146,7 @@ export function SubmitForm({ userId, start, minDate, disclosures }: { userId: st
         result={draftCheck.result}
         stale={stale}
         busy={draftCheck.busy}
-        disclosures={forProduct}
+        disclosures={disclosures}
         onInsert={(text) => { setCopy({ ...copy, body: `${copy.body.trimEnd()}${copy.body.trim() ? "\n\n" : ""}${text}` }); toast.success("Added to the end of your copy."); }}
       />
     </div>

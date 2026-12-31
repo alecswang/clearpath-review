@@ -21,6 +21,7 @@ import { ReviewWorkspace } from "@/features/review/review-workspace";
 import { approvalBlockers, LIVE_PAGE_REASON } from "@/features/review/rules-of-review";
 import { VersionCompare } from "@/features/review/version-compare";
 import { approvedWording } from "@/features/rules/queries";
+import { wordingFor } from "@/features/rules/wording";
 import { addDays, daysUntil, describeAge, describeDue, formatDate, toDateString, today } from "@/lib/dates";
 import { requirePageUser } from "@/lib/session";
 import { AUDIENCE_LABEL, CHANNEL_LABEL, DURATION_LABEL, PRODUCT_LABEL } from "@/lib/types";
@@ -138,7 +139,7 @@ export default async function AssetPage({ params }: PageProps<"/assets/[id]">) {
             details={{ duration: asset.duration, title: asset.title, product: asset.product, channel: asset.channel, audience: asset.audience, launchDate: asset.launchDate && daysUntil(asset.launchDate) >= 0 ? asset.launchDate : today() }}
             toFix={findings.map((f) => ({ id: f.id, title: f.ruleTitle, severity: f.severity, explanation: f.explanation, suggestion: f.suggestion }))}
             copy={{ body: version.body, sourceUrl: version.sourceUrl, uploadId: version.uploadId, fileName: version.file?.name ?? null }}
-            disclosures={wording.flatMap((d) => (d.text[asset.product] ? [{ id: d.id, title: d.title, useWhen: d.useWhen, body: d.text[asset.product]! }] : []))}
+            disclosures={wordingFor(wording, { product: asset.product, audience: asset.audience, isAffiliate: asset.affiliateId !== null })}
           />
           <h2 className="mt-8 mb-3 text-lg font-bold">The version that was reviewed</h2>
         </div>

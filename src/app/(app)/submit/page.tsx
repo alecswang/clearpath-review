@@ -17,7 +17,7 @@ export default async function SubmitPage({ searchParams }: PageProps<"/submit">)
   return (
     <>
       <PageHeader title="Submit an ad" action={<ImportCsv templateDate={toDateString(addDays(new Date(), 30))} />} />
-      <SubmitForm key={start?.id} userId={user.id} start={start} minDate={today()} disclosures={wording} />
+      <SubmitForm key={start?.id} userId={user.id} start={start} minDate={today()} isAffiliate={user.affiliateId !== null} wording={wording} />
     </>
   );
 }
