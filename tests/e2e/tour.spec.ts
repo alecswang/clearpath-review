@@ -49,7 +49,7 @@ for (const [device, viewport] of Object.entries({ laptop: { width: 1280, height:
     await next(page, "Next");
 
     await expect(card(page)).toContainText("Catch changes after approval");
-    await press(page, page.locator("[data-tour=page-with-issue], [data-tour=page]").first().getByRole("button", { name: "Scan now" }));
+    await press(page, page.locator("[data-tour=page-top]").first().getByRole("button", { name: "Check now" }));
     await next(page, "Open the rate sheet");
 
     await page.locator("[data-tour=rates-loan]").getByLabel(/Lowest APR/).fill("9.77");

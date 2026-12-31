@@ -1,12 +1,25 @@
 import "server-only";
 import { and, asc, desc, eq, isNull } from "drizzle-orm";
 import { db } from "@/db/client";
-import { affiliates, assets, issues, placements } from "@/db/schema";
+import { affiliates, assets, issues, placements, versions } from "@/db/schema";
+import { sideBySide } from "./compare-page";
+import { notAllowedLive } from "./scan";
+
+/** What a page with an open issue needs to show. An ad that was turned down has to come off the page entirely, so there's nothing to compare. */
+function issueView(issue: typeof issues.$inferSelect | null | undefined, asset: typeof assets.$inferSelect, approvedBody: string | null) {
+  if (!issue) return null;
+  const { id, kind, summary, missing, violations, liveText } = issue;
+  const wording = kind === "changed" && !notAllowedLive(asset) && liveText && approvedBody ? sideBySide(liveText, approvedBody, missing, violations) : null;
+  return { id, kind, summary, violations, wording };
+}
+export type IssueView = NonNullable<ReturnType<typeof issueView>>;
+
+const approvedVersion = and(eq(versions.assetId, assets.id), eq(versions.number, assets.approvedVersion));
 
 export async function listAffiliates() {
   const [people, pages, open, all] = await Promise.all([
     db.select().from(affiliates).orderBy(asc(affiliates.name)),
-    db.select({ placement: placements, asset: assets }).from(placements).innerJoin(assets, eq(assets.id, placements.assetId)).where(isNull(placements.removedAt)).orderBy(desc(placements.createdAt)),
+    db.select({ placement: placements, asset: assets, approvedBody: versions.body }).from(placements).innerJoin(assets, eq(assets.id, placements.assetId)).leftJoin(versions, approvedVersion).where(isNull(placements.removedAt)).orderBy(desc(placements.createdAt)),
     db.select().from(issues).orderBy(desc(issues.createdAt)),
     db.select({ id: assets.id, title: assets.title, affiliateId: assets.affiliateId, status: assets.status }).from(assets),
   ]);
@@ -16,12 +29,21 @@ export async function listAffiliates() {
     const theirs = open.filter((i) => ids.has(i.placementId));
     return {
       affiliate,
-      pages: mine.map((p) => ({ ...p, issue: theirs.find((i) => i.placementId === p.placement.id && i.status === "open") ?? null })),
+      pages: mine.map((p) => ({ ...p, issue: issueView(theirs.find((i) => i.placementId === p.placement.id && i.status === "open"), p.asset, p.approvedBody) })),
       closedIssues: theirs.filter((i) => i.status === "resolved").length,
       approvedAssets: all.filter((a) => a.affiliateId === affiliate.id && a.status === "approved"),
     };
   });
 }
 
-export const listPlacements = (assetId: string) =>
-  db.select({ placement: placements, issue: issues }).from(placements).leftJoin(issues, and(eq(issues.placementId, placements.id), eq(issues.status, "open"))).where(and(eq(placements.assetId, assetId), isNull(placements.removedAt))).orderBy(asc(placements.createdAt));
+export async function listPlacements(assetId: string) {
+  const rows = await db
+    .select({ placement: placements, issue: issues, asset: assets, approvedBody: versions.body })
+    .from(placements)
+    .innerJoin(assets, eq(assets.id, placements.assetId))
+    .leftJoin(versions, approvedVersion)
+    .leftJoin(issues, and(eq(issues.placementId, placements.id), eq(issues.status, "open")))
+    .where(and(eq(placements.assetId, assetId), isNull(placements.removedAt)))
+    .orderBy(asc(placements.createdAt));
+  return rows.map(({ placement, issue, asset, approvedBody }) => ({ placement, issue: issueView(issue, asset, approvedBody) }));
+}

@@ -71,10 +71,9 @@ export function backlogByAge(waiting: { roundStartedAt: Date }[], now: Date): { 
   ];
 }
 
-/** Share of approved assets where a violation turned up later. Keeps speed from looking like success on its own. */
-export function violationShare(approvedAssetIds: string[], violatingAssetIds: string[]): number | null {
-  const approved = new Set(approvedAssetIds);
-  return share(new Set(violatingAssetIds.filter((id) => approved.has(id))).size, approved.size);
+/** Approved assets where a live page was found in violation from `from` up to `to`. Keeps speed from looking like success on its own. */
+export function assetsInViolation(found: { assetId: string; createdAt: Date }[], from: Date, to: Date): number {
+  return new Set(found.filter((i) => i.createdAt >= from && i.createdAt < to).map((i) => i.assetId)).size;
 }
 
 export function ruleQuality(rows: { ruleId: string; status: FindingStatus }[]) {

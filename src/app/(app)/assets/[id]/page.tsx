@@ -70,7 +70,7 @@ export default async function AssetPage({ params }: PageProps<"/assets/[id]">) {
       {detail.placements.length === 0 && <p className="mb-4 text-sm">No live pages added yet.</p>}
       <div className="divide-y divide-line">
         {detail.placements.map(({ placement, issue }) => (
-          <LivePage key={placement.id} canAct={reviewing} approved={asset.status === "approved"} page={{ id: placement.id, url: placement.url, status: placement.lastStatus, scanned: placement.lastScannedAt && describeAge(placement.lastScannedAt), issue: issue && { id: issue.id, summary: issue.summary, missing: issue.missing, violations: issue.violations } }} />
+          <LivePage key={placement.id} canAct={reviewing} approved={asset.status === "approved"} page={{ id: placement.id, url: placement.url, status: placement.lastStatus, scanned: placement.lastScannedAt && describeAge(placement.lastScannedAt), issue }} />
         ))}
       </div>
       {asset.status === "approved" && <div className="mt-4 border-t border-line pt-4"><WatchPage assets={[{ id: asset.id, title: asset.title }]} /></div>}

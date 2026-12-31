@@ -44,6 +44,29 @@ export function comparePage(page: string, approved: string, context: AssetContex
   return { matches: missing.length === 0 && violations.length === 0, missing, violations };
 }
 
+export interface Line {
+  text: string;
+  /** Approved but gone from the page, or on the page but never approved. */
+  differs: boolean;
+}
+
+const MOST_LINES = 40;
+
+/** The approved wording and the page's own words, for reading next to each other. Menus and footers around the ad are left out. */
+export function sideBySide(page: string, approved: string, missing: string[], violations: PageViolation[]): { approved: Line[]; page: Line[] } {
+  const core = (text: string) => text.replace(EDGE_PUNCTUATION, "").replace(/\s+/g, " ").toLowerCase();
+  const wanted = new Set(sentences(approved).map((s) => core(s.quote)));
+  const quotes = violations.flatMap((v) => (v.quote ? [core(v.quote)] : []));
+  const lines = sentences(page).map(({ quote }) => ({ text: quote, differs: !wanted.has(core(quote)), matters: wanted.has(core(quote)) || quotes.some((q) => q !== "" && core(quote).includes(q)) }));
+  const first = lines.findIndex((l) => l.matters);
+  const last = lines.findLastIndex((l) => l.matters);
+  const shown = first === -1 ? [] : lines.slice(first, last + 1);
+  return {
+    approved: sentences(approved).map(({ quote }) => ({ text: quote, differs: missing.includes(quote) })),
+    page: (shown.length > MOST_LINES ? shown.filter((l) => l.matters).slice(0, MOST_LINES) : shown).map(({ text, differs }) => ({ text, differs })),
+  };
+}
+
 export function describeDifference({ missing, violations }: PageComparison): string {
   const parts: string[] = [];
   if (violations.length) parts.push(`${plural(violations.length, "new problem")} on the live page`);

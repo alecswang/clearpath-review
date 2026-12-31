@@ -5,33 +5,46 @@ test("the violation figure leaves out accepted issues and keeps ones on pages no
   const priya = await as(browser, "Priya Shah");
   const figure = async () => {
     await priya.goto("/dashboard");
-    return priya.locator("main").getByText("Approved ads later found in violation, all time").locator("..").innerText();
+    return priya.locator("main").getByText("Approved ads found in violation, last 4 weeks").locator("..").innerText();
   };
+  // LoanScout changes its page too, so there are two.
+  const site = await priya.context().newPage();
+  await site.goto("/sites/loanscout-guide");
+  await site.getByRole("button", { name: "Change the ad" }).click();
+  await expect(site.getByText("5.99%")).toBeVisible();
+  await priya.goto("/live-ads");
+  await priya.getByRole("button", { name: "Check all pages" }).click();
+  await expect(priya.getByText(/2 changed/)).toBeVisible();
   const before = await figure();
-  expect(before).not.toContain("0.0%");
+  expect(before).toMatch(/\n2\n/);
+  expect(before).toContain("Worse than 0");
 
-  await priya.goto("/affiliates");
-  const page = priya.locator("[data-tour=page-with-issue]");
+  await priya.goto("/live-ads");
+  const pageOf = (title: string) => priya.locator("[data-tour=page-with-issue]").filter({ hasText: title });
+  const page = pageOf("LoanScout personal loan guide");
   const address = (await page.locator("a[target=_blank]").getAttribute("href"))!;
   await page.getByRole("button", { name: "Stop watching" }).click();
   await priya.getByRole("dialog").getByRole("button", { name: "Stop watching" }).click();
   await expect(page).toHaveCount(0);
   expect(await figure()).toBe(before);
 
-  // Watching it again finds the same problem, and this time a reviewer accepts it.
-  await priya.goto("/affiliates");
-  const card = priya.locator("form").filter({ hasText: "CardWise everyday card review" });
-  await card.getByLabel("Approved ad").selectOption({ label: "CardWise everyday card review" });
+  // Watching it again finds the same problem.
+  await priya.goto("/live-ads");
+  const card = priya.locator("form").filter({ hasText: "LoanScout personal loan guide" });
+  await card.getByLabel("Approved ad").selectOption({ label: "LoanScout personal loan guide" });
   await card.getByLabel("Live page address").fill(new URL(address, priya.url()).toString());
   await card.getByRole("button", { name: "Watch page" }).click();
   await expect(page).toHaveCount(1);
-  await page.getByRole("button", { name: "Not a problem" }).click();
+  await expect(page.getByRole("region", { name: "Approved wording" }).locator("mark").first()).toBeVisible();
+  await expect(page.getByRole("region", { name: "On the page now" }).locator("mark", { hasText: "5.99%" })).toBeVisible();
+  await pageOf("CardWise").getByRole("button", { name: "Not a problem" }).click();
   await priya.getByLabel("Reason").fill("The partner agreed this wording.");
   await priya.getByRole("button", { name: "Close issue" }).click();
   await expect(priya.getByText("Accepted by a reviewer")).toBeVisible();
-  await priya.getByRole("button", { name: "Scan all pages" }).click();
+  await priya.getByRole("button", { name: "Check all pages" }).click();
   await expect(priya.getByText("1 already accepted", { exact: false })).toBeVisible();
   await expect(priya.getByText("Accepted by a reviewer")).toBeVisible();
+  expect(await figure()).toMatch(/\n1\n/);
 });
 
 test("rejecting an ad that was approved before checks its live page right away", async ({ browser }) => {

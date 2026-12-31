@@ -32,7 +32,7 @@ export interface Step {
   keepsAsset?: boolean;
 }
 
-export const PARTS = ["Submit", "Review", "Affiliates", "Rates", "Results"];
+export const PARTS = ["Submit", "Review", "Live ads", "Rates", "Results"];
 
 const tour = (name: string) => `[data-tour="${name}"]`;
 const has = (selector: string) => document.querySelector(selector) !== null;
@@ -81,8 +81,8 @@ export const STEPS: Step[] = [
   { part: 1, open: { as: "dana", href: SECOND_VERSION }, title: "Check only what changed", text: "Each problem is marked as new, still there or fixed, so you don't start over.", light: () => [tour("findings")], next: "Next" },
 
   {
-    part: 2, open: { as: "dana", href: "/affiliates" }, title: "Catch changes after approval", text: "Affiliates are outside websites paid to bring in customers. This is one of their live pages, compared with the ad you approved.",
-    todo: "Click \"Scan now\" to check it again.", waiting: "Reading the live page.", light: () => [tour("page-with-issue"), tour("page")], press: () => "button", done: "pressed",
+    part: 2, open: { as: "dana", href: "/live-ads" }, title: "Catch changes after approval", text: "Affiliates are outside websites paid to bring in customers. This is one of their live pages, compared with the ad you approved.",
+    todo: "Click \"Check now\" to check it again.", waiting: "Reading the live page.", light: () => [`${tour("page-with-issue")} ${tour("page-top")}`, tour("page-top")], press: () => "button", done: "pressed",
   },
 
   { part: 3, title: "Now you're Priya, the compliance lead", text: "When a rate changes, ads you already approved can become wrong.", next: "Open the rate sheet" },

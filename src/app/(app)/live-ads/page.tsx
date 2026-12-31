@@ -5,10 +5,10 @@ import { listAffiliates } from "@/features/affiliates/queries";
 import { describeAge } from "@/lib/dates";
 import { requirePageUser } from "@/lib/session";
 
-export const metadata: Metadata = { title: "Affiliates" };
+export const metadata: Metadata = { title: "Live ads" };
 export const maxDuration = 300;
 
-export default async function AffiliatesPage() {
+export default async function LiveAdsPage() {
   await requirePageUser(["reviewer", "lead"]);
   const groups = await listAffiliates();
   // Pages with an issue come first, and so do the affiliates that have them.
@@ -18,10 +18,10 @@ export default async function AffiliatesPage() {
   return (
     <>
       <PageHeader
-        title="Affiliates"
+        title="Live ads"
         action={<ScanAll />}
       />
-      <div className="grid items-start gap-5 lg:grid-cols-2">
+      <div className="grid gap-5">
         {sorted.map(({ affiliate, pages, approvedAssets }) => (
           <Card key={affiliate.id} className="p-5">
             <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2 border-b border-line pb-3">
@@ -34,7 +34,7 @@ export default async function AffiliatesPage() {
                   key={placement.id}
                   canAct
                   approved={asset.status === "approved"}
-                  page={{ id: placement.id, url: placement.url, status: placement.lastStatus, scanned: placement.lastScannedAt && describeAge(placement.lastScannedAt), asset: { id: asset.id, title: asset.title }, issue: issue && { id: issue.id, summary: issue.summary, missing: issue.missing, violations: issue.violations } }}
+                  page={{ id: placement.id, url: placement.url, status: placement.lastStatus, scanned: placement.lastScannedAt && describeAge(placement.lastScannedAt), asset: { id: asset.id, title: asset.title }, issue }}
                 />
               ))}
             </div>

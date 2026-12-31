@@ -13,7 +13,7 @@ import { RoleMenu } from "./role-menu";
 
 const REVIEW_LINKS = [
   { href: "/queue", label: "Queue" },
-  { href: "/affiliates", label: "Affiliates" },
+  { href: "/live-ads", label: "Live ads" },
   { href: "/rules", label: "Rules" },
   { href: "/dashboard", label: "Dashboard" },
 ];

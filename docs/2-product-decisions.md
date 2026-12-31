@@ -22,16 +22,16 @@
 | A reason for a rush | An urgency setting would end up as "urgent" on everything. The launch date already sets the due date, so the app only asks why when a normal review won't fit |
 | Starting from an approved ad | Most new ads are small changes to old ones. The new ad still gets its own review |
 | Who gets sent back most | One conversation with a marketer or affiliate can save many review rounds |
-| Affiliate page scan | An approval means little if the live page says something else. Hidden words don't count as shown |
+| Live page check | An approval means little if the live page says something else. Hidden words don't count as shown |
 | Audit trail | Mortgage advertisers must keep ad records for 24 months under 12 CFR 1014.5, and an examiner will ask who approved what |
 
 ## What "approved" means here
 
 An approval covers one version. The app saves a SHA-256 fingerprint of the copy and any uploaded file, and copies it onto the decision. Any change makes a new version with a new fingerprint, and that version needs its own approval. The database refuses edits to versions, decisions and the audit trail.
 
-A fingerprint can't check a live page, because menus and footers would change it. So the scan looks for each approved sentence on the page, then runs the code checks on everything else.
+A fingerprint can't check a live page, because menus and footers would change it. So the check looks for each approved sentence on the page, then runs the code checks on everything else.
 
-The app can't stop someone from publishing an ad that was never submitted, and it can only scan pages it has been told about. Closing that gap means connecting to the email and ad tools that publish.
+The app can't stop someone from publishing an ad that was never submitted, and it can only check pages it has been told about. Closing that gap means connecting to the email and ad tools that publish.
 
 ## Choices someone could disagree with
 

@@ -13,7 +13,7 @@ Reviews happen in Excel and email today, and the backlog holds back growth. I ha
 | Reviewers look up rules and rates by hand | Minutes on every ad | Each finding shows the words, the rule, the source and a fix |
 | Feedback goes back and forth by email | Extra versions, lost context | The change request writes itself from confirmed findings, and version 2 shows what was fixed |
 | Small edits need a full round | Days of waiting for one sentence | A reviewer can edit the ad and approve it |
-| Nobody watches ads after approval | Violations found by a regulator or a customer | A daily scan compares each affiliate page with the approved ad |
+| Nobody watches ads after approval | Violations found by a regulator or a customer | A daily check compares each affiliate page with the approved ad |
 
 ## Who uses it
 
@@ -32,7 +32,7 @@ Reviews happen in Excel and email today, and the backlog holds back growth. I ha
 - Versions per approval
 - Share of the queue that is overdue
 
-**What stops it from being gamed:** the share of approved ads later found in violation. A team can approve more ads by reading less, and this number would show it.
+**What stops it from being gamed:** the number of approved ads found in violation in the last 4 weeks, next to the 4 weeks before. A team can approve more ads by reading less, and this number would show it.
 
 **What keeps the pre-check honest:** how often reviewers dismiss each rule's findings. A rule that is usually dismissed wastes time and needs a better check.
 

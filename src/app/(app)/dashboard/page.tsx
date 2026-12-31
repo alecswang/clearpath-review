@@ -18,7 +18,7 @@ const shortDate = (date: Date) => new Intl.DateTimeFormat("en-US", { month: "num
 
 export default async function DashboardPage() {
   const user = await requirePageUser(["reviewer", "lead"]);
-  const { current, previous, weeks, overdue, backlog, laterViolations, rules, submitters } = await getDashboard();
+  const { current, previous, weeks, overdue, backlog, violations, rules, submitters } = await getDashboard();
   return (
     <>
       <PageHeader title="Dashboard" action={<a href="/api/audit" className={buttonStyle()} download>Export audit trail</a>} />
@@ -27,7 +27,7 @@ export default async function DashboardPage() {
         <Card data-tour="throughput" className="flex flex-col *:flex-1 *:content-center">
           <Stat main label="Decisions per reviewer per week" value={oneDecimal(current.perReviewerPerWeek)} change={compare(current.perReviewerPerWeek, previous.perReviewerPerWeek, oneDecimal, true)} />
           <div className="border-t border-line">
-            <Stat label="Approved ads later found in violation, all time" value={show(laterViolations, (n) => `${(n * 100).toFixed(1)}%`)} />
+            <Stat label="Approved ads found in violation, last 4 weeks" value={String(violations.current)} change={compare(violations.current, violations.previous, String, false)} />
           </div>
         </Card>
         <Card className="min-w-0 p-5 pb-12">

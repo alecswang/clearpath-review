@@ -26,7 +26,7 @@ export async function readLivePage(url: string): Promise<string> {
 
 const TURNED_DOWN: AssetStatus[] = ["changes_requested", "rejected", "withdrawn"];
 /** Turned down after its approval, or waiting with a new version because of that. */
-const notAllowedLive = (asset: typeof assets.$inferSelect) => TURNED_DOWN.includes(asset.status) || (asset.status === "in_review" && asset.currentVersion !== asset.approvedVersion);
+export const notAllowedLive = (asset: Pick<typeof assets.$inferSelect, "status" | "currentVersion" | "approvedVersion">) => TURNED_DOWN.includes(asset.status) || (asset.status === "in_review" && asset.currentVersion !== asset.approvedVersion);
 
 /** The parts of an issue that say what's wrong with the page. */
 const whatIsWrong = (issue: Pick<typeof issues.$inferSelect, "kind" | "summary" | "missing" | "violations">) =>

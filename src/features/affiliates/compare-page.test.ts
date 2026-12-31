@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { STARTING_RATES, STARTING_RULES } from "@/features/rules/rulebook";
 import { htmlToText, isPublicAddress, parsePublicUrl } from "@/lib/safe-fetch";
-import { comparePage } from "./compare-page";
+import { comparePage, sideBySide } from "./compare-page";
 
 const context = { product: "loan" as const, channel: "landing_page" as const, audience: "general" as const, isAffiliate: true };
 const approved = "Check your rate in minutes. Not all applicants will be approved. We may earn a commission if you apply through our link.";
@@ -34,6 +34,23 @@ describe("comparePage", () => {
     expect(result.matches).toBe(false);
     expect(result.missing).toEqual(["Not all applicants will be approved."]);
     expect(result.violations.map((v) => v.ruleId)).toEqual(["ALL-GUARANTEE"]);
+  });
+});
+
+describe("sideBySide", () => {
+  it("marks what's gone and what's new, without the menus around the ad", () => {
+    const page = "Home  About\nCheck your rate in minutes!\nGuaranteed approval for all.\nWe may earn a commission if you apply through our link.\n\u00a9 LoanScout";
+    const { missing, violations } = compare(page);
+    const result = sideBySide(page, approved, missing, violations);
+    expect(result.approved.filter((l) => l.differs).map((l) => l.text)).toEqual(["Not all applicants will be approved."]);
+    expect(result.page).toEqual([
+      { text: "Check your rate in minutes!", differs: false },
+      { text: "Guaranteed approval for all.", differs: true },
+      { text: "We may earn a commission if you apply through our link.", differs: false },
+    ]);
+  });
+  it("shows nothing from a page that has none of the ad", () => {
+    expect(sideBySide("Home About", approved, [approved], []).page).toEqual([]);
   });
 });
 

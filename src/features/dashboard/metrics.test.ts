@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { backlogByAge, median, overdueShare, periodMetrics, repeatProblems, ruleQuality, violationShare, weeklyDecisions, type DecisionRow } from "./metrics";
+import { assetsInViolation, backlogByAge, median, overdueShare, periodMetrics, repeatProblems, ruleQuality, weeklyDecisions, type DecisionRow } from "./metrics";
 
 const now = new Date("2026-12-30T12:00:00Z");
 const ago = (hours: number) => new Date(now.getTime() - hours * 3_600_000);
@@ -35,7 +35,7 @@ describe("metrics", () => {
   });
   it("counts overdue assets, later violations and dismissals", () => {
     expect(overdueShare([{ dueAt: ago(1) }, { dueAt: ago(-1) }], now)).toBe(0.5);
-    expect(violationShare(["A", "B", "B", "C", "D"], ["B", "B", "X"])).toBe(0.25);
+    expect(assetsInViolation([{ assetId: "A", createdAt: ago(5) }, { assetId: "A", createdAt: ago(9) }, { assetId: "B", createdAt: ago(30) }], ago(24), now)).toBe(1);
     expect(ruleQuality([{ ruleId: "R", status: "dismissed" }, { ruleId: "R", status: "confirmed" }, { ruleId: "R", status: "open" }])[0]).toMatchObject({ found: 3, dismissedShare: 0.5 });
   });
 });

@@ -12,12 +12,12 @@ test("a scan opens an issue when a live page changes, and closes it when the pag
   await dana.goto("/assets/CP-1014");
   await dana.getByRole("button", { name: "Live pages" }).click();
   await expect(dana.getByText("Matches the approval")).toBeVisible();
-  await dana.getByRole("button", { name: "Scan now" }).click();
+  await dana.getByRole("button", { name: "Check now" }).click();
   await expect(dana.getByText("5.99% is outside today's APR range")).toBeVisible();
 
   await site.getByRole("button", { name: "Put the approved ad back" }).click();
   await expect(site.getByText("5.99%")).toBeHidden();
-  await dana.getByRole("button", { name: "Scan now" }).click();
+  await dana.getByRole("button", { name: "Check now" }).click();
   await expect(dana.getByText("Matches the approval")).toBeVisible();
 });
 
@@ -63,7 +63,7 @@ test("the daily job needs its secret", async ({ request }) => {
 
 test("an ad sent back for its live page keeps the problem in view", async ({ browser }) => {
   const dana = await as(browser, "Dana Brooks");
-  await dana.goto("/affiliates");
+  await dana.goto("/live-ads");
   await dana.getByRole("button", { name: "Send ad back to queue" }).first().click();
   await dana.getByLabel("Reason").fill("The live page says something else.");
   await dana.getByRole("dialog").getByRole("button", { name: "Send back" }).click();
@@ -71,7 +71,7 @@ test("an ad sent back for its live page keeps the problem in view", async ({ bro
   await dana.goto("/assets/CP-1015");
   await expect(dana.getByText("A live page doesn't match the copy you approved.")).toBeVisible();
   await dana.getByRole("button", { name: "Live pages" }).click();
-  await expect(dana.getByText("Approved sentences that are missing")).toBeVisible();
+  await expect(dana.getByRole("region", { name: "Approved wording" })).toBeVisible();
   await expect(dana.getByRole("button", { name: "Send ad back to queue" })).toBeHidden();
 });
 

@@ -12,7 +12,7 @@ Open the app and select **Take the 3-minute tour**. It lights up each control an
 
 1. As **Maya** (marketer), select **Fill in an example**, then **Check it now**.
 2. As **Dana** (reviewer), open **Debt consolidation email**. Confirm a finding, then select **Request changes** and see the message write itself.
-3. Open **Affiliates** to see a live page that changed after it was approved.
+3. Open **Live ads** to see a live page that changed after it was approved.
 4. As **Priya** (lead), change the lowest loan APR on the **Rate sheet** and preview which approved ads go back to the queue.
 
 Everything in the app is sample data. The lead can reset it from the Dashboard.
@@ -25,7 +25,7 @@ Everything in the app is sample data. The lead can reset it from the Dashboard.
 | My ads | Follow your ads, and send a new version when a reviewer asks |
 | Queue | See what to review next, and approve low-risk ads together |
 | Ad | Read the ad beside its findings and decide |
-| Affiliates | Watch live pages for changes after approval |
+| Live ads | Watch live pages for changes after approval |
 | Rules | Edit what gets checked, the rates ads are compared with, who gets new ads and how long reviews may take |
 | Dashboard | Track throughput and export the audit trail |
 
