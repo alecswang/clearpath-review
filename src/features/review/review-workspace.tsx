@@ -1,5 +1,6 @@
 "use client";
 
+import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { Card, EmptyState } from "@/components/ui/layout";
 import { cn } from "@/lib/utils";
@@ -49,6 +50,13 @@ export function ReviewWorkspace({
   below: ReactNode;
 }) {
   const [tab, setTab] = useState<Tab>("copy");
+  // A notification about a live page opens that tab, even when the ad is already on the screen.
+  const asked = useSearchParams().get("show");
+  const [answered, setAnswered] = useState<string | null>(null);
+  if (asked !== answered) {
+    setAnswered(asked);
+    if (asked === "pages" && pages) setTab("pages");
+  }
   const [active, setActive] = useState<string | null>(null);
 
   const pick = useCallback((id: string) => {

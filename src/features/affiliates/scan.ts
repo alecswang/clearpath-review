@@ -185,12 +185,10 @@ export async function scanPlacement(placementId: string, actor: Actor): Promise<
       summary: `Opened an issue on a live page. ${summary}`,
       data: { url: placement.url, violations: details.violations },
     });
-    await notify(
-      tx,
-      [asset.submitterId, ...(await reviewerIds(tx))],
-      `Live page issue on ${asset.title}: ${summary}`,
-      `/assets/${asset.id}`,
-    );
+    const news = `Live page issue on ${asset.title}: ${summary}`;
+    await notify(tx, await reviewerIds(tx), news, `/live-ads#page-${placementId}`);
+    // Submitters can't open Live ads. They see their page beside the ad.
+    await notify(tx, [asset.submitterId], news, `/assets/${asset.id}?show=pages`);
     return result;
   });
 }

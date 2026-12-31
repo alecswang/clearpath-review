@@ -57,7 +57,11 @@ export function LivePage({ page, canAct, adStatus }: { page: PageView; canAct: b
         ? { label: "Not approved now", tone: "high" as const }
         : STATUS[page.status];
   return (
-    <div data-tour={page.issue ? "page-with-issue" : "page"} className="py-4 first:pt-0 last:pb-0">
+    <div
+      id={`page-${page.id}`}
+      data-tour={page.issue ? "page-with-issue" : "page"}
+      className="scroll-mt-32 py-4 first:pt-0 last:pb-0 md:scroll-mt-20"
+    >
       <div data-tour="page-top">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">

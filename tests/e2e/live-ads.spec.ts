@@ -193,3 +193,23 @@ test("an accepted live page is shown again when the ad goes back for review", as
   await omar.getByRole("button", { name: "Live pages" }).click();
   await expect(omar.getByText("Take the ad down.", { exact: true })).toBeVisible();
 });
+
+test("a live page notification opens the page it's about", async ({ browser }) => {
+  const news = /^Live page issue on CardWise everyday card review/;
+  const dana = await as(browser, "Dana Brooks");
+  await dana.getByRole("button", { name: /^Notifications/ }).click();
+  await dana.getByRole("link", { name: news }).click();
+  await dana.waitForURL(/\/live-ads#page-/);
+  const card = dana.locator(`[id="${new URL(dana.url()).hash.slice(1)}"]`);
+  await expect(card).toContainText("CardWise everyday card review");
+  await expect(card.getByRole("region", { name: "On the page now" })).toBeInViewport();
+
+  // The affiliate can't open Live ads, so the ad opens on its Live pages tab, even if it's already on the screen.
+  const omar = await as(browser, "Omar Haddad");
+  await omar.goto("/assets/CP-1015");
+  await expect(omar.getByRole("region", { name: "On the page now" })).toBeHidden();
+  await omar.getByRole("button", { name: /^Notifications/ }).click();
+  await omar.getByRole("link", { name: news }).click();
+  await expect(omar.getByRole("region", { name: "On the page now" })).toBeVisible();
+  await expect(omar.getByRole("button", { name: "Live pages" })).toHaveAttribute("aria-pressed", "true");
+});
