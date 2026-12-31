@@ -14,14 +14,12 @@ let client: Anthropic | undefined;
 
 type Content = Anthropic.Beta.BetaContentBlockParam[];
 
-/** Now and then an answer arrives cut off, and the client can't read it. Asking again fixes that. It has already retried failed requests itself. */
-async function askAgainIfUnreadable<T>(ask: () => Promise<T>): Promise<T> {
+function readAnswer<T>(response: Anthropic.Beta.BetaMessage, schema: z.ZodType<T>): T | null {
+  const text = response.content.flatMap((block) => (block.type === "text" ? [block.text] : [])).join("");
   try {
-    return await ask();
-  } catch (error) {
-    if (!(error instanceof Anthropic.AnthropicError) || error instanceof Anthropic.APIError) throw error;
-    console.warn("Claude's answer couldn't be read. Asking once more.");
-    return ask();
+    return schema.parse(JSON.parse(text));
+  } catch {
+    return null;
   }
 }
 
@@ -37,21 +35,23 @@ export async function askClaude<T>(input: {
   client ??= new Anthropic({ timeout: 100_000, maxRetries: 1 });
 
   try {
-    const response = await askAgainIfUnreadable(() => client!.beta.messages.parse({
-      model: MODEL,
-      max_tokens: input.maxTokens,
-      // If a safety filter declines an ad by mistake, the API retries it on another Claude model.
-      betas: ["server-side-fallback-2026-07-01"],
-      fallbacks: "default",
-      system: [{ type: "text", text: input.system, cache_control: { type: "ephemeral" } }],
-      messages: [{ role: "user", content: input.content }],
-      output_config: { effort: input.effort, format: betaZodOutputFormat(input.schema) },
-    }));
-    if (response.stop_reason === "refusal") throw new ClaudeUnavailable("Claude declined to read this one.");
-    if (response.stop_reason !== "end_turn" || response.parsed_output == null) {
-      throw new ClaudeUnavailable("Claude's answer was incomplete.");
+    // Now and then an answer arrives cut off. Asking again fixes that. The client already retries failed requests itself.
+    for (let attempt = 1; ; attempt += 1) {
+      const response = await client.beta.messages.create({
+        model: MODEL,
+        max_tokens: input.maxTokens,
+        // If a safety filter declines an ad by mistake, the API retries it on another Claude model.
+        betas: ["server-side-fallback-2026-07-01"],
+        fallbacks: "default",
+        system: [{ type: "text", text: input.system, cache_control: { type: "ephemeral" } }],
+        messages: [{ role: "user", content: input.content }],
+        output_config: { effort: input.effort, format: betaZodOutputFormat(input.schema) },
+      });
+      const answer = response.stop_reason === "end_turn" ? readAnswer(response, input.schema) : null;
+      if (answer !== null) return { answer, model: response.model };
+      console.warn("Claude's answer wasn't usable", { attempt, stopReason: response.stop_reason, details: response.stop_details, model: response.model, outputTokens: response.usage.output_tokens });
+      if (attempt === 2) throw new ClaudeUnavailable(response.stop_reason === "refusal" ? "Claude declined to read this one." : "Claude's answer was incomplete.");
     }
-    return { answer: response.parsed_output, model: response.model };
   } catch (error) {
     if (error instanceof ClaudeUnavailable) throw error;
     console.error("Claude request failed", error);

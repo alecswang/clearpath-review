@@ -22,7 +22,11 @@ describe("askClaude", () => {
     await expect(ask()).rejects.toThrow(ClaudeUnavailable);
     expect(fetch).toHaveBeenCalledTimes(2);
   });
-  it("doesn't repeat a refused request", async () => {
+  it("says so when Claude declines, even partway through an answer", async () => {
+    fetch.mockImplementation(async () => reply('{"ok": tr', "refusal"));
+    await expect(ask()).rejects.toThrow("Claude declined to read this one.");
+  });
+  it("doesn't repeat a failed sign-in", async () => {
     fetch.mockImplementation(async () => Response.json({ type: "error", error: { type: "authentication_error", message: "no" } }, { status: 401 }));
     await expect(ask()).rejects.toThrow("API key isn't valid");
     expect(fetch).toHaveBeenCalledTimes(1);

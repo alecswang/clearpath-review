@@ -11,6 +11,7 @@ import { SYSTEM } from "@/features/audit/record";
 import { SAMPLE_PREFIX, scanPlacement } from "@/features/affiliates/scan";
 import { runCodeChecks } from "@/features/precheck/code-checks";
 import { contextOf, finishPrecheck, startPrecheck } from "@/features/precheck/service";
+import { SAMPLE_VISITOR } from "@/features/precheck/usage";
 import { dueDate, STARTING_TIMES } from "@/features/review/due-date";
 import { addVersion } from "@/features/review/workflow";
 import { STARTING_DISCLOSURES, STARTING_RATES, STARTING_RULES } from "@/features/rules/rulebook";
@@ -70,7 +71,7 @@ export async function precheckSamples(): Promise<void> {
   const waiting = await db.select({ id: assets.id }).from(assets).where(eq(assets.status, "in_review"));
   const queue = waiting.map((a) => a.id);
   const worker = async () => {
-    for (let id = queue.shift(); id; id = queue.shift()) await finishPrecheck(id, "sample-data");
+    for (let id = queue.shift(); id; id = queue.shift()) await finishPrecheck(id, SAMPLE_VISITOR);
   };
   await Promise.all(Array.from({ length: 4 }, worker));
 }

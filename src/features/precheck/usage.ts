@@ -20,6 +20,9 @@ export async function getVisitor(): Promise<string> {
   return createHmac("sha256", process.env.SESSION_SECRET ?? "local").update(ip).digest("hex").slice(0, 24);
 }
 
+/** The sample ads are checked after a reset. They count toward the day's total, but they aren't a visitor. */
+export const SAMPLE_VISITOR = "sample-data";
+
 /** Counts one Claude call. Returns false when the visitor or the whole demo has used up the day. */
 export async function claimClaudeCall(visitor: string): Promise<boolean> {
   const day = today();
@@ -39,7 +42,7 @@ export async function claimClaudeCall(visitor: string): Promise<boolean> {
   class LimitReached extends Error {}
   try {
     await db.transaction(async (tx) => {
-      const ok = (await claim(tx, visitor, VISITOR_LIMIT())) && (await claim(tx, "*", DAILY_LIMIT()));
+      const ok = (await claim(tx, visitor, visitor === SAMPLE_VISITOR ? DAILY_LIMIT() : VISITOR_LIMIT())) && (await claim(tx, "*", DAILY_LIMIT()));
       if (!ok) throw new LimitReached();
     });
     return true;
