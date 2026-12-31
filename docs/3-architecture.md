@@ -32,6 +32,7 @@ submitted -> In review -> Approved ----> In review again, when the rates change,
                 |                        an ongoing ad passes its last day, or a reviewer sends it back
                 |-> Changes requested -> In review, as the next version
                 |-> Rejected
+                |-> Withdrawn, by the submitter
 ```
 
 Every status change goes through one function in `src/features/review/workflow.ts`. It refuses moves that aren't on the list, and writes the audit event in the same transaction. The asset is locked first, so if two reviewers decide at once, the second one is told and nothing is overwritten.

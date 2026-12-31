@@ -37,4 +37,9 @@ describe("htmlToText", () => {
   it("keeps visible words and drops scripts, comments and tags", () => {
     expect(htmlToText("<head><title>x</title></head><h1>Low&nbsp;rates</h1><!-- hi --><script>bad()</script><p>8.99% &amp; up</p>")).toBe("Low rates\n\n8.99% & up");
   });
+  it("drops words a visitor can't see", () => {
+    const page = (style: string) => htmlToText(`<p>Low rates</p><div ${style}><div>Paid ad</div> Terms apply</div><p>Apply</p>`);
+    for (const hidden of ['style="display:none"', "style='color:red; visibility: hidden'", 'style="font-size:0"', 'style="opacity:0;"', "hidden", 'class="x" hidden=""']) expect(page(hidden)).toBe("Low rates\n\nApply");
+    for (const shown of ['style="display:block"', 'style="opacity:0.9"', 'style="font-size:0.8rem"', 'class="hidden-xs"', 'aria-hidden="true"', 'data-hidden="1"']) expect(page(shown)).toContain("Paid ad");
+  });
 });

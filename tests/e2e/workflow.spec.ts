@@ -1,0 +1,121 @@
+import { expect, test } from "@playwright/test";
+import { as, fillWhenReady, precheckDone, submitAd } from "./helpers";
+
+test("filters survive opening an ad, search reads the ad's words, and the next ad follows the list", async ({ browser }) => {
+  const luis = await as(browser, "Luis Romero");
+  await luis.goto("/queue");
+  await luis.getByLabel("Search assets").fill("juggling credit card bills");
+  await expect(luis.locator("[data-tour-row]")).toHaveCount(1);
+  await luis.getByRole("link", { name: "Debt consolidation email" }).click();
+  await expect(luis.getByRole("heading", { name: "Debt consolidation email" })).toBeVisible();
+  await luis.locator("main").getByRole("link", { name: "Queue", exact: true }).click();
+  await expect(luis.getByLabel("Search assets")).toHaveValue("juggling credit card bills");
+
+  await luis.getByLabel("Search assets").fill("");
+  await luis.getByLabel("Product", { exact: true }).selectOption("card");
+  const cards = await luis.locator("[data-tour-row]").evaluateAll((rows) => rows.map((r) => r.getAttribute("data-tour-row")));
+  await luis.locator("[data-tour-row] a").first().click();
+  await luis.waitForURL(`**/assets/${cards[0]}`);
+  await precheckDone(luis);
+  await luis.getByRole("button", { name: "Request changes" }).click();
+  await luis.getByLabel("Message to the submitter").fill("Please add the card terms.");
+  await luis.getByRole("dialog").getByRole("button", { name: "Send" }).click();
+  await luis.waitForURL(`**/assets/${cards[1]}`);
+  await luis.goBack();
+  await luis.goBack();
+  await expect(luis.getByLabel("Product", { exact: true })).toHaveValue("card");
+});
+
+test("reviewers can hand work to each other, and the new reviewer is told", async ({ browser }) => {
+  const dana = await as(browser, "Dana Brooks");
+  await dana.goto("/assets/CP-1003");
+  await dana.getByLabel("Reviewer").selectOption({ label: await dana.getByLabel("Reviewer").locator("option", { hasText: "Luis Romero" }).innerText() });
+  await expect(dana.getByText("Reviewer changed.")).toBeVisible();
+  const luis = await as(browser, "Luis Romero");
+  await luis.getByRole("button", { name: /notification/i }).click();
+  await expect(luis.getByText("Dana Brooks assigned you First-time buyer landing page")).toBeVisible();
+  await luis.goto("/assets/CP-1003");
+  await expect(luis.getByLabel("Reviewer").locator("option:checked")).toContainText("You");
+});
+
+test("a reviewer can answer findings from the keyboard", async ({ browser }) => {
+  const dana = await as(browser, "Dana Brooks");
+  await dana.goto("/assets/CP-1008");
+  await precheckDone(dana);
+  const open = dana.locator("[data-finding-card][data-status=open]");
+  const count = await open.count();
+  expect(count).toBeGreaterThan(1);
+  // The first press can beat the page's own scripts right after it loads.
+  await expect(async () => {
+    await dana.keyboard.press("k");
+    await expect(dana.locator("[data-finding-card]").first()).toHaveClass(/bg-accent-soft/, { timeout: 500 });
+  }).toPass();
+  await dana.keyboard.press("c");
+  await expect(dana.locator("[data-finding-card][data-status=confirmed]")).toHaveCount(1);
+  await dana.keyboard.press("d");
+  const why = dana.getByLabel("Why isn't this a problem?");
+  await expect(why).toBeFocused();
+  await expect(why).toHaveValue("");
+  await why.fill("Fine in context");
+  await why.press("Enter");
+  await expect(dana.locator("[data-finding-card][data-status=dismissed]")).toHaveCount(1);
+  await expect(open).toHaveCount(count - 2);
+});
+
+test("round two shows the reviewer what they asked for, and an ad can be withdrawn", async ({ browser }) => {
+  const maya = await as(browser, "Maya Chen");
+  const path = await submitAd(maya, "Summer loan email", "Guaranteed approval on every personal loan. Apply in a few minutes.");
+  const dana = await as(browser, "Dana Brooks");
+  await dana.goto(path);
+  await precheckDone(dana);
+  await dana.locator("[data-finding-card]").first().getByRole("button", { name: "Confirm" }).click();
+  await expect(dana.locator("[data-status=confirmed]").first()).toBeVisible();
+  await dana.getByRole("button", { name: "Request changes" }).click();
+  await dana.getByRole("dialog").getByRole("button", { name: "Send" }).click();
+  await expect(dana.getByText("Changes requested.", { exact: false }).first()).toBeVisible();
+
+  await maya.goto(path);
+  await fillWhenReady(maya, "See your personal loan options. Apply in a few minutes. Not all applicants will be approved.");
+  await maya.getByRole("button", { name: "Send version 2" }).click();
+  await expect(maya.getByText("A reviewer has your ad.", { exact: false })).toBeVisible();
+  await dana.goto(path);
+  await expect(dana.getByText(/Changes requested on version 1: [1-9]\d* fixed, 0 still there/)).toBeVisible();
+
+  await maya.getByRole("button", { name: "Withdraw" }).click();
+  await maya.getByRole("dialog").getByRole("button", { name: "Withdraw" }).click();
+  await expect(maya.getByText("Withdrawn", { exact: true })).toBeVisible();
+  await maya.goto("/assets?show=closed");
+  await expect(maya.getByRole("link", { name: "Summer loan email" })).toBeVisible();
+  await dana.goto("/queue");
+  await expect(dana.getByRole("link", { name: "Summer loan email" })).toBeHidden();
+});
+
+test("a submitter can start a new ad from an approved one, and nobody else can", async ({ browser }) => {
+  const nina = await as(browser, "Nina Patel");
+  await nina.goto("/assets/CP-1014");
+  await expect(nina.getByRole("button", { name: "Copy approved text" })).toBeVisible();
+  await nina.getByRole("link", { name: "Start a new ad from this" }).click();
+  await expect(nina.getByLabel("Name")).toHaveValue("LoanScout personal loan guide copy");
+  await expect(nina.locator("#body")).not.toHaveValue("");
+  const omar = await as(browser, "Omar Haddad");
+  await omar.goto("/submit?from=CP-1014");
+  await expect(omar.getByLabel("Name")).toHaveValue("");
+});
+
+test("the lead can add a rule, and the next check uses it", async ({ browser }) => {
+  const priya = await as(browser, "Priya Shah");
+  await priya.goto("/rules");
+  await priya.getByRole("button", { name: "Add a rule" }).click();
+  await priya.getByLabel("Problem", { exact: true }).fill("Calls a loan free money");
+  await priya.getByLabel(/Phrases to flag/).fill("free money");
+  await priya.getByLabel("Why it's a problem").fill("A loan has to be paid back.");
+  await priya.getByLabel("What to write instead").fill("Say what the loan is for.");
+  await priya.getByRole("dialog").getByRole("button", { name: "Add rule" }).click();
+  await expect(priya.getByText("Calls a loan free money")).toBeVisible();
+  const maya = await as(browser, "Maya Chen");
+  const path = await submitAd(maya, "Free money email", "A ClearPath loan is like free money. See your options today.");
+  await priya.goto(path);
+  await expect(priya.getByRole("heading", { name: "Calls a loan free money" })).toBeVisible();
+  await priya.goto("/dashboard");
+  await expect(priya.getByRole("heading", { name: "Sent back most often, last 8 weeks" })).toBeVisible();
+});

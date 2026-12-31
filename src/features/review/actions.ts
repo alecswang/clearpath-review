@@ -5,7 +5,7 @@ import { after } from "next/server";
 import { and, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db/client";
-import { assets, comments, findings, rules, versions } from "@/db/schema";
+import { assets, comments, findings, rules, users, versions } from "@/db/schema";
 import { notify, record } from "@/features/audit/record";
 import { finishPrecheck, refreshRisk, startPrecheck } from "@/features/precheck/service";
 import { locateQuote } from "@/features/precheck/text";
@@ -18,7 +18,7 @@ import { UserError } from "@/lib/errors";
 import { isReviewer, requireActor } from "@/lib/session";
 import type { Role } from "@/lib/types";
 import { isFastLane } from "./rules-of-review";
-import { decide, editAndApprove, lockAsset, readReviewState, reopenAsset, reviewerIds } from "./workflow";
+import { decide, editAndApprove, lockAsset, moveAsset, readReviewState, reopenAsset, reviewerIds } from "./workflow";
 
 const REVIEWERS: Role[] = ["reviewer", "lead"];
 const EVERYONE: Role[] = ["marketer", "affiliate", "reviewer", "lead"];
@@ -31,15 +31,36 @@ function valid<T>(schema: z.ZodType<T>, input: unknown): T {
 
 const refresh = () => revalidatePath("/", "layout");
 
-export async function claimAsset(assetId: string, take: boolean): Promise<ActionResult> {
+/** Gives an asset to a reviewer, or to nobody. Anyone who reviews can do this, so work isn't stuck when someone is away. */
+export async function assignAsset(assetId: string, reviewerId: string | null): Promise<ActionResult> {
   return runAction(async () => {
     const user = await requireActor(REVIEWERS);
     await db.transaction(async (tx) => {
       const asset = await lockAsset(tx, assetId);
-      if (take && asset.reviewerId && asset.reviewerId !== user.id) throw new UserError("Another reviewer already has this asset.");
-      if (!take && asset.reviewerId !== user.id) throw new UserError("This asset isn't assigned to you.");
-      await tx.update(assets).set({ reviewerId: take ? user.id : null }).where(eq(assets.id, assetId));
-      await record(tx, { actor: user, assetId, type: take ? "claimed" : "released", summary: take ? "Took the review" : "Gave up the review", internal: true });
+      if (asset.status !== "in_review") throw new UserError("This asset isn't under review.");
+      if (asset.reviewerId === reviewerId) return;
+      const [reviewer] = reviewerId ? await tx.select().from(users).where(and(eq(users.id, reviewerId), inArray(users.role, REVIEWERS))) : [];
+      if (reviewerId && !reviewer) throw new UserError("Choose a reviewer from the list.");
+      if (reviewer && reviewer.id === asset.submitterId) throw new UserError(`${reviewer.name} submitted this asset, so someone else has to review it.`);
+      await tx.update(assets).set({ reviewerId }).where(eq(assets.id, assetId));
+      const own = reviewerId === user.id;
+      await record(tx, { actor: user, assetId, type: !reviewer ? "released" : own ? "claimed" : "assigned", summary: !reviewer ? "Removed the reviewer" : own ? "Took the review" : `Assigned the review to ${reviewer.name}`, internal: true });
+      if (reviewer && !own) await notify(tx, [reviewer.id], `${user.name} assigned you ${asset.title}`, `/assets/${assetId}`);
+    });
+    refresh();
+    return undefined;
+  });
+}
+
+/** Lets a submitter take back an ad that isn't needed anymore. The record stays. */
+export async function withdrawAsset(assetId: string, rev: number): Promise<ActionResult> {
+  return runAction(async () => {
+    const user = await requireActor(["marketer", "affiliate"]);
+    await db.transaction(async (tx) => {
+      const asset = await lockAsset(tx, assetId, rev);
+      if (!canView(user, asset)) throw new UserError("That asset doesn't exist.");
+      await moveAsset(tx, asset, "withdrawn", { decidedAt: new Date(), reopenedReason: null }, { actor: user, type: "withdrawn", summary: `Withdrew version ${asset.currentVersion}` });
+      if (asset.status === "in_review") await notify(tx, [asset.reviewerId], `${asset.title}: withdrawn by ${user.name}`, `/assets/${assetId}`);
     });
     refresh();
     return undefined;
@@ -192,8 +213,10 @@ const decision = z.discriminatedUnion("type", [
   z.object({ type: z.literal("reject"), assetId: z.string(), rev: z.number().int(), note: z.string().trim().min(5, "Tell the submitter why.").max(4000) }),
 ]);
 
+const queueOrder = z.array(z.string().max(40)).max(300);
+
 /** Saves a decision and returns the next asset to review. */
-export async function decideAsset(input: z.infer<typeof decision>): Promise<ActionResult<{ nextId: string | null }>> {
+export async function decideAsset(input: z.infer<typeof decision>, order: string[] = []): Promise<ActionResult<{ nextId: string | null }>> {
   return runAction(async () => {
     const user = await requireActor(REVIEWERS);
     const choice = valid(decision, input);
@@ -202,7 +225,7 @@ export async function decideAsset(input: z.infer<typeof decision>): Promise<Acti
       await decide(tx, asset, user, { type: choice.type, note: choice.note || null, use: choice.type === "approve" ? choice.use : null });
     });
     refresh();
-    return { nextId: await nextInQueue(user.id) };
+    return { nextId: await nextInQueue(user.id, valid(queueOrder, order)) };
   });
 }
 
@@ -214,7 +237,7 @@ const edited = z.object({
   use: approvedUse,
 });
 
-export async function approveWithEdits(input: z.infer<typeof edited>): Promise<ActionResult<{ nextId: string | null }>> {
+export async function approveWithEdits(input: z.infer<typeof edited>, order: string[] = []): Promise<ActionResult<{ nextId: string | null }>> {
   return runAction(async () => {
     const user = await requireActor(REVIEWERS);
     const change = valid(edited, input);
@@ -223,7 +246,7 @@ export async function approveWithEdits(input: z.infer<typeof edited>): Promise<A
       await editAndApprove(tx, asset, user, { body: change.body, note: change.note || null, use: change.use });
     });
     refresh();
-    return { nextId: await nextInQueue(user.id) };
+    return { nextId: await nextInQueue(user.id, valid(queueOrder, order)) };
   });
 }
 

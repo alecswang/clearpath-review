@@ -12,6 +12,7 @@ import { AUDIENCE_LABEL, CHANNEL_LABEL, DURATION_LABEL, PRODUCT_LABEL, USUAL_DUR
 import { submitAsset } from "./actions";
 import { CopySource, type CopyValue } from "./copy-source";
 import { PrecheckPanel } from "./precheck-panel";
+import type { ApprovedStart } from "./queries";
 import { useDraftCheck } from "./use-draft-check";
 import { fieldErrors, newAsset, type NewAssetInput } from "./validation";
 
@@ -20,14 +21,14 @@ const EXAMPLE = "Subject: A simpler way to pay off your cards\n\nPersonal loans 
 
 type Details = Record<"title" | "product" | "channel" | "audience" | "launchDate" | "duration", string>;
 
-export function SubmitForm({ minDate, disclosures }: { minDate: string; disclosures: { id: string; title: string; products: Product[]; useWhen: string; text: Partial<Record<Product, string>> }[] }) {
+export function SubmitForm({ start, minDate, disclosures }: { start: ApprovedStart | null; minDate: string; disclosures: { id: string; title: string; products: Product[]; useWhen: string; text: Partial<Record<Product, string>> }[] }) {
   const router = useRouter();
   const sending = useAction();
   const draftCheck = useDraftCheck();
-  const [details, setDetails] = useState<Details>({ title: "", product: "", channel: "", audience: "general", launchDate: "", duration: "" });
+  const [details, setDetails] = useState<Details>({ title: start?.title ?? "", product: start?.product ?? "", channel: start?.channel ?? "", audience: start?.audience ?? "general", launchDate: "", duration: start?.duration ?? "" });
   // Once someone answers this themselves, changing the channel leaves it alone.
   const [choseDuration, setChoseDuration] = useState(false);
-  const [copy, setCopy] = useState<CopyValue>(EMPTY_COPY);
+  const [copy, setCopy] = useState<CopyValue>({ ...EMPTY_COPY, body: start?.body ?? "" });
   const [errors, setErrors] = useState<Record<string, string>>({});
   // A new key remounts the ad box, which clears its file name and notes.
   const [formKey, setFormKey] = useState(0);

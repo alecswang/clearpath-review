@@ -5,10 +5,11 @@ import { LOW_RISK_MAX } from "@/features/precheck/risk";
 
 /** Every move an asset can make. Anything not listed is refused. */
 const MOVES: Record<AssetStatus, AssetStatus[]> = {
-  in_review: ["approved", "changes_requested", "rejected"],
-  changes_requested: ["in_review"],
+  in_review: ["approved", "changes_requested", "rejected", "withdrawn"],
+  changes_requested: ["in_review", "withdrawn"],
   approved: ["in_review"],
   rejected: [],
+  withdrawn: [],
 };
 export const canMove = (from: AssetStatus, to: AssetStatus) => MOVES[from].includes(to);
 

@@ -4,15 +4,17 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
 import { Badge, StatusBadge } from "@/components/ui/badge";
+import { buttonStyle } from "@/components/ui/button";
 import { LivePage, WatchPage } from "@/features/affiliates/live-pages";
 import { HistoryList } from "@/features/audit/history-list";
 import { NextVersionForm } from "@/features/intake/next-version-form";
+import { listReviewers } from "@/features/queue/queries";
 import { RiskScore } from "@/features/queue/risk-score";
 import { AddFinding } from "@/features/review/add-finding";
 import { Comments } from "@/features/review/comments";
 import { DecisionBar } from "@/features/review/decision-bar";
 import { draftFeedback } from "@/features/review/feedback";
-import { ClaimButton, SendBack } from "@/features/review/header-actions";
+import { BackToQueue, CopyText, ReviewerPicker, SendBack, Withdraw } from "@/features/review/header-actions";
 import { PrecheckStatus } from "@/features/review/precheck-status";
 import { getAssetDetail } from "@/features/review/queries";
 import { ReviewWorkspace } from "@/features/review/review-workspace";
@@ -26,6 +28,8 @@ import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Asset" };
 export const maxDuration = 300;
+
+const backLink = "mb-3 inline-flex items-center gap-1 text-sm font-semibold text-accent hover:underline";
 
 const Fact = ({ label, children }: { label: string; children: ReactNode }) => (
   <div><dt className="text-xs text-muted">{label}</dt><dd className="flex min-h-7 items-center text-sm font-semibold">{children}</dd></div>
@@ -50,6 +54,9 @@ export default async function AssetPage({ params }: PageProps<"/assets/[id]">) {
     ? approvalBlockers({ status: asset.status, submitterId: asset.submitterId, findings, repliesToRead: unread, mode: precheck.mode }, user.id)
     : [];
   const mayRevise = !reviewing && asset.status === "changes_requested";
+  const reviewers = canAnswer ? await listReviewers() : [];
+  const lastRequest = detail.decisions.findLast((d) => d.type === "request_changes" && d.versionNumber === asset.currentVersion - 1);
+  const stillThere = findings.filter((f) => f.carriedOver && f.status !== "dismissed").length;
   const wording = mayRevise ? await approvedWording() : [];
 
   const pages = asset.affiliateId && asset.approvedVersion && (
@@ -68,7 +75,11 @@ export default async function AssetPage({ params }: PageProps<"/assets/[id]">) {
 
   return (
     <>
-      <Link href={reviewing ? "/queue" : "/assets"} className="mb-3 inline-flex items-center gap-1 text-sm font-semibold text-accent hover:underline"><ArrowLeft className="size-4" aria-hidden /> {reviewing ? "Queue" : "My assets"}</Link>
+      {reviewing ? (
+        <BackToQueue className={backLink}><ArrowLeft className="size-4" aria-hidden /> Queue</BackToQueue>
+      ) : (
+        <Link href="/assets" className={backLink}><ArrowLeft className="size-4" aria-hidden /> My assets</Link>
+      )}
       <header className="mb-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
@@ -77,6 +88,13 @@ export default async function AssetPage({ params }: PageProps<"/assets/[id]">) {
             {asset.currentVersion > 1 && <Badge>Version {asset.currentVersion}</Badge>}
           </div>
           {reviewing && asset.status === "approved" && <SendBack assetId={asset.id} />}
+          {!reviewing && (underReview || asset.status === "changes_requested") && <Withdraw assetId={asset.id} rev={asset.rev} />}
+          {!reviewing && asset.status === "approved" && (
+            <div className="flex flex-wrap gap-2">
+              {!version.file && <CopyText text={version.body} />}
+              <Link href={`/submit?from=${asset.id}`} className={buttonStyle()}>Start a new ad from this</Link>
+            </div>
+          )}
         </div>
         <dl className="mt-3 grid grid-cols-2 gap-x-6 gap-y-2 sm:flex sm:flex-wrap sm:gap-x-8">
           {canAnswer && <Fact label="Risk"><RiskScore score={asset.riskScore} reasons={asset.riskReasons} pending={precheck.mode === "running"} /></Fact>}
@@ -87,11 +105,17 @@ export default async function AssetPage({ params }: PageProps<"/assets/[id]">) {
           <Fact label="Where it runs">{CHANNEL_LABEL[asset.channel]}</Fact>
           <Fact label="Who sees it">{AUDIENCE_LABEL[asset.audience]}</Fact>
           <Fact label="Submitted by">{detail.submitterName}{detail.affiliateName && ` (${detail.affiliateName})`}</Fact>
-          {canAnswer ? <Fact label="Reviewer"><ClaimButton assetId={asset.id} reviewerName={detail.reviewerName} mine={asset.reviewerId === user.id} /></Fact> : detail.reviewerName && <Fact label="Reviewer">{detail.reviewerName}</Fact>}
+          {canAnswer ? <Fact label="Reviewer"><ReviewerPicker assetId={asset.id} reviewerId={asset.reviewerId} reviewers={reviewers.filter((r) => r.id !== asset.submitterId)} userId={user.id} /></Fact> : detail.reviewerName && <Fact label="Reviewer">{detail.reviewerName}</Fact>}
           {asset.status === "approved" && asset.expiresAt && <Fact label="OK to use until"><span className={cn(daysUntil(asset.expiresAt) <= 14 && "text-medium")}>{formatDate(asset.expiresAt)}</span></Fact>}
         </dl>
         {asset.reopenedReason && <p className="mt-3 rounded-md bg-medium-soft px-4 py-2.5 text-sm"><strong>Back in the queue.</strong> {asset.reopenedReason}</p>}
         {version.changeNote && underReview && <p className="mt-3 rounded-md bg-accent-soft px-4 py-2.5 text-sm"><strong>What changed:</strong> {version.changeNote}</p>}
+        {canAnswer && lastRequest?.note && (
+          <details className="mt-3 rounded-md border border-line bg-surface px-4 py-2.5 text-sm">
+            <summary className="cursor-pointer font-semibold">Changes requested on version {lastRequest.versionNumber}: {detail.fixed.length} fixed, {stillThere} still there</summary>
+            <p className="mt-2 whitespace-pre-wrap">{lastRequest.note}</p>
+          </details>
+        )}
         {!underReview && lastDecision?.note && (
           <div className="mt-3 rounded-md border border-line bg-surface px-4 py-3 text-sm"><strong>{detail.reviewerName ?? "The reviewer"} wrote:</strong><p className="mt-1 whitespace-pre-wrap">{lastDecision.note}</p></div>
         )}

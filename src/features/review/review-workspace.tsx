@@ -9,6 +9,8 @@ import type { FindingView } from "./queries";
 
 type Tab = "copy" | "changes" | "pages" | "history";
 
+const Key = ({ children }: { children: string }) => <kbd className="rounded border border-line-strong px-1">{children}</kbd>;
+
 /** Evidence on the left, findings on the right, tied together by number. */
 export function ReviewWorkspace({ body, file, findings, fixed, canAnswer, listFindings, multipleVersions, findingsTitle, findingsEmpty, status, addFinding, changes, pages, history, below }: {
   body: string;
@@ -92,7 +94,7 @@ export function ReviewWorkspace({ body, file, findings, fixed, canAnswer, listFi
           {findings.length > 0 ? (
             <ul>
               {findings.map((finding, i) => (
-                <FindingCard key={`${finding.id}-${finding.status}`} finding={finding} number={i + 1} active={active === finding.id} canAnswer={canAnswer} showChange={canAnswer && multipleVersions} onPick={() => pick(finding.id)} />
+                <FindingCard key={`${finding.id}-${finding.status}`} finding={finding} number={i + 1} active={active === finding.id} canAnswer={canAnswer} showChange={canAnswer && multipleVersions} onPick={() => pick(finding.id)} onNext={() => { const next = [...findings.slice(i + 1), ...findings.slice(0, i)].find((f) => f.status === "open"); if (next) pick(next.id); }} />
               ))}
             </ul>
           ) : (
@@ -106,7 +108,7 @@ export function ReviewWorkspace({ body, file, findings, fixed, canAnswer, listFi
               </ul>
             </details>
           )}
-          {canAnswer && findings.length > 1 && <p className="hidden border-t border-line px-4 py-2 text-xs text-muted lg:block">Press <kbd className="rounded border border-line-strong px-1">J</kbd> and <kbd className="rounded border border-line-strong px-1">K</kbd> to move between findings.</p>}
+          {canAnswer && findings.length > 1 && <p className="hidden border-t border-line px-4 py-2 text-xs text-muted lg:block"><Key>J</Key> <Key>K</Key> to move, <Key>C</Key> to confirm, <Key>D</Key> to dismiss</p>}
         </Card>}
         {below}
       </div>

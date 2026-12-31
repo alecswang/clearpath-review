@@ -12,7 +12,7 @@ import type { FindingView } from "./queries";
 
 const QUICK_REASONS = ["Not a problem in context", "Covered elsewhere in the ad", "Approved exception"];
 
-export function FindingCard({ finding, number, active, canAnswer, showChange, onPick }: {
+export function FindingCard({ finding, number, active, canAnswer, showChange, onPick, onNext }: {
   finding: FindingView;
   number: number;
   active: boolean;
@@ -20,12 +20,15 @@ export function FindingCard({ finding, number, active, canAnswer, showChange, on
   /** Label the finding as new or still there. Only useful from version 2 on. */
   showChange: boolean;
   onPick: () => void;
+  /** Moves on to the next open finding, for people working by keyboard. */
+  onNext: () => void;
 }) {
   const { busy, run } = useAction();
   const [mode, setMode] = useState<"view" | "dismiss" | "edit">("view");
   const [reason, setReason] = useState("");
   const [fix, setFix] = useState(finding.suggestion ?? "");
   const ref = useRef<HTMLLIElement>(null);
+  const byKey = useRef(false);
 
   useEffect(() => {
     if (active) ref.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
@@ -35,7 +38,24 @@ export function FindingCard({ finding, number, active, canAnswer, showChange, on
     run(() => answerFinding({ findingId: finding.id, to, ...extra }), () => {
       setMode("view");
       setReason("");
+      if (byKey.current) onNext();
+      byKey.current = false;
     });
+
+  const waitingForKey = active && canAnswer && finding.status === "open" && mode === "view" && !busy;
+  useEffect(() => {
+    if (!waitingForKey) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.repeat || event.metaKey || event.ctrlKey || event.altKey || (event.target as HTMLElement).closest("input, textarea, select, [role=dialog]") || document.querySelector("[role=dialog]")) return;
+      if (event.key !== "c" && event.key !== "d") return;
+      event.preventDefault();
+      byKey.current = true;
+      if (event.key === "c") answer("confirmed");
+      else setMode("dismiss");
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  });
   const settled = finding.status === "dismissed";
 
   return (

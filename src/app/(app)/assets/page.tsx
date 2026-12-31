@@ -16,7 +16,7 @@ export const metadata: Metadata = { title: "My assets" };
 const TABS = [
   { id: "open", label: "Open", statuses: ["in_review", "changes_requested"] },
   { id: "approved", label: "Approved", statuses: ["approved"] },
-  { id: "rejected", label: "Rejected", statuses: ["rejected"] },
+  { id: "closed", label: "Closed", statuses: ["rejected", "withdrawn"] },
 ];
 
 export default async function MyAssetsPage({ searchParams }: PageProps<"/assets">) {
@@ -25,7 +25,7 @@ export default async function MyAssetsPage({ searchParams }: PageProps<"/assets"
   const { show, q } = await searchParams;
   const search = typeof q === "string" ? q.trim() : "";
   const tab = TABS.find((t) => t.id === show) ?? TABS[0];
-  const items = all.filter((item) => tab.statuses.includes(item.asset.status) && `${item.asset.id} ${item.asset.title}`.toLowerCase().includes(search.toLowerCase()));
+  const items = all.filter((item) => tab.statuses.includes(item.asset.status) && `${item.asset.id} ${item.asset.title} ${item.body}`.toLowerCase().includes(search.toLowerCase()));
   // The approvals that end soonest need attention first.
   if (tab.id === "approved") items.sort((a, b) => (a.asset.expiresAt ?? "9999").localeCompare(b.asset.expiresAt ?? "9999"));
   return (

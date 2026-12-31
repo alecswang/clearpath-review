@@ -1,5 +1,6 @@
 "use server";
 
+import { randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { desc, eq } from "drizzle-orm";
 import { z } from "zod";
@@ -108,6 +109,31 @@ export async function saveRule(input: z.infer<typeof ruleChange>): Promise<Actio
         summary: `Changed the rule "${rule.title}"`,
         data: { ruleId: rule.id, before: { severity: rule.severity, enabled: rule.enabled, params: rule.params }, after: { severity: change.severity, enabled: change.enabled, phrases } },
       });
+    });
+    refresh();
+    return undefined;
+  });
+}
+
+const newRule = z.object({
+  problem: z.string().trim().min(3, "Name the problem.").max(80, "Keep the name under 80 characters."),
+  phrases: z.array(z.string().trim().min(2, "Phrases need at least 2 characters.").max(120)).min(1, "Add at least one phrase to flag.").max(60),
+  description: z.string().trim().min(5, "Say why it's a problem.").max(400),
+  suggestion: z.string().trim().min(3, "Say what to write instead.").max(400),
+  products: z.array(z.enum(["loan", "card", "mortgage"])).min(1),
+  severity: z.enum(["high", "medium", "low"]),
+});
+
+/** Adds a phrase rule, for example after reviewers keep finding the same problem by hand. */
+export async function addRule(input: z.infer<typeof newRule>): Promise<ActionResult> {
+  return runAction(async () => {
+    const user = await requireActor(["lead"]);
+    const { phrases, ...rule } = valid(newRule, input);
+    const id = `TEAM-${randomUUID().slice(0, 8).toUpperCase()}`;
+    await db.transaction(async (tx) => {
+      await tx.insert(rules).values({ ...rule, id, title: rule.problem, scope: "all", kind: "code", checkName: "phrase_forbidden", params: { phrases: [...new Set(phrases)] }, basis: "policy", citation: "ClearPath policy" });
+      await bump(tx, "rulebookVersion");
+      await record(tx, { actor: user, type: "rule_added", summary: `Added the rule "${rule.problem}"`, data: { ruleId: id, phrases } });
     });
     refresh();
     return undefined;

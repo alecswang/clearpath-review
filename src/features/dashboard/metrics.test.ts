@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { backlogByAge, median, overdueShare, periodMetrics, ruleQuality, violationShare, weeklyDecisions, type DecisionRow } from "./metrics";
+import { backlogByAge, median, overdueShare, periodMetrics, repeatProblems, ruleQuality, violationShare, weeklyDecisions, type DecisionRow } from "./metrics";
 
 const now = new Date("2026-12-30T12:00:00Z");
 const ago = (hours: number) => new Date(now.getTime() - hours * 3_600_000);
@@ -37,5 +37,18 @@ describe("metrics", () => {
     expect(overdueShare([{ dueAt: ago(1) }, { dueAt: ago(-1) }], now)).toBe(0.5);
     expect(violationShare(["A", "B", "B", "C", "D"], ["B", "B", "X"])).toBe(0.25);
     expect(ruleQuality([{ ruleId: "R", status: "dismissed" }, { ruleId: "R", status: "confirmed" }, { ruleId: "R", status: "open" }])[0]).toMatchObject({ found: 3, dismissedShare: 0.5 });
+  });
+});
+
+describe("repeatProblems", () => {
+  it("puts whoever is sent back most first, with the problem they repeat", () => {
+    const by = (who: string, ...types: ("approve" | "request_changes")[]) => types.map((type) => ({ who, type }));
+    const rows = repeatProblems(
+      [...by("Maya", "approve", "approve", "request_changes"), ...by("LoanScout", "request_changes", "request_changes", "approve"), ...by("New", "request_changes")],
+      [{ who: "LoanScout", ruleId: "A" }, { who: "LoanScout", ruleId: "B" }, { who: "LoanScout", ruleId: "B" }],
+    );
+    expect(rows.map((r) => r.who)).toEqual(["LoanScout", "Maya"]);
+    expect(rows[0]).toMatchObject({ decisions: 3, topRule: { id: "B", count: 2 } });
+    expect(rows[1].topRule).toBeNull();
   });
 });

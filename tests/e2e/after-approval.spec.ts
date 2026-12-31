@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import postgres from "postgres";
-import { as } from "./helpers";
+import { as, TEST_DATABASE } from "./helpers";
 
 test("a scan opens an issue when a live page changes, and closes it when the page is fixed", async ({ browser }) => {
   const dana = await as(browser, "Dana Brooks");
@@ -23,7 +23,7 @@ test("a scan opens an issue when a live page changes, and closes it when the pag
 
 test("a one-time ad that already went out is left alone when rates change", async ({ browser }) => {
   test.skip(Boolean(process.env.E2E_BASE_URL), "This changes a date in the test database.");
-  const sql = postgres("postgres://clearpath:clearpath@127.0.0.1:54329/clearpath_test");
+  const sql = postgres(TEST_DATABASE);
   const [{ launch_date: launch }] = await sql`select launch_date::text from assets where id = 'CP-1016'`;
   const priya = await as(browser, "Priya Shah");
   const preview = async () => {

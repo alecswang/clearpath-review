@@ -2,7 +2,7 @@ import "server-only";
 import { and, asc, count, desc, eq, inArray, isNull, or, sql, type SQL } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { db } from "@/db/client";
-import { affiliates, assets, comments, findings, users } from "@/db/schema";
+import { affiliates, assets, comments, findings, users, versions } from "@/db/schema";
 import { precheckStates, type PrecheckState } from "@/features/precheck/service";
 import { isFastLane } from "@/features/review/rules-of-review";
 import type { CurrentUser } from "@/lib/session";
@@ -19,12 +19,14 @@ export interface AssetListItem {
   replies: number;
   precheck: PrecheckState;
   fastLane: boolean;
+  body: string;
 }
 
 async function listAssets(where: SQL | undefined, order: SQL[]): Promise<AssetListItem[]> {
   const rows = await db
-    .select({ asset: assets, submitterName: submitter.name, reviewerName: reviewer.name, affiliateName: affiliates.name })
+    .select({ asset: assets, submitterName: submitter.name, reviewerName: reviewer.name, affiliateName: affiliates.name, body: versions.body })
     .from(assets)
+    .innerJoin(versions, and(eq(versions.assetId, assets.id), eq(versions.number, assets.currentVersion)))
     .innerJoin(submitter, eq(submitter.id, assets.submitterId))
     .leftJoin(reviewer, eq(reviewer.id, assets.reviewerId))
     .leftJoin(affiliates, eq(affiliates.id, assets.affiliateId))
@@ -72,7 +74,7 @@ async function listAssets(where: SQL | undefined, order: SQL[]): Promise<AssetLi
 /** Assets waiting for a decision, soonest due first. Equal due dates go by risk. */
 export const listQueue = () => listAssets(eq(assets.status, "in_review"), [asc(assets.dueAt), desc(assets.riskScore)]);
 
-export const listDecided = () => listAssets(inArray(assets.status, ["approved", "changes_requested", "rejected"]), [desc(assets.decidedAt)]);
+export const listDecided = () => listAssets(inArray(assets.status, ["approved", "changes_requested", "rejected", "withdrawn"]), [desc(assets.decidedAt)]);
 
 /** What a marketer or affiliate has submitted. Items that need their action come first. */
 export function listMine(user: CurrentUser) {
@@ -87,13 +89,24 @@ export async function countSentBack(user: CurrentUser): Promise<number> {
   return row.n;
 }
 
-/** The next asset for a reviewer: theirs or nobody's, soonest due first. */
-export async function nextInQueue(reviewerId: string): Promise<string | null> {
-  const [row] = await db
+/** The next asset for a reviewer: theirs or nobody's. Follows the list they were working through, then goes by soonest due. */
+export async function nextInQueue(reviewerId: string, order: string[] = []): Promise<string | null> {
+  const rows = await db
     .select({ id: assets.id })
     .from(assets)
     .where(and(eq(assets.status, "in_review"), sql`${assets.submitterId} <> ${reviewerId}`, or(isNull(assets.reviewerId), eq(assets.reviewerId, reviewerId))))
-    .orderBy(asc(assets.dueAt), desc(assets.riskScore))
-    .limit(1);
-  return row?.id ?? null;
+    .orderBy(asc(assets.dueAt), desc(assets.riskScore));
+  const open = new Set(rows.map((r) => r.id));
+  return order.find((id) => open.has(id)) ?? rows[0]?.id ?? null;
+}
+
+/** Everyone who can review, with how many assets each has waiting. */
+export async function listReviewers(): Promise<{ id: string; name: string; waiting: number }[]> {
+  return db
+    .select({ id: users.id, name: users.name, waiting: count(assets.id) })
+    .from(users)
+    .leftJoin(assets, and(eq(assets.reviewerId, users.id), eq(assets.status, "in_review")))
+    .where(inArray(users.role, ["reviewer", "lead"]))
+    .groupBy(users.id, users.name)
+    .orderBy(asc(users.name));
 }

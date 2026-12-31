@@ -1,21 +1,53 @@
 "use client";
 
-import { useState } from "react";
+import { Copy } from "lucide-react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
-import { Field, Textarea } from "@/components/ui/field";
+import { Field, Select, Textarea } from "@/components/ui/field";
 import { useAction } from "@/components/use-action";
-import { claimAsset, sendBackToQueue } from "./actions";
+import { queuePlace } from "@/features/queue/queue-place";
+import { assignAsset, sendBackToQueue, withdrawAsset } from "./actions";
 
-export function ClaimButton({ assetId, reviewerName, mine }: { assetId: string; reviewerName: string | null; mine: boolean }) {
+/** Shows how many assets each reviewer has waiting, so work can go to whoever has room. */
+export function ReviewerPicker({ assetId, reviewerId, reviewers, userId }: { assetId: string; reviewerId: string | null; reviewers: { id: string; name: string; waiting: number }[]; userId: string }) {
   const { busy, run } = useAction();
-  if (reviewerName && !mine) return <span>{reviewerName}</span>;
-  return mine ? (
-    <span>You <Button size="small" look="quiet" busy={busy} onClick={() => run(() => claimAsset(assetId, false))}>Unassign me</Button></span>
-  ) : (
-    <Button size="small" busy={busy} onClick={() => run(() => claimAsset(assetId, true))}>Assign to me</Button>
+  return (
+    <Select aria-label="Reviewer" value={reviewerId ?? ""} disabled={busy} onChange={(e) => { const next = e.target.value || null; run(() => assignAsset(assetId, next), () => toast.success(next ? "Reviewer changed." : "Reviewer removed.")); }} className="h-8 w-auto text-sm sm:text-sm">
+      <option value="">Unassigned</option>
+      {reviewers.map((r) => <option key={r.id} value={r.id}>{r.id === userId ? "You" : r.name} ({r.waiting} waiting)</option>)}
+    </Select>
   );
+}
+
+export function Withdraw({ assetId, rev }: { assetId: string; rev: number }) {
+  const { busy, run } = useAction();
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <Button look="quiet" onClick={() => setOpen(true)}>Withdraw</Button>
+      <Dialog open={open} onOpenChange={setOpen} title="Withdraw this ad?" description="It leaves the review queue. You can't undo this, but you can submit it again as a new ad.">
+        <div className="flex justify-end gap-2">
+          <Button onClick={() => setOpen(false)}>Keep it</Button>
+          <Button look="danger" busy={busy} onClick={() => run(() => withdrawAsset(assetId, rev), () => { setOpen(false); toast.success("Withdrawn."); })}>Withdraw</Button>
+        </div>
+      </Dialog>
+    </>
+  );
+}
+
+export function CopyText({ text }: { text: string }) {
+  const copy = () => navigator.clipboard.writeText(text).then(() => toast.success("Copied."), () => toast.error("Your browser blocked copying. Select the text instead."));
+  return <Button onClick={copy}><Copy className="size-4" aria-hidden /> Copy approved text</Button>;
+}
+
+/** Goes back to the queue with the filters the reviewer had on. */
+export function BackToQueue({ className, children }: { className: string; children: ReactNode }) {
+  const router = useRouter();
+  return <Link href="/queue" className={className} onClick={(e) => { if (e.metaKey || e.ctrlKey || e.shiftKey) return; e.preventDefault(); router.push(queuePlace.href()); }}>{children}</Link>;
 }
 
 export function SendBack({ assetId }: { assetId: string }) {

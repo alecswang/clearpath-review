@@ -9,6 +9,7 @@ import { Field, Input, Select, Textarea } from "@/components/ui/field";
 import { useAction } from "@/components/use-action";
 import type { ActionResult } from "@/lib/action-result";
 import { DURATION_LABEL, type Duration } from "@/lib/types";
+import { queuePlace } from "@/features/queue/queue-place";
 import { approveWithEdits, decideAsset } from "./actions";
 
 type Open = "approve" | "changes" | "edit" | "reject" | null;
@@ -91,7 +92,7 @@ export function DecisionBar({ assetId, rev, version, body, isFile, blockers, ope
       </div>
 
       <Dialog open={open === "approve"} onOpenChange={close} title={`Approve version ${version}`} description="This covers this exact copy only. Any change needs a new approval.">
-        <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); finish(() => decideAsset({ type: "approve", assetId, rev, note, use }), "Approved."); }}>
+        <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); finish(() => decideAsset({ type: "approve", assetId, rev, note, use }, queuePlace.after(assetId)), "Approved."); }}>
           {useFields}
           <Field id="note" label="Note (optional)"><Textarea id="note" rows={2} value={note} onChange={(e) => setNote(e.target.value)} /></Field>
           <div className="flex justify-end gap-2"><Button onClick={() => setOpen(null)}>Cancel</Button><Button type="submit" look="primary" busy={busy}>Approve</Button></div>
@@ -99,21 +100,21 @@ export function DecisionBar({ assetId, rev, version, body, isFile, blockers, ope
       </Dialog>
 
       <Dialog open={open === "changes"} onOpenChange={close} wide title="Request changes">
-        <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); finish(() => decideAsset({ type: "request_changes", assetId, rev, note }), "Changes requested."); }}>
+        <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); finish(() => decideAsset({ type: "request_changes", assetId, rev, note }, queuePlace.after(assetId)), "Changes requested."); }}>
           <Field id="changes-note" label="Message to the submitter"><Textarea id="changes-note" rows={12} value={note} onChange={(e) => setNote(e.target.value)} required minLength={5} /></Field>
           <div className="flex justify-end gap-2"><Button onClick={() => setOpen(null)}>Cancel</Button><Button type="submit" look="primary" busy={busy} data-tour="send">Send</Button></div>
         </form>
       </Dialog>
 
       <Dialog open={open === "reject"} onOpenChange={close} title="Reject this asset" description="The submitter has to start over.">
-        <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); finish(() => decideAsset({ type: "reject", assetId, rev, note }), "Rejected."); }}>
+        <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); finish(() => decideAsset({ type: "reject", assetId, rev, note }, queuePlace.after(assetId)), "Rejected."); }}>
           <Field id="reject-note" label="Reason"><Textarea id="reject-note" rows={4} value={note} onChange={(e) => setNote(e.target.value)} required minLength={5} /></Field>
           <div className="flex justify-end gap-2"><Button onClick={() => setOpen(null)}>Cancel</Button><Button type="submit" look="danger" busy={busy}>Reject</Button></div>
         </form>
       </Dialog>
 
       <Dialog open={open === "edit"} onOpenChange={close} wide title="Edit and approve" description={`Your edit becomes version ${version + 1}, and it's checked again before it's approved.`}>
-        <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); finish(() => approveWithEdits({ assetId, rev, body: copy, note, use }), "Edited and approved."); }}>
+        <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); finish(() => approveWithEdits({ assetId, rev, body: copy, note, use }, queuePlace.after(assetId)), "Edited and approved."); }}>
           <Field id="edit-copy" label="Ad text"><Textarea id="edit-copy" rows={12} value={copy} onChange={(e) => setCopy(e.target.value)} className="font-copy" required /></Field>
           {useFields}
           <Field id="edit-note" label="Note (optional)"><Input id="edit-note" value={note} onChange={(e) => setNote(e.target.value)} /></Field>

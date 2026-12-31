@@ -2,7 +2,7 @@ export type Role = "marketer" | "affiliate" | "reviewer" | "lead";
 export type Product = "loan" | "card" | "mortgage";
 export type Channel = "email" | "landing_page" | "social" | "display" | "direct_mail" | "sms";
 export type Audience = "general" | "existing" | "prescreened";
-export type AssetStatus = "in_review" | "changes_requested" | "approved" | "rejected";
+export type AssetStatus = "in_review" | "changes_requested" | "approved" | "rejected" | "withdrawn";
 export type DecisionType = "approve" | "request_changes" | "reject";
 export type Severity = "high" | "medium" | "low";
 export type FindingSource = "code" | "ai" | "reviewer";
@@ -118,6 +118,7 @@ export const STATUS_LABEL: Record<AssetStatus, string> = {
   changes_requested: "Changes requested",
   approved: "Approved",
   rejected: "Rejected",
+  withdrawn: "Withdrawn",
 };
 
 export const ROLE_LABEL: Record<Role, string> = {

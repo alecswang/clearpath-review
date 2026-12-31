@@ -10,6 +10,8 @@ describe("asset moves", () => {
     expect(canMove("changes_requested", "in_review")).toBe(true);
     expect(canMove("changes_requested", "approved")).toBe(false);
     expect(canMove("rejected", "in_review")).toBe(false);
+    expect(canMove("changes_requested", "withdrawn")).toBe(true);
+    expect(canMove("approved", "withdrawn")).toBe(false);
   });
 });
 

@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import postgres from "postgres";
-import { as, fillWhenReady, finding, precheckDone, submitAd } from "./helpers";
+import { as, fillWhenReady, finding, precheckDone, submitAd, TEST_DATABASE } from "./helpers";
 
 test("an ad goes from draft to approval over two versions", async ({ browser }) => {
   const maya = await as(browser, "Maya Chen");
@@ -126,7 +126,7 @@ test("a reviewer can filter to clean ads and approve them together, but not ads 
   if (!process.env.E2E_BASE_URL) {
     // Claude is off in this database, so no ad counts as clean until its check is current and says Claude read it.
     await expect(dana.getByText("No assets match")).toBeVisible();
-    const sql = postgres("postgres://clearpath:clearpath@127.0.0.1:54329/clearpath_test");
+    const sql = postgres(TEST_DATABASE);
     await sql`update prechecks set mode = 'full', rulebook_version = (select rulebook_version from settings), rate_sheet_version = (select rate_sheet_version from settings) where version_id in (select v.id from versions v join assets a on a.id = v.asset_id where a.title in ('Paperless statements post', 'Autopay setup email'))`;
     await sql.end();
     await dana.reload();

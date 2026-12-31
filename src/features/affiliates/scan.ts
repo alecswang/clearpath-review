@@ -1,5 +1,5 @@
 import "server-only";
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, isNotNull, notInArray, sql } from "drizzle-orm";
 import { db } from "@/db/client";
 import { assets, issues, placements, samplePages, versions } from "@/db/schema";
 import { notify, record, type Actor } from "@/features/audit/record";
@@ -80,7 +80,8 @@ export async function scanAll(actor: Actor): Promise<Record<ScanResult, number>>
     .select({ id: placements.id })
     .from(placements)
     .innerJoin(assets, eq(assets.id, placements.assetId))
-    .where(eq(assets.status, "approved"))
+    // An ad that went back to the queue can still be live, so its pages stay watched.
+    .where(and(isNotNull(assets.approvedVersion), notInArray(assets.status, ["rejected", "withdrawn"])))
     .orderBy(sql`${placements.lastScannedAt} asc nulls first`)
     .limit(100);
   const totals: Record<ScanResult, number> = { match: 0, changed: 0, unreachable: 0 };

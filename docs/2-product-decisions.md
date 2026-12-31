@@ -18,7 +18,10 @@
 | One time or ongoing | A one-time email is finished after it goes out, so nobody reviews it again. An ongoing ad gets a last day it's OK to use, then comes back for review |
 | Approval of an exact version | See below |
 | Edit and approve | One missing sentence shouldn't cost three days. The edit becomes a new version and is checked again before it's approved |
-| Affiliate page scan | An approval means little if the live page says something else |
+| Handing work over | Anyone who reviews can assign an ad to someone else, and sees how many each person has waiting. Nothing gets stuck when a reviewer is away |
+| Starting from an approved ad | Most new ads are small changes to old ones. The new ad still gets its own review |
+| Who gets sent back most | One conversation with a marketer or affiliate can save many review rounds |
+| Affiliate page scan | An approval means little if the live page says something else. Hidden words don't count as shown |
 | Audit trail | Mortgage advertisers must keep ad records for 24 months under 12 CFR 1014.5, and an examiner will ask who approved what |
 
 ## What "approved" means here

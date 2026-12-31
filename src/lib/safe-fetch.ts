@@ -108,10 +108,34 @@ export async function fetchPageText(address: string): Promise<string> {
 
 const ENTITIES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " ", ndash: "\u2013", mdash: "\u2014", rsquo: "\u2019", lsquo: "\u2018", ldquo: "\u201c", rdquo: "\u201d", copy: "\u00a9", reg: "\u00ae", trade: "\u2122", hellip: "\u2026" };
 
+const VOID = new Set(["area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "track", "wbr"]);
+const HIDDEN_STYLE = /style\s*=\s*("[^"]*|'[^']*|\S*?)(?:display\s*:\s*none|visibility\s*:\s*hidden|font-size\s*:\s*0(?![.\d])|opacity\s*:\s*0(?![.\d]))/i;
+const isHidden = (attributes: string) => HIDDEN_STYLE.test(attributes) || /(?:^|\s)hidden(?=[\s=/]|$)/i.test(attributes.replace(/"[^"]*"|'[^']*'/g, ""));
+
+/** Drops elements a visitor can't see, so a hidden disclosure doesn't count as shown. Reads inline styles, not style sheets. */
+function dropHidden(html: string): string {
+  let kept = "";
+  let from = 0;
+  let inside: { name: string; depth: number } | null = null;
+  for (const tag of html.matchAll(/<(\/?)([a-z][\w-]*)([^<>]*)>/gi)) {
+    const name = tag[2].toLowerCase();
+    if (inside) {
+      if (name !== inside.name || tag[3].endsWith("/")) continue;
+      inside.depth += tag[1] ? -1 : 1;
+      if (inside.depth === 0) {
+        inside = null;
+        from = tag.index + tag[0].length;
+      }
+    } else if (!tag[1] && !VOID.has(name) && isHidden(tag[3])) {
+      kept += `${html.slice(from, tag.index)} `;
+      inside = { name, depth: 1 };
+    }
+  }
+  return inside ? kept : kept + html.slice(from);
+}
+
 export function htmlToText(html: string): string {
-  return html
-    .replace(/<!--[\s\S]*?-->/g, " ")
-    .replace(/<(script|style|noscript|template|svg|head)\b[\s\S]*?<\/\1\s*>/gi, " ")
+  return dropHidden(html.replace(/<!--[\s\S]*?-->/g, " ").replace(/<(script|style|noscript|template|svg|head)\b[\s\S]*?<\/\1\s*>/gi, " "))
     .replace(/<(?:br|\/?(?:p|div|section|article|header|footer|main|nav|aside|h[1-6]|li|ul|ol|table|tr|blockquote))\b[^>]*>/gi, "\n")
     .replace(/<[^>]+>/g, " ")
     .replace(/&(#x?[0-9a-f]+|\w+);/gi, (whole, name: string) => {

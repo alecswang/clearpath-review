@@ -16,7 +16,7 @@ export const Badge = ({ tone = "low", className, children }: { tone?: Tone; clas
   <span className={cn("inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-xs font-semibold whitespace-nowrap", TONE[tone], className)}>{children}</span>
 );
 
-const STATUS_TONE: Record<AssetStatus, Tone> = { in_review: "accent", changes_requested: "medium", approved: "good", rejected: "high" };
+const STATUS_TONE: Record<AssetStatus, Tone> = { in_review: "accent", changes_requested: "medium", approved: "good", rejected: "high", withdrawn: "low" };
 export const StatusBadge = ({ status }: { status: AssetStatus }) => <Badge tone={STATUS_TONE[status]}>{STATUS_LABEL[status]}</Badge>;
 
 const SEVERITY_LABEL: Record<Severity, string> = { high: "High", medium: "Medium", low: "Low" };

@@ -2,8 +2,8 @@
 
 import { CircleAlert, LoaderCircle, MessageSquare, RotateCcw, Search } from "lucide-react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { AutoRefresh } from "@/components/auto-refresh";
 import { Badge, StatusBadge } from "@/components/ui/badge";
@@ -14,6 +14,7 @@ import { useAction } from "@/components/use-action";
 import { approveFastLane, rerunPrechecks } from "@/features/review/actions";
 import type { AssetStatus, PrecheckMode, Product, RiskReason } from "@/lib/types";
 import { cn, plural } from "@/lib/utils";
+import { queuePlace } from "./queue-place";
 import { RiskScore } from "./risk-score";
 
 export interface QueueRow {
@@ -26,6 +27,8 @@ export interface QueueRow {
   submitter: string;
   affiliate: string | null;
   reviewer: string | null;
+  /** The ad's words, so search can look through them. */
+  body: string;
   mine: boolean;
   status: AssetStatus;
   version: number;
@@ -47,11 +50,12 @@ type Tab = "review" | "decided";
 export function QueueBoard({ waiting, decided, defaultExpiry }: { waiting: QueueRow[]; decided: QueueRow[]; defaultExpiry: string }) {
   const router = useRouter();
   const { busy, run } = useAction();
-  const [tab, setTab] = useState<Tab>("review");
-  const [search, setSearch] = useState("");
-  const [product, setProduct] = useState("");
-  const [owner, setOwner] = useState("");
-  const [clean, setClean] = useState(false);
+  const params = useSearchParams();
+  const [tab, setTab] = useState<Tab>(params.get("show") === "decided" ? "decided" : "review");
+  const [search, setSearch] = useState(params.get("q") ?? "");
+  const [product, setProduct] = useState(params.get("product") ?? "");
+  const [owner, setOwner] = useState(params.get("reviewer") ?? "");
+  const [clean, setClean] = useState(params.get("findings") === "none");
   const [picked, setPicked] = useState<Set<string>>(new Set());
 
   const source = tab === "decided" ? decided : waiting;
@@ -60,8 +64,18 @@ export function QueueBoard({ waiting, decided, defaultExpiry }: { waiting: Queue
       (!clean || tab === "decided" || r.fastLane) &&
       (!product || r.product === product) &&
       (!owner || (owner === "mine" ? r.mine : r.reviewer === null)) &&
-      `${r.title} ${r.id} ${r.submitter} ${r.affiliate ?? ""}`.toLowerCase().includes(search.trim().toLowerCase()),
+      `${r.title} ${r.id} ${r.submitter} ${r.affiliate ?? ""} ${r.body}`.toLowerCase().includes(search.trim().toLowerCase()),
   );
+
+  // The filters live in the address, so they survive opening an ad and coming back.
+  const query = new URLSearchParams(Object.entries({ show: tab === "decided" ? tab : "", q: search.trim(), product, reviewer: owner, findings: clean ? "none" : "" }).filter(([, value]) => value)).toString();
+  const ids = tab === "review" ? rows.map((r) => r.id).join() : "";
+  useEffect(() => {
+    const href = query ? `/queue?${query}` : "/queue";
+    if (window.location.pathname === "/queue" && window.location.pathname + window.location.search !== href) window.history.replaceState(window.history.state, "", href);
+    queuePlace.save({ href, ids: ids ? ids.split(",") : [] });
+  }, [query, ids]);
+
   const selected = rows.filter((r) => picked.has(r.id));
   const canPick = tab !== "decided";
   const canApprove = selected.every((r) => r.fastLane);

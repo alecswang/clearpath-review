@@ -18,7 +18,7 @@ const shortDate = (date: Date) => new Intl.DateTimeFormat("en-US", { month: "num
 
 export default async function DashboardPage() {
   const user = await requirePageUser(["reviewer", "lead"]);
-  const { current, previous, weeks, overdue, backlog, laterViolations, rules } = await getDashboard();
+  const { current, previous, weeks, overdue, backlog, laterViolations, rules, submitters } = await getDashboard();
   return (
     <>
       <PageHeader title="Dashboard" action={<a href="/api/audit" className={buttonStyle()} download>Export audit trail</a>} />
@@ -72,6 +72,24 @@ export default async function DashboardPage() {
             </div>
           )}
         </Card>
+        {submitters.length > 0 && (
+          <Card className="min-w-0">
+            <h2 className="px-5 pt-5 pb-3 font-bold">Sent back most often, last 8 weeks</h2>
+            <table className="w-full text-sm">
+              <thead><tr className="border-y border-line text-left text-[0.8125rem] text-muted"><th className="px-5 py-2 font-semibold">Submitter</th><th className="px-3 py-2 text-right font-semibold max-sm:hidden">Decisions</th><th className="px-3 py-2 text-right font-semibold">Sent back</th><th className="px-5 py-2 font-semibold">Repeated problem</th></tr></thead>
+              <tbody>
+                {submitters.map((s) => (
+                  <tr key={s.who} className="border-b border-line last:border-0">
+                    <td className="px-5 py-2.5">{s.who}</td>
+                    <td className="px-3 py-2.5 text-right tabular-nums max-sm:hidden">{s.decisions}</td>
+                    <td className="px-3 py-2.5 text-right tabular-nums">{percent(s.sentBack)}</td>
+                    <td className="px-5 py-2.5">{s.topProblem && s.topProblem.count > 1 ? `${s.topProblem.title} (${s.topProblem.count})` : <span className="text-muted">None</span>}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </Card>
+        )}
       </div>
       {user.role === "lead" && <ResetDemo />}
     </>
