@@ -7,7 +7,7 @@ const soon = toDateString(addDays(new Date(), 10));
 const header = "title,product,channel,audience,launch_date,copy";
 
 describe("newAsset", () => {
-  const valid = { title: "Spring email", product: "loan", channel: "email", audience: "general", launchDate: soon, body: "Check your rate today.", sourceUrl: null, uploadId: null };
+  const valid = { title: "Spring email", product: "loan", channel: "email", audience: "general", launchDate: soon, duration: "once", body: "Check your rate today.", sourceUrl: null, uploadId: null };
   it("accepts a complete asset", () => expect(newAsset.safeParse(valid).success).toBe(true));
   it("refuses impossible and past dates", () => {
     expect(newAsset.safeParse({ ...valid, launchDate: "2027-02-30" }).success).toBe(false);
@@ -26,6 +26,10 @@ describe("parseTracker", () => {
     const { rows } = parseTracker(`${header}\nGood one,loan,email,general,${soon},Check your rate today.\nBad one,boat,email,general,${soon},Check your rate today.`);
     expect(rows.map((r) => r.problems.length)).toEqual([0, 1]);
     expect(rows[1].line).toBe(3);
+  });
+  it("fills in one time or ongoing from the channel unless the file says", () => {
+    const { rows } = parseTracker(`${header},one_time_or_ongoing\nA one,loan,email,general,${soon},Check your rate today.,\nB two,loan,landing page,general,${soon},Check your rate today.,\nC three,loan,email,general,${soon},Check your rate today.,Ongoing`);
+    expect(rows.map((r) => r.asset?.duration)).toEqual(["once", "ongoing", "ongoing"]);
   });
   it("names missing columns", () => expect(parseTracker("title,copy\na,b").error).toContain("product"));
 });

@@ -5,14 +5,15 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
-import { Field, Input, Textarea } from "@/components/ui/field";
+import { Field, Input, Select, Textarea } from "@/components/ui/field";
 import { useAction } from "@/components/use-action";
 import type { ActionResult } from "@/lib/action-result";
+import { DURATION_LABEL, type Duration } from "@/lib/types";
 import { approveWithEdits, decideAsset } from "./actions";
 
 type Open = "approve" | "changes" | "edit" | "reject" | null;
 
-export function DecisionBar({ assetId, rev, version, body, isFile, blockers, openOther, hasReplies, confirmedCount, feedback, defaultExpiry, minExpiry, maxExpiry, ownWork }: {
+export function DecisionBar({ assetId, rev, version, body, isFile, blockers, openOther, hasReplies, confirmedCount, feedback, defaultExpiry, minExpiry, maxExpiry, duration: startingDuration, ownWork }: {
   assetId: string;
   rev: number;
   version: number;
@@ -27,6 +28,7 @@ export function DecisionBar({ assetId, rev, version, body, isFile, blockers, ope
   defaultExpiry: string;
   minExpiry: string;
   maxExpiry: string;
+  duration: Duration;
   ownWork: boolean;
 }) {
   const router = useRouter();
@@ -34,7 +36,9 @@ export function DecisionBar({ assetId, rev, version, body, isFile, blockers, ope
   const [open, setOpen] = useState<Open>(null);
   const [note, setNote] = useState("");
   const [copy, setCopy] = useState(body);
+  const [duration, setDuration] = useState(startingDuration);
   const [expiresAt, setExpiresAt] = useState(defaultExpiry);
+  const use = duration === "once" ? { duration } : { duration, expiresAt };
 
   const show = (next: Open) => {
     setNote(next === "changes" ? feedback : "");
@@ -51,10 +55,19 @@ export function DecisionBar({ assetId, rev, version, body, isFile, blockers, ope
   const blocked = blockers.length > 0;
   const mainIsChanges = confirmedCount > 0;
 
-  const expiryField = (
-    <Field id="expires" label="Approval ends on">
-      <Input id="expires" type="date" min={minExpiry} max={maxExpiry} value={expiresAt} onChange={(e) => setExpiresAt(e.target.value)} required />
-    </Field>
+  const useFields = (
+    <div className="grid gap-4 sm:grid-cols-2">
+      <Field id="duration" label="How long it runs">
+        <Select id="duration" value={duration} onChange={(e) => setDuration(e.target.value as Duration)}>
+          {Object.entries(DURATION_LABEL).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+        </Select>
+      </Field>
+      {duration === "ongoing" && (
+        <Field id="expires" label="OK to use until">
+          <Input id="expires" type="date" min={minExpiry} max={maxExpiry} value={expiresAt} onChange={(e) => setExpiresAt(e.target.value)} required />
+        </Field>
+      )}
+    </div>
   );
 
   return (
@@ -78,8 +91,8 @@ export function DecisionBar({ assetId, rev, version, body, isFile, blockers, ope
       </div>
 
       <Dialog open={open === "approve"} onOpenChange={close} title={`Approve version ${version}`} description="This covers this exact copy only. Any change needs a new approval.">
-        <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); finish(() => decideAsset({ type: "approve", assetId, rev, note, expiresAt }), "Approved."); }}>
-          {expiryField}
+        <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); finish(() => decideAsset({ type: "approve", assetId, rev, note, use }), "Approved."); }}>
+          {useFields}
           <Field id="note" label="Note (optional)"><Textarea id="note" rows={2} value={note} onChange={(e) => setNote(e.target.value)} /></Field>
           <div className="flex justify-end gap-2"><Button onClick={() => setOpen(null)}>Cancel</Button><Button type="submit" look="primary" busy={busy}>Approve</Button></div>
         </form>
@@ -100,12 +113,10 @@ export function DecisionBar({ assetId, rev, version, body, isFile, blockers, ope
       </Dialog>
 
       <Dialog open={open === "edit"} onOpenChange={close} wide title="Edit and approve" description={`Your edit becomes version ${version + 1}, and it's checked again before it's approved.`}>
-        <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); finish(() => approveWithEdits({ assetId, rev, body: copy, note, expiresAt }), "Edited and approved."); }}>
+        <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); finish(() => approveWithEdits({ assetId, rev, body: copy, note, use }), "Edited and approved."); }}>
           <Field id="edit-copy" label="Ad text"><Textarea id="edit-copy" rows={12} value={copy} onChange={(e) => setCopy(e.target.value)} className="font-copy" required /></Field>
-          <div className="grid gap-4 sm:grid-cols-2">
-            {expiryField}
-            <Field id="edit-note" label="Note (optional)"><Input id="edit-note" value={note} onChange={(e) => setNote(e.target.value)} /></Field>
-          </div>
+          {useFields}
+          <Field id="edit-note" label="Note (optional)"><Input id="edit-note" value={note} onChange={(e) => setNote(e.target.value)} /></Field>
           <div className="flex justify-end gap-2"><Button onClick={() => setOpen(null)}>Cancel</Button><Button type="submit" look="primary" busy={busy} disabled={copy.trim() === body.trim()}>Save and approve</Button></div>
         </form>
       </Dialog>

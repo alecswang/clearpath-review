@@ -90,6 +90,23 @@ export const CHANNEL_LABEL: Record<Channel, string> = {
   sms: "Text message",
 };
 
+export type Duration = "once" | "ongoing";
+
+export const DURATION_LABEL: Record<Duration, string> = {
+  once: "One time",
+  ongoing: "Ongoing",
+};
+
+/** The usual answer for each place an ad runs. The submitter and the reviewer can both change it. */
+export const USUAL_DURATION: Record<Channel, Duration> = {
+  email: "once",
+  social: "once",
+  direct_mail: "once",
+  sms: "once",
+  landing_page: "ongoing",
+  display: "ongoing",
+};
+
 export const AUDIENCE_LABEL: Record<Audience, string> = {
   general: "General public",
   existing: "Existing customers",

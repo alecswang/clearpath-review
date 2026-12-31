@@ -15,7 +15,7 @@ import { addVersion, dueDate } from "@/features/review/workflow";
 import { STARTING_DISCLOSURES, STARTING_RATES, STARTING_RULES } from "@/features/rules/rulebook";
 import { addDays, toDateString } from "@/lib/dates";
 import { ensureBucket, saveFile } from "@/lib/storage";
-import type { Channel, Product } from "@/lib/types";
+import { USUAL_DURATION, type Channel, type Product } from "@/lib/types";
 import { HISTORY_COPY, SAMPLE_ASSETS, SAMPLE_IMAGE_ID, type SampleAsset } from "./assets";
 import { AFFILIATES, PEOPLE } from "./people";
 
@@ -86,7 +86,7 @@ async function addSample(tx: Transaction, sample: SampleAsset, id: string, now: 
 
   const base = {
     id, title: sample.title, product: sample.product, channel: sample.channel, audience: sample.audience ?? ("general" as const),
-    affiliateId: person.affiliateId ?? null, submitterId: sample.submitter, launchDate, isSample: true,
+    affiliateId: person.affiliateId ?? null, submitterId: sample.submitter, launchDate, duration: USUAL_DURATION[sample.channel], isSample: true,
     submittedAt: sentAt(1), roundStartedAt: latest, dueAt: dueDate(latest, launchDate), createdAt: sentAt(1),
   };
   await tx.insert(assets).values({ ...base, status: "in_review" });
@@ -182,8 +182,8 @@ async function addHistory(tx: Transaction, now: Date): Promise<void> {
     }
     const last = needsTwo ? 2 : 1;
     rows.assets.push({
-      id, title, product, channel, audience: "general", submitterId: submitter, reviewerId: reviewer, status: "approved", launchDate: toDateString(addDays(submittedAt, 10)),
-      submittedAt, roundStartedAt, dueAt: dueDate(roundStartedAt, null), decidedAt, currentVersion: last, approvedVersion: last, expiresAt: toDateString(addDays(decidedAt, 180)), isSample: true, createdAt: submittedAt,
+      id, title, product, channel, audience: "general", submitterId: submitter, reviewerId: reviewer, status: "approved", launchDate: toDateString(addDays(submittedAt, 10)), duration: USUAL_DURATION[channel],
+      submittedAt, roundStartedAt, dueAt: dueDate(roundStartedAt, null), decidedAt, currentVersion: last, approvedVersion: last, expiresAt: USUAL_DURATION[channel] === "ongoing" ? toDateString(addDays(decidedAt, 180)) : null, isSample: true, createdAt: submittedAt,
     });
   }
   await tx.insert(assets).values(rows.assets);

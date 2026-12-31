@@ -180,12 +180,14 @@ export async function markRepliesRead(assetId: string): Promise<ActionResult> {
 
 const expiry = z
   .string()
-  .regex(/^\d{4}-\d{2}-\d{2}$/, "Choose when the approval ends.")
-  .refine((v) => daysUntil(v) > 0, "The approval has to end after today.")
+  .regex(/^\d{4}-\d{2}-\d{2}$/, "Choose the last day it's OK to use.")
+  .refine((v) => daysUntil(v) > 0, "The last day has to be after today.")
   .refine((v) => daysUntil(v) <= 366, "An approval can last up to a year.");
 
+const approvedUse = z.discriminatedUnion("duration", [z.object({ duration: z.literal("once") }), z.object({ duration: z.literal("ongoing"), expiresAt: expiry })]);
+
 const decision = z.discriminatedUnion("type", [
-  z.object({ type: z.literal("approve"), assetId: z.string(), rev: z.number().int(), note: z.string().trim().max(4000), expiresAt: expiry }),
+  z.object({ type: z.literal("approve"), assetId: z.string(), rev: z.number().int(), note: z.string().trim().max(4000), use: approvedUse }),
   z.object({ type: z.literal("request_changes"), assetId: z.string(), rev: z.number().int(), note: z.string().trim().min(5, "Tell the submitter what to change.").max(8000) }),
   z.object({ type: z.literal("reject"), assetId: z.string(), rev: z.number().int(), note: z.string().trim().min(5, "Tell the submitter why.").max(4000) }),
 ]);
@@ -197,7 +199,7 @@ export async function decideAsset(input: z.infer<typeof decision>): Promise<Acti
     const choice = valid(decision, input);
     await db.transaction(async (tx) => {
       const asset = await lockAsset(tx, choice.assetId, choice.rev);
-      await decide(tx, asset, user, { type: choice.type, note: choice.note || null, expiresAt: choice.type === "approve" ? choice.expiresAt : null });
+      await decide(tx, asset, user, { type: choice.type, note: choice.note || null, use: choice.type === "approve" ? choice.use : null });
     });
     refresh();
     return { nextId: await nextInQueue(user.id) };
@@ -209,7 +211,7 @@ const edited = z.object({
   rev: z.number().int(),
   body: z.string().trim().min(10, "The copy is too short.").max(20_000),
   note: z.string().trim().max(4000),
-  expiresAt: expiry,
+  use: approvedUse,
 });
 
 export async function approveWithEdits(input: z.infer<typeof edited>): Promise<ActionResult<{ nextId: string | null }>> {
@@ -218,7 +220,7 @@ export async function approveWithEdits(input: z.infer<typeof edited>): Promise<A
     const change = valid(edited, input);
     await db.transaction(async (tx) => {
       const asset = await lockAsset(tx, change.assetId, change.rev);
-      await editAndApprove(tx, asset, user, { body: change.body, note: change.note || null, expiresAt: change.expiresAt });
+      await editAndApprove(tx, asset, user, { body: change.body, note: change.note || null, use: change.use });
     });
     refresh();
     return { nextId: await nextInQueue(user.id) };
@@ -239,7 +241,7 @@ export async function approveFastLane(input: z.infer<typeof batch>): Promise<Act
         await db.transaction(async (tx) => {
           const asset = await lockAsset(tx, item.id, item.rev);
           if (!isFastLane(await readReviewState(tx, asset))) throw new UserError("It now needs a closer look.");
-          await decide(tx, asset, user, { type: "approve", note: null, expiresAt, inGroup: true });
+          await decide(tx, asset, user, { type: "approve", note: null, use: asset.duration === "once" ? { duration: "once" } : { duration: "ongoing", expiresAt }, inGroup: true });
         });
         approved += 1;
       } catch (error) {

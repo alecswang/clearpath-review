@@ -18,7 +18,7 @@ export function NextVersionForm({ assetId, rev, nextNumber, details, toFix, copy
   assetId: string;
   rev: number;
   nextNumber: number;
-  details: Pick<NewAssetInput, "title" | "product" | "channel" | "audience" | "launchDate">;
+  details: Pick<NewAssetInput, "title" | "product" | "channel" | "audience" | "launchDate" | "duration">;
   toFix: { id: string; title: string; severity: Severity; explanation: string; suggestion: string | null }[];
   copy: CopyValue;
   disclosures: { id: string; title: string; useWhen: string; body: string }[];

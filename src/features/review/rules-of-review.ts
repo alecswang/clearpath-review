@@ -1,4 +1,5 @@
-import type { AssetStatus, DecisionType, FindingSource, FindingStatus, PrecheckMode, Severity } from "@/lib/types";
+import type { AssetStatus, DecisionType, Duration, FindingSource, FindingStatus, PrecheckMode, Severity } from "@/lib/types";
+import { toDateString } from "@/lib/dates";
 import { plural } from "@/lib/utils";
 import { LOW_RISK_MAX } from "@/features/precheck/risk";
 
@@ -61,4 +62,11 @@ export function stillBlocksAfterEdit(finding: { source: FindingSource; severity:
   if (finding.quote) return finding.stillInCopy;
   // Nothing to look for in the copy. Accepting the finding and then editing is the reviewer saying it's fixed.
   return finding.status === "open";
+}
+
+/** A one-time ad is finished once its launch day is over. Nobody has to review it again. Late approvals count from the approval. */
+export function isFinished(asset: { status: AssetStatus; duration: Duration; launchDate: string | null; decidedAt: Date | null }, now = new Date()): boolean {
+  if (asset.status !== "approved" || asset.duration !== "once" || !asset.launchDate) return false;
+  const approvedOn = asset.decidedAt ? toDateString(asset.decidedAt) : asset.launchDate;
+  return (approvedOn > asset.launchDate ? approvedOn : asset.launchDate) < toDateString(now);
 }

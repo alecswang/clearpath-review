@@ -14,6 +14,7 @@ export const assetDetails = z.object({
   product: z.enum(["loan", "card", "mortgage"], "Choose a product."),
   channel: z.enum(["email", "landing_page", "social", "display", "direct_mail", "sms"], "Choose where it will run."),
   audience: z.enum(["general", "existing", "prescreened"], "Choose who will see it."),
+  duration: z.enum(["once", "ongoing"], "Choose how long it will run."),
   launchDate: z
     .string()
     .refine((v) => /^\d{4}-\d{2}-\d{2}$/.test(v) && isRealDate(v), "Choose a launch date.")

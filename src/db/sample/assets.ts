@@ -145,7 +145,7 @@ export const SAMPLE_ASSETS: SampleAsset[] = [
   },
   {
     title: "Winter rate email",
-    product: "loan", channel: "email", submitter: "maya", reviewer: "dana", status: "approved", hoursAgo: 24 * 15, launchInDays: 1, expiresInDays: 9,
+    product: "loan", channel: "email", submitter: "maya", reviewer: "dana", status: "approved", hoursAgo: 24 * 15, launchInDays: 10,
     versions: [`Subject: Planning something big?\n\nPersonal loans from $2,000 to $50,000, with APRs from 8.99% to 29.99%.\n\nSee your rate in a few minutes. ${LIMITS}`],
   },
   {

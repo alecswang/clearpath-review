@@ -5,6 +5,7 @@ import { db } from "@/db/client";
 import { assets, rateSheets, rules, settings, versions } from "@/db/schema";
 import { runCodeChecks } from "@/features/precheck/code-checks";
 import { contextOf } from "@/features/precheck/service";
+import { isFinished } from "@/features/review/rules-of-review";
 import type { Product, RateSheetTerms } from "@/lib/types";
 
 /** Approved assets whose copy would no longer match these rates. */
@@ -17,7 +18,7 @@ export async function assetsAffectedBy(product: Product, terms: RateSheetTerms, 
     .where(and(eq(assets.product, product), eq(assets.status, "approved")));
   return rows
     .map(({ asset, body }) => ({ asset, problems: runCodeChecks(body, contextOf(asset), [{ ...rule, enabled: true }], terms) }))
-    .filter((row) => row.problems.length > 0);
+    .filter((row) => row.problems.length > 0 && !isFinished(row.asset));
 }
 
 export const bump = (tx: Transaction, counter: "rulebookVersion" | "rateSheetVersion") =>

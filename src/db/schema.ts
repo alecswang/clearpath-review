@@ -17,7 +17,7 @@ import type {
   AssetStatus,
   Audience,
   Channel,
-  DecisionType,
+  DecisionType, Duration,
   FindingSource,
   FindingStatus,
   PrecheckMode,
@@ -73,6 +73,8 @@ export const assets = pgTable(
     reviewerId: text("reviewer_id").references(() => users.id),
     status: text("status").$type<AssetStatus>().notNull(),
     launchDate: date("launch_date", { mode: "string" }),
+    /** A one-time ad is finished after its launch date. An ongoing ad needs an end date and another review. */
+    duration: text("duration").$type<Duration>().notNull().default("ongoing"),
     dueAt: at("due_at"),
     currentVersion: integer("current_version").notNull().default(1),
     approvedVersion: integer("approved_version"),

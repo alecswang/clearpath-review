@@ -21,7 +21,7 @@ import { VersionCompare } from "@/features/review/version-compare";
 import { approvedWording } from "@/features/rules/queries";
 import { addDays, daysUntil, describeAge, describeDue, formatDate, toDateString, today } from "@/lib/dates";
 import { requirePageUser } from "@/lib/session";
-import { AUDIENCE_LABEL, CHANNEL_LABEL, PRODUCT_LABEL } from "@/lib/types";
+import { AUDIENCE_LABEL, CHANNEL_LABEL, DURATION_LABEL, PRODUCT_LABEL } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Asset" };
@@ -82,12 +82,13 @@ export default async function AssetPage({ params }: PageProps<"/assets/[id]">) {
           {canAnswer && <Fact label="Risk"><RiskScore score={asset.riskScore} reasons={asset.riskReasons} pending={precheck.mode === "running"} /></Fact>}
           {underReview && asset.dueAt && <Fact label="Decision due"><span className={cn(overdue && "text-high")}>{describeDue(asset.dueAt, now)}</span></Fact>}
           {asset.launchDate && <Fact label="Launch">{formatDate(asset.launchDate)}</Fact>}
+          <Fact label="How long it runs">{DURATION_LABEL[asset.duration]}</Fact>
           <Fact label="Product">{PRODUCT_LABEL[asset.product]}</Fact>
           <Fact label="Where it runs">{CHANNEL_LABEL[asset.channel]}</Fact>
           <Fact label="Who sees it">{AUDIENCE_LABEL[asset.audience]}</Fact>
           <Fact label="Submitted by">{detail.submitterName}{detail.affiliateName && ` (${detail.affiliateName})`}</Fact>
           {canAnswer ? <Fact label="Reviewer"><ClaimButton assetId={asset.id} reviewerName={detail.reviewerName} mine={asset.reviewerId === user.id} /></Fact> : detail.reviewerName && <Fact label="Reviewer">{detail.reviewerName}</Fact>}
-          {asset.status === "approved" && asset.expiresAt && <Fact label="Approval ends"><span className={cn(daysUntil(asset.expiresAt) <= 14 && "text-medium")}>{formatDate(asset.expiresAt)}</span></Fact>}
+          {asset.status === "approved" && asset.expiresAt && <Fact label="OK to use until"><span className={cn(daysUntil(asset.expiresAt) <= 14 && "text-medium")}>{formatDate(asset.expiresAt)}</span></Fact>}
         </dl>
         {asset.reopenedReason && <p className="mt-3 rounded-md bg-medium-soft px-4 py-2.5 text-sm"><strong>Back in the queue.</strong> {asset.reopenedReason}</p>}
         {version.changeNote && underReview && <p className="mt-3 rounded-md bg-accent-soft px-4 py-2.5 text-sm"><strong>What changed:</strong> {version.changeNote}</p>}
@@ -105,7 +106,7 @@ export default async function AssetPage({ params }: PageProps<"/assets/[id]">) {
             rev={asset.rev}
             nextNumber={asset.currentVersion + 1}
             // The pre-check asks for a launch date that hasn't passed. The asset keeps its own date.
-            details={{ title: asset.title, product: asset.product, channel: asset.channel, audience: asset.audience, launchDate: asset.launchDate && daysUntil(asset.launchDate) >= 0 ? asset.launchDate : today() }}
+            details={{ duration: asset.duration, title: asset.title, product: asset.product, channel: asset.channel, audience: asset.audience, launchDate: asset.launchDate && daysUntil(asset.launchDate) >= 0 ? asset.launchDate : today() }}
             toFix={findings.map((f) => ({ id: f.id, title: f.ruleTitle, severity: f.severity, explanation: f.explanation, suggestion: f.suggestion }))}
             copy={{ body: version.body, sourceUrl: version.sourceUrl, uploadId: version.uploadId, fileName: version.file?.name ?? null }}
             disclosures={wording.flatMap((d) => (d.text[asset.product] ? [{ id: d.id, title: d.title, useWhen: d.useWhen, body: d.text[asset.product]! }] : []))}
@@ -149,6 +150,7 @@ export default async function AssetPage({ params }: PageProps<"/assets/[id]">) {
           defaultExpiry={toDateString(addDays(now, 180))}
           minExpiry={toDateString(addDays(now, 1))}
           maxExpiry={toDateString(addDays(now, 365))}
+          duration={asset.duration}
           ownWork={asset.submitterId === user.id}
         />
       )}

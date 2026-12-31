@@ -138,3 +138,30 @@ test("a reviewer can filter to clean ads and approve them together, but not ads 
   await expect(dana.getByText("Approved 2 assets")).toBeVisible();
   await expect(dana.getByLabel("Select Autopay setup email")).toBeHidden();
 });
+
+test("the submitter says how long an ad runs, and the reviewer can change it before approving", async ({ browser }) => {
+  const maya = await as(browser, "Maya Chen");
+  await maya.goto("/submit");
+  await maya.getByLabel("Where it runs").selectOption("landing_page");
+  await expect(maya.getByLabel("How long it runs")).toHaveValue("ongoing");
+  await maya.getByLabel("Where it runs").selectOption("email");
+  await expect(maya.getByLabel("How long it runs")).toHaveValue("once");
+  await maya.getByLabel("How long it runs").selectOption("ongoing");
+  await maya.getByLabel("Where it runs").selectOption("social");
+  await expect(maya.getByLabel("How long it runs")).toHaveValue("ongoing");
+
+  const path = await submitAd(maya, "New customer welcome", "Thanks for joining ClearPath. Your account page shows your balance and your next due date.");
+  const dana = await as(browser, "Dana Brooks");
+  await dana.goto(path);
+  await precheckDone(dana);
+  await dana.getByRole("button", { name: "Approve", exact: true }).click();
+  const dialog = dana.getByRole("dialog");
+  await expect(dialog.getByLabel("How long it runs")).toHaveValue("once");
+  await expect(dialog.getByLabel("OK to use until")).toBeHidden();
+  await dialog.getByLabel("How long it runs").selectOption("ongoing");
+  await expect(dialog.getByLabel("OK to use until")).toBeVisible();
+  await dialog.getByRole("button", { name: "Approve" }).click();
+  await expect(dana.getByText("Approved.", { exact: false }).first()).toBeVisible();
+  await maya.goto(path);
+  await expect(maya.getByText("OK to use until", { exact: true })).toBeVisible();
+});

@@ -29,7 +29,7 @@ tests/e2e/         Full journeys in a real browser
 
 ```
 submitted -> In review -> Approved ----> In review again, when the rates change,
-                |                        the approval ends or a reviewer sends it back
+                |                        an ongoing ad passes its last day, or a reviewer sends it back
                 |-> Changes requested -> In review, as the next version
                 |-> Rejected
 ```

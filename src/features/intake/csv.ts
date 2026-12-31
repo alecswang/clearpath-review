@@ -1,8 +1,10 @@
 import Papa from "papaparse";
-import { AUDIENCE_LABEL, CHANNEL_LABEL, PRODUCT_LABEL } from "@/lib/types";
+import { AUDIENCE_LABEL, CHANNEL_LABEL, DURATION_LABEL, PRODUCT_LABEL, USUAL_DURATION, type Channel } from "@/lib/types";
 import { fieldErrors, newAsset, type NewAssetInput } from "./validation";
 
 export const CSV_COLUMNS = ["title", "product", "channel", "audience", "launch_date", "copy"] as const;
+/** Can be left out of the file. The usual answer for the channel is used instead. */
+export const DURATION_COLUMN = "one_time_or_ongoing";
 export const MAX_ROWS = 50;
 
 export interface CsvRow {
@@ -37,10 +39,12 @@ export function parseTracker(file: string): { rows: CsvRow[]; error: string | nu
   if (parsed.data.length > MAX_ROWS) return { rows: [], error: `Import up to ${MAX_ROWS} rows at a time. This file has ${parsed.data.length}.` };
 
   const rows = parsed.data.map((raw, index): CsvRow => {
+    const channel = pick(raw.channel ?? "", CHANNEL_LABEL);
     const result = newAsset.safeParse({
       title: raw.title ?? "",
       product: pick(raw.product ?? "", PRODUCT_LABEL),
-      channel: pick(raw.channel ?? "", CHANNEL_LABEL),
+      channel,
+      duration: raw[DURATION_COLUMN]?.trim() ? pick(raw[DURATION_COLUMN], DURATION_LABEL) : (USUAL_DURATION[channel as Channel] ?? "ongoing"),
       audience: pick(raw.audience ?? "", AUDIENCE_LABEL),
       launchDate: readDate(raw.launch_date ?? ""),
       body: raw.copy ?? "",

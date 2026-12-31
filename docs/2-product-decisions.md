@@ -15,6 +15,7 @@
 | Rate sheet | Many ads break a rule because a number is old. When a rate changes, approved ads that no longer match go back to the queue |
 | Risk score with reasons | It's a sum of points a reviewer can read, not a guess from a model |
 | Approving clean ads together | A filter shows low-risk ads where the checks found no problems. A reviewer can approve several at once, under their own name. Nothing is approved automatically, because the checks can miss things |
+| One time or ongoing | A one-time email is finished after it goes out, so nobody reviews it again. An ongoing ad gets a last day it's OK to use, then comes back for review |
 | Approval of an exact version | See below |
 | Edit and approve | One missing sentence shouldn't cost three days. The edit becomes a new version and is checked again before it's approved |
 | Affiliate page scan | An approval means little if the live page says something else |

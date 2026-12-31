@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { approvalBlockers, canMove, isFastLane, stillBlocksAfterEdit, type ReviewState } from "./rules-of-review";
+import { approvalBlockers, canMove, isFastLane, isFinished, stillBlocksAfterEdit, type ReviewState } from "./rules-of-review";
 
 const clean: ReviewState = { status: "in_review", submitterId: "maya", findings: [], repliesToRead: 0, mode: "full" };
 const fast = { ...clean, riskScore: 0, outdated: false, reopened: false };
@@ -48,5 +48,19 @@ describe("stillBlocksAfterEdit", () => {
   it("needs an answer when there are no words to look for", () => {
     expect(stillBlocksAfterEdit({ ...finding, quote: null, status: "open" })).toBe(true);
     expect(stillBlocksAfterEdit({ ...finding, quote: null })).toBe(false);
+  });
+});
+
+describe("isFinished", () => {
+  const now = new Date("2027-01-10T20:00:00Z");
+  const sent = { status: "approved" as const, duration: "once" as const, launchDate: "2027-01-09", decidedAt: new Date("2027-01-05T20:00:00Z") };
+  it("is true the day after a one-time ad launches", () => {
+    expect(isFinished(sent, now)).toBe(true);
+    expect(isFinished({ ...sent, launchDate: "2027-01-10" }, now)).toBe(false);
+  });
+  it("counts from the approval when that came after the launch date", () => expect(isFinished({ ...sent, decidedAt: now }, now)).toBe(false));
+  it("is never true for ongoing or unapproved ads", () => {
+    expect(isFinished({ ...sent, duration: "ongoing" }, now)).toBe(false);
+    expect(isFinished({ ...sent, status: "in_review" }, now)).toBe(false);
   });
 });

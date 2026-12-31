@@ -15,6 +15,13 @@
       "when": 1798671536584,
       "tag": "0001_protections",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1798695195819,
+      "tag": "0002_one_time_or_ongoing",
+      "breakpoints": true
     }
   ]
 }

@@ -9,7 +9,7 @@ import { contextOf, loadRulebook, precheckStates, refreshRisk, startPrecheck } f
 import { locateQuote } from "@/features/precheck/text";
 import { addBusinessDays, formatDate } from "@/lib/dates";
 import { UserError } from "@/lib/errors";
-import type { AssetStatus, Audience, Channel, DecisionType, Product } from "@/lib/types";
+import type { AssetStatus, Audience, Channel, DecisionType, Duration, Product } from "@/lib/types";
 import { approvalBlockers, canMove, DECISION_STATUS, stillBlocksAfterEdit } from "./rules-of-review";
 
 export type AssetRow = typeof assets.$inferSelect;
@@ -78,6 +78,7 @@ export interface NewAsset {
   channel: Channel;
   audience: Audience;
   launchDate: string | null;
+  duration: Duration;
   body: string;
   sourceUrl: string | null;
   uploadId: string | null;
@@ -99,6 +100,7 @@ export async function createAsset(
     channel: input.channel,
     audience: input.audience,
     launchDate: input.launchDate,
+    duration: input.duration,
     affiliateId: submitter.affiliateId,
     submitterId: submitter.id,
     status: "in_review",
@@ -150,13 +152,16 @@ export async function readReviewState(tx: Transaction, asset: AssetRow) {
   };
 }
 
+/** How long an approval lasts. A one-time ad ends with its launch, so it needs no end date. */
+export type ApprovedUse = { duration: "once" } | { duration: "ongoing"; expiresAt: string };
+
 const DECISION_EVENT = { approve: "approved", request_changes: "changes_requested", reject: "rejected" } as const;
 
 export async function decide(
   tx: Transaction,
   asset: AssetRow,
   reviewer: { id: string; name: string },
-  input: { type: DecisionType; note: string | null; expiresAt: string | null; inGroup?: boolean },
+  input: { type: DecisionType; note: string | null; use: ApprovedUse | null; inGroup?: boolean },
 ): Promise<void> {
   if (asset.submitterId === reviewer.id) throw new UserError("You submitted this asset, so someone else has to decide.");
   if (input.type === "approve") {
@@ -170,7 +175,7 @@ async function saveDecision(
   tx: Transaction,
   asset: AssetRow,
   reviewer: { id: string; name: string },
-  input: { type: DecisionType; note: string | null; expiresAt: string | null; reviewerEdited: boolean; inGroup?: boolean },
+  input: { type: DecisionType; note: string | null; use: ApprovedUse | null; reviewerEdited: boolean; inGroup?: boolean },
 ): Promise<void> {
   const [version] = await tx.select().from(versions).where(and(eq(versions.assetId, asset.id), eq(versions.number, asset.currentVersion)));
   const now = new Date();
@@ -186,7 +191,7 @@ async function saveDecision(
     createdAt: now,
   });
   const summary = {
-    approve: `Approved version ${version.number}${input.reviewerEdited ? " after editing it" : ""}${input.inGroup ? " together with others" : ""}${input.expiresAt ? `, valid through ${formatDate(input.expiresAt)}` : ""}`,
+    approve: `Approved version ${version.number}${input.reviewerEdited ? " after editing it" : ""}${input.inGroup ? " together with others" : ""}${input.use?.duration === "once" ? " for one-time use" : input.use ? `, OK to use until ${formatDate(input.use.expiresAt)}` : ""}`,
     request_changes: `Requested changes to version ${version.number}`,
     reject: `Rejected version ${version.number}`,
   }[input.type];
@@ -198,7 +203,7 @@ async function saveDecision(
       reviewerId: asset.reviewerId ?? reviewer.id,
       decidedAt: now,
       reopenedReason: null,
-      ...(input.type === "approve" ? { approvedVersion: version.number, expiresAt: input.expiresAt } : {}),
+      ...(input.type === "approve" ? { approvedVersion: version.number, duration: input.use?.duration, expiresAt: input.use?.duration === "ongoing" ? input.use.expiresAt : null } : {}),
     },
     { actor: reviewer, type: DECISION_EVENT[input.type], summary, data: { version: version.number, fingerprint: version.fingerprint, note: input.note } },
   );
@@ -215,7 +220,7 @@ export async function editAndApprove(
   tx: Transaction,
   asset: AssetRow,
   reviewer: { id: string; name: string },
-  input: { body: string; note: string | null; expiresAt: string | null },
+  input: { body: string; note: string | null; use: ApprovedUse },
 ): Promise<void> {
   if (asset.status !== "in_review") throw new UserError("This asset isn't waiting for a decision.");
   if (asset.submitterId === reviewer.id) throw new UserError("You submitted this asset, so someone else has to decide.");
@@ -240,7 +245,7 @@ export async function editAndApprove(
   // The reviewer has just answered these by editing, so they don't carry on to the approved version.
   await tx.delete(findings).where(and(eq(findings.assetId, asset.id), eq(findings.versionNumber, number), eq(findings.carriedOver, true), sql`${findings.source} <> 'code'`, sql`${findings.quote} is null`));
   await refreshRisk(tx, asset.id);
-  await saveDecision(tx, { ...asset, currentVersion: number }, reviewer, { type: "approve", note: input.note, expiresAt: input.expiresAt, reviewerEdited: true });
+  await saveDecision(tx, { ...asset, currentVersion: number }, reviewer, { type: "approve", note: input.note, use: input.use, reviewerEdited: true });
 }
 
 /** Sends an approved asset back to the queue, for example after a rate change. */

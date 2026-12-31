@@ -8,7 +8,7 @@ import { Dialog } from "@/components/ui/dialog";
 import { useAction } from "@/components/use-action";
 import { plural } from "@/lib/utils";
 import { importAssets } from "./actions";
-import { CSV_COLUMNS, parseTracker, type CsvRow } from "./csv";
+import { CSV_COLUMNS, DURATION_COLUMN, parseTracker, type CsvRow } from "./csv";
 
 export function ImportCsv({ templateDate }: { templateDate: string }) {
   const { busy, run } = useAction();
@@ -24,7 +24,7 @@ export function ImportCsv({ templateDate }: { templateDate: string }) {
     setRows(parsed.rows);
     setError(parsed.error);
   };
-  const template = `data:text/csv;charset=utf-8,${encodeURIComponent(`${CSV_COLUMNS.join(",")}\nSpring card email,Credit card,Email,General public,${templateDate},"Earn 2% cash back on groceries and gas."\n`)}`;
+  const template = `data:text/csv;charset=utf-8,${encodeURIComponent(`${CSV_COLUMNS.join(",")},${DURATION_COLUMN}\nSpring card email,Credit card,Email,General public,${templateDate},"Earn 2% cash back on groceries and gas.",One time\n`)}`;
 
   return (
     <>

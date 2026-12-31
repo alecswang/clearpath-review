@@ -8,7 +8,7 @@ import { Field, Input, invalid, Select } from "@/components/ui/field";
 import { Card } from "@/components/ui/layout";
 import { useAction } from "@/components/use-action";
 import { addDays, toDateString } from "@/lib/dates";
-import { AUDIENCE_LABEL, CHANNEL_LABEL, PRODUCT_LABEL, type Product } from "@/lib/types";
+import { AUDIENCE_LABEL, CHANNEL_LABEL, DURATION_LABEL, PRODUCT_LABEL, USUAL_DURATION, type Channel, type Product } from "@/lib/types";
 import { submitAsset } from "./actions";
 import { CopySource, type CopyValue } from "./copy-source";
 import { PrecheckPanel } from "./precheck-panel";
@@ -18,13 +18,15 @@ import { fieldErrors, newAsset, type NewAssetInput } from "./validation";
 const EMPTY_COPY: CopyValue = { body: "", sourceUrl: null, uploadId: null, fileName: null };
 const EXAMPLE = "Subject: A simpler way to pay off your cards\n\nPersonal loans from $210 a month. Guaranteed approval in minutes!\n\nRates as low as 7.99% APR. Act now.";
 
-type Details = Record<"title" | "product" | "channel" | "audience" | "launchDate", string>;
+type Details = Record<"title" | "product" | "channel" | "audience" | "launchDate" | "duration", string>;
 
 export function SubmitForm({ minDate, disclosures }: { minDate: string; disclosures: { id: string; title: string; products: Product[]; useWhen: string; text: Partial<Record<Product, string>> }[] }) {
   const router = useRouter();
   const sending = useAction();
   const draftCheck = useDraftCheck();
-  const [details, setDetails] = useState<Details>({ title: "", product: "", channel: "", audience: "general", launchDate: "" });
+  const [details, setDetails] = useState<Details>({ title: "", product: "", channel: "", audience: "general", launchDate: "", duration: "" });
+  // Once someone answers this themselves, changing the channel leaves it alone.
+  const [choseDuration, setChoseDuration] = useState(false);
   const [copy, setCopy] = useState<CopyValue>(EMPTY_COPY);
   const [errors, setErrors] = useState<Record<string, string>>({});
   // A new key remounts the ad box, which clears its file name and notes.
@@ -33,14 +35,20 @@ export function SubmitForm({ minDate, disclosures }: { minDate: string; disclosu
   const draft = { ...details, body: copy.body, sourceUrl: copy.sourceUrl, uploadId: copy.uploadId } as NewAssetInput;
   const clearError = (field: string) => setErrors((old) => Object.fromEntries(Object.entries(old).filter(([key]) => key !== field)));
   const set = (field: keyof Details) => (event: { target: { value: string } }) => {
-    setDetails({ ...details, [field]: event.target.value });
+    const next = { ...details, [field]: event.target.value };
+    if (field === "duration") setChoseDuration(true);
+    if (field === "channel" && !choseDuration) {
+      next.duration = USUAL_DURATION[next.channel as Channel];
+      clearError("duration");
+    }
+    setDetails(next);
     clearError(field);
   };
   const validate = () => {
     const result = newAsset.safeParse(draft);
     const found = result.success ? {} : fieldErrors(result.error);
     setErrors(found);
-    const first = ["title", "product", "channel", "audience", "launchDate", "body"].find((f) => found[f]);
+    const first = ["title", "product", "channel", "audience", "launchDate", "duration", "body"].find((f) => found[f]);
     if (first) document.getElementById(first)?.focus();
     return result.success;
   };
@@ -48,7 +56,7 @@ export function SubmitForm({ minDate, disclosures }: { minDate: string; disclosu
     if (validate()) draftCheck.check(draft);
   };
   const fillExample = () => {
-    setDetails({ title: "January debt payoff email", product: "loan", channel: "email", audience: "general", launchDate: toDateString(addDays(new Date(), 10)) });
+    setDetails({ title: "January debt payoff email", product: "loan", channel: "email", audience: "general", launchDate: toDateString(addDays(new Date(), 10)), duration: "once" });
     setCopy({ ...EMPTY_COPY, body: EXAMPLE });
     setErrors({});
     setFormKey((k) => k + 1);
@@ -71,7 +79,7 @@ export function SubmitForm({ minDate, disclosures }: { minDate: string; disclosu
       <Card className="p-5 sm:p-6">
         <form noValidate onSubmit={(e) => { e.preventDefault(); if (validate()) submit(); }}>
           <div className="grid gap-4 sm:grid-cols-2">
-            <Field id="title" label="Name" error={errors.title} className="sm:col-span-2">
+            <Field id="title" label="Name" error={errors.title}>
               <Input id="title" value={details.title} onChange={set("title")} placeholder="Spring card email" {...invalid("title", errors.title)} />
             </Field>
             <Field id="product" label="Product" error={errors.product}>
@@ -93,6 +101,12 @@ export function SubmitForm({ minDate, disclosures }: { minDate: string; disclosu
             </Field>
             <Field id="launchDate" label="Launch date" error={errors.launchDate}>
               <Input id="launchDate" type="date" min={minDate} value={details.launchDate} onChange={set("launchDate")} {...invalid("launchDate", errors.launchDate)} />
+            </Field>
+            <Field id="duration" label="How long it runs" error={errors.duration}>
+              <Select id="duration" value={details.duration} onChange={set("duration")} {...invalid("duration", errors.duration)}>
+                <option value="" disabled>Choose one</option>
+                {Object.entries(DURATION_LABEL).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+              </Select>
             </Field>
           </div>
           <div className="mt-6 border-t border-line pt-5">
