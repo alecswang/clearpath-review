@@ -59,7 +59,7 @@ test("answering the submitter only marks replies that were on the screen as read
   await expect(dana.getByText("Unread", { exact: true })).toBeVisible();
   await expect(dana.getByRole("button", { name: "Approve", exact: true })).toBeDisabled();
 
-  // The next version asks for a reason when its launch moves close, and adds wording as text.
+  // The next version asks for a reason when its launch moves close.
   await dana.getByRole("button", { name: "Request changes" }).click();
   await dana.getByLabel("Message to the submitter").fill("Please update the offer.");
   await dana.getByRole("dialog").getByRole("button", { name: "Send" }).click();
@@ -69,9 +69,6 @@ test("answering the submitter only marks replies that were on the screen as read
   const send = maya.getByRole("button", { name: "Send version 2" });
   await expect(send).toBeDisabled();
   await maya.getByLabel("Why can't it wait?").fill("The offer ends on Friday.");
-  await maya.getByText("Approved wording").click();
-  await maya.getByRole("button", { name: "Add to copy" }).first().click();
-  await expect(maya.getByLabel("Ad text", { exact: true })).not.toHaveValue(/\[object/);
   await send.click();
   await expect(maya.getByText("Version 2 sent.")).toBeVisible();
   await dana.goto(path);

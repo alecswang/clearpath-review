@@ -24,7 +24,7 @@ test("an ad goes from draft to approval over two versions", async ({ browser }) 
   await expect(dana.getByText("Changes requested. Here's the next ad.")).toBeVisible();
 
   await maya.goto(path);
-  await expect(maya.getByText("Dana Brooks wrote:")).toBeVisible();
+  await expect(maya.getByRole("heading", { name: "From Dana Brooks" })).toBeVisible();
   await expect(maya.getByRole("button", { name: "Send version 2" })).toBeDisabled();
   await fillWhenReady(maya, "Check your personal loan rate today. Not all applicants will be approved.");
   await maya.getByRole("button", { name: "Send version 2" }).click();
@@ -355,4 +355,27 @@ test("every version can be read from the history", async ({ browser }) => {
   await expect(maya.getByRole("region", { name: "Version 1" })).toContainText("Guaranteed approval for everyone.");
   await maya.getByText("Read version 2").click();
   await expect(maya.getByRole("region", { name: "Version 2" })).toContainText("See if you qualify today.");
+});
+
+test("an ad sent back keeps the reviewer's words, the problems and the replies together", async ({ browser }) => {
+  const maya = await as(browser, "Maya Chen");
+  await maya.goto("/assets/CP-1012");
+  const feedback = maya.locator("section").filter({ has: maya.getByRole("heading", { name: "From Luis Romero" }) });
+  await expect(feedback).toContainText("A refinance replaces debt");
+  await expect(feedback.getByText("Says a mortgage wipes out debt")).toBeVisible();
+  for (const words of ["One.", "Two.", "Three.", "Four."]) {
+    await feedback.getByLabel("Comment", { exact: true }).fill(words);
+    await feedback.getByRole("button", { name: "Comment", exact: true }).click();
+    await expect(feedback.getByText(words, { exact: true })).toBeVisible();
+  }
+  // Older comments fold away.
+  await expect(feedback.getByText("One.", { exact: true })).toBeHidden();
+  await feedback.getByText("1 earlier comment").click();
+  await expect(feedback.getByText("One.", { exact: true })).toBeVisible();
+
+  await expect(maya.getByRole("button", { name: "History" })).toBeHidden();
+  await maya.getByText("Version 1 and history").click();
+  await expect(maya.getByRole("button", { name: "Go to finding 1" })).toBeVisible();
+  await maya.getByRole("button", { name: "History" }).click();
+  await expect(maya.getByText("Read version 1")).toBeVisible();
 });

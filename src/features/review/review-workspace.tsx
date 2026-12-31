@@ -107,6 +107,8 @@ export function ReviewWorkspace({
       severity: f.severity,
       status: f.status,
     }));
+  // Alone inside the folded history, the ad needs no second column and no frame of its own.
+  const beside = listFindings || Boolean(below);
   const tabs: { id: Tab; label: string; show: boolean }[] = [
     { id: "copy", label: "Ad", show: true },
     { id: "changes", label: "What changed", show: Boolean(changes) },
@@ -115,8 +117,13 @@ export function ReviewWorkspace({
   ];
 
   return (
-    <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
-      <Card className="min-w-0 lg:sticky lg:top-20 lg:flex lg:max-h-[calc(100dvh-11rem)] lg:flex-col">
+    <div className={cn("grid items-start gap-5", beside && "lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]")}>
+      <Card
+        className={cn(
+          "min-w-0",
+          beside ? "lg:sticky lg:top-20 lg:flex lg:max-h-[calc(100dvh-11rem)] lg:flex-col" : "border-0",
+        )}
+      >
         <div role="group" aria-label="Show" className="flex shrink-0 overflow-x-auto border-b border-line px-2">
           {tabs
             .filter((t) => t.show)

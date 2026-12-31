@@ -24,6 +24,7 @@ import { plural } from "@/lib/utils";
 import { wordingFor, type Wording } from "@/features/rules/wording";
 import { submitAsset } from "./actions";
 import { CopySource, type CopyValue } from "./copy-source";
+import { ApprovedWording } from "./approved-wording";
 import { PrecheckPanel } from "./precheck-panel";
 import type { EarlierAd } from "./queries";
 import { useDraftCheck } from "./use-draft-check";
@@ -346,14 +347,13 @@ export function SubmitForm({
             </div>
           </form>
         </Card>
-        <PrecheckPanel
-          result={draftCheck.result}
-          stale={stale}
-          busy={draftCheck.busy}
-          disclosures={disclosures}
-          copy={copy.body}
-          onCopy={(body) => setCopy((now) => ({ ...now, body }))}
-        />
+        <PrecheckPanel result={draftCheck.result} stale={stale} busy={draftCheck.busy}>
+          <ApprovedWording
+            disclosures={disclosures}
+            copy={copy.body}
+            onCopy={(body) => setCopy((now) => ({ ...now, body }))}
+          />
+        </PrecheckPanel>
       </div>
     </Saving>
   );

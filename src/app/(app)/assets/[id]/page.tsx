@@ -19,11 +19,10 @@ import { BackToQueue, CopyText, ReviewerPicker, SendBack, Withdraw } from "@/fea
 import { PrecheckStatus } from "@/features/review/precheck-status";
 import { reviewTimes } from "@/features/review/workflow";
 import { getAssetDetail } from "@/features/review/queries";
+import { ReviewerFeedback } from "@/features/review/reviewer-feedback";
 import { ReviewWorkspace } from "@/features/review/review-workspace";
 import { approvalWindow, approvalBlockers, isFinished, LIVE_PAGE_REASON } from "@/features/review/rules-of-review";
 import { VersionCompare } from "@/features/review/version-compare";
-import { approvedWording } from "@/features/rules/queries";
-import { wordingFor } from "@/features/rules/wording";
 import { daysUntil, describeAge, describeDue, formatDate, today } from "@/lib/dates";
 import { requirePageUser } from "@/lib/session";
 import { AUDIENCE_LABEL, CHANNEL_LABEL, DURATION_LABEL, PRODUCT_LABEL } from "@/lib/types";
@@ -41,7 +40,7 @@ const Fact = ({ label, children }: { label: string; children: ReactNode }) => (
   </div>
 );
 
-export default async function AssetPage({ params }: PageProps<"/assets/[id]">) {
+export default async function AssetPage({ params, searchParams }: PageProps<"/assets/[id]">) {
   const user = await requirePageUser();
   const [detail, times] = await Promise.all([getAssetDetail((await params).id, user), reviewTimes()]);
   if (!detail) notFound();
@@ -71,6 +70,8 @@ export default async function AssetPage({ params }: PageProps<"/assets/[id]">) {
       )
     : [];
   const mayRevise = !reviewing && asset.status === "changes_requested";
+  // A live page notification leads to a tab in there.
+  const openHistory = (await searchParams).show === "pages";
   const reviewers = canAnswer ? await listReviewers() : [];
   const lastRequest = detail.decisions.findLast(
     (d) => d.type === "request_changes" && d.versionNumber === asset.currentVersion - 1,
@@ -90,7 +91,6 @@ export default async function AssetPage({ params }: PageProps<"/assets/[id]">) {
   // One strip says it all when the ad came back because of that page.
   const sentBackForPage = canAnswer && wrongPages > 0 && Boolean(asset.reopenedReason?.startsWith(LIVE_PAGE_REASON));
   const finished = isFinished(asset);
-  const wording = mayRevise ? await approvedWording() : [];
 
   const pages = asset.affiliateId && asset.approvedVersion && (
     <div>
@@ -129,6 +129,45 @@ export default async function AssetPage({ params }: PageProps<"/assets/[id]">) {
   }));
 
   const expiry = approvalWindow(asset.launchDate);
+  const workspace = (
+    <ReviewWorkspace
+      key={`${asset.id}-${asset.currentVersion}`}
+      body={version.body}
+      file={version.file}
+      findings={findings}
+      fixed={detail.fixed}
+      canAnswer={canAnswer}
+      listFindings={!mayRevise}
+      multipleVersions={asset.currentVersion > 1}
+      findingsTitle={reviewing ? "Findings" : "Marked by the reviewer"}
+      findingsEmpty={
+        reviewing
+          ? underReview
+            ? precheck.mode === "code_only" && !precheck.outdated
+              ? "The code checks found nothing"
+              : ""
+            : "No findings on this version"
+          : ""
+      }
+      status={
+        canAnswer && (
+          <PrecheckStatus
+            assetId={asset.id}
+            mode={precheck.mode}
+            reason={precheck.reason}
+            outdated={precheck.outdated}
+            count={findings.length}
+            canRun
+          />
+        )
+      }
+      addFinding={canAnswer && <AddFinding assetId={asset.id} rules={detail.rules} />}
+      changes={changes}
+      pages={pages}
+      history={<HistoryList events={detail.events} versions={versions} />}
+      below={!mayRevise && <Comments assetId={asset.id} comments={commentViews} reviewing={reviewing} />}
+    />
+  );
   return (
     <>
       {reviewing ? (
@@ -230,7 +269,7 @@ export default async function AssetPage({ params }: PageProps<"/assets/[id]">) {
             <p className="mt-2 whitespace-pre-wrap">{lastRequest.note}</p>
           </details>
         )}
-        {!underReview && lastDecision?.note && (
+        {!underReview && !mayRevise && lastDecision?.note && (
           <div className="mt-3 rounded-md border border-line bg-surface px-4 py-3 text-sm">
             <strong>{lastDecision.by} wrote:</strong>
             <p className="mt-1 whitespace-pre-wrap">{lastDecision.note}</p>
@@ -271,66 +310,33 @@ export default async function AssetPage({ params }: PageProps<"/assets/[id]">) {
               audience: asset.audience,
               launchDate: asset.launchDate && daysUntil(asset.launchDate) >= 0 ? asset.launchDate : "",
             }}
-            toFix={findings.map((f) => ({
-              id: f.id,
-              title: f.ruleTitle,
-              severity: f.severity,
-              explanation: f.explanation,
-              suggestion: f.suggestion,
-            }))}
             copy={{
               body: version.body,
               sourceUrl: version.sourceUrl,
               uploadId: version.uploadId,
               fileName: version.file?.name ?? null,
             }}
-            disclosures={wordingFor(wording, {
-              product: asset.product,
-              audience: asset.audience,
-              isAffiliate: asset.affiliateId !== null,
-            })}
+            feedback={
+              <ReviewerFeedback
+                from={lastDecision?.by ?? "the reviewer"}
+                // The drafted message repeats the list below it, so it only shows once someone changed it.
+                note={lastDecision?.note === draftFeedback(findings) ? "" : (lastDecision?.note ?? "")}
+                toFix={findings}
+                comments={<Comments assetId={asset.id} comments={commentViews} reviewing={false} inside />}
+              />
+            }
           />
-          <h2 className="mt-8 mb-3 text-lg font-bold">The version that was reviewed</h2>
         </div>
       )}
 
-      <ReviewWorkspace
-        key={`${asset.id}-${asset.currentVersion}`}
-        body={version.body}
-        file={version.file}
-        findings={findings}
-        fixed={detail.fixed}
-        canAnswer={canAnswer}
-        listFindings={!mayRevise}
-        multipleVersions={asset.currentVersion > 1}
-        findingsTitle={reviewing ? "Findings" : "Marked by the reviewer"}
-        findingsEmpty={
-          reviewing
-            ? underReview
-              ? precheck.mode === "code_only" && !precheck.outdated
-                ? "The code checks found nothing"
-                : ""
-              : "No findings on this version"
-            : ""
-        }
-        status={
-          canAnswer && (
-            <PrecheckStatus
-              assetId={asset.id}
-              mode={precheck.mode}
-              reason={precheck.reason}
-              outdated={precheck.outdated}
-              count={findings.length}
-              canRun
-            />
-          )
-        }
-        addFinding={canAnswer && <AddFinding assetId={asset.id} rules={detail.rules} />}
-        changes={changes}
-        pages={pages}
-        history={<HistoryList events={detail.events} versions={versions} />}
-        below={<Comments assetId={asset.id} comments={commentViews} reviewing={reviewing} />}
-      />
+      {mayRevise ? (
+        <details open={openHistory} className="rounded-lg border border-line bg-surface">
+          <summary className="cursor-pointer px-4 py-3 font-bold">Version {asset.currentVersion} and history</summary>
+          <div className="border-t border-line">{workspace}</div>
+        </details>
+      ) : (
+        workspace
+      )}
 
       {canAnswer && (
         <DecisionBar

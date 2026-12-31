@@ -257,7 +257,7 @@ test("a message keeps its text and the right name when two reviewers share an ad
   await dana.getByRole("button", { name: "Send", exact: true }).click();
   await expect(dana.getByText("Changes requested.", { exact: false })).toBeVisible();
   await maya.goto(path);
-  await expect(maya.getByText("Dana Brooks wrote:")).toBeVisible();
+  await expect(maya.getByRole("heading", { name: "From Dana Brooks" })).toBeVisible();
 });
 
 test("the keyboard focus follows the highlighted finding, and a half-written finding is kept", async ({ browser }) => {
