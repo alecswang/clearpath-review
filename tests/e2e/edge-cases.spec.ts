@@ -249,7 +249,15 @@ test("the Excel preview says which ads will likely be sent back, and approved wo
   await box.fill("0% intro APR. Apply today.");
   await maya.getByText("Approved wording").click();
   await maya.getByRole("listitem").filter({ hasText: "Intro rate wording" }).getByRole("button", { name: "Add to copy" }).click();
-  await expect(box).toHaveValue(/^0% intro APR for 15 months, then .* Apply today\.$/);
+  await expect(box).toHaveValue(/^0% intro APR for 15 months, then .* variable APR\. Apply today\.\n\n\$0 annual fee\.$/);
   await maya.getByRole("button", { name: "Undo" }).click();
   await expect(box).toHaveValue("0% intro APR. Apply today.");
+
+  // Undo goes away once someone types, so it can't take their words with it.
+  await maya.getByRole("listitem").filter({ hasText: "Intro rate wording" }).getByRole("button", { name: "Add to copy" }).click();
+  await expect(maya.getByRole("button", { name: "Undo" })).toBeVisible();
+  await box.press("End");
+  await box.pressSequentially(" More.");
+  await expect(maya.getByRole("button", { name: "Undo" })).toHaveCount(0);
+  await expect(box).toHaveValue(/More\./);
 });

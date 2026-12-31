@@ -60,6 +60,20 @@ describe("promises and payments", () => {
     expect(ids(`Personal loans from $210 a month.\n\n${EXAMPLE}`)).toEqual(["LOAN-TRIGGER-TERMS"]);
     expect(ids(`Borrow $300,000 for $900 a month.\n\nA 30-year term at 6.75% APR.${MTG_ID}`, mortgage)).toEqual(["MTG-TRIGGER-TERMS"]);
   });
+  it("reads approval claims and denials the way a person would", () => {
+    for (const ad of ["You are now approved for a ClearPath loan.", "Your loan is approved. Just sign.", "We've approved you for a $15,000 loan.", "Congrats! You're pretty much approved.", "Youre approved. Apply online."]) expect(ids(ad), ad).toContain("ALL-GUARANTEE");
+    for (const ad of ["This is not a guarantee that you'll be approved.", "Don't assume you'll be approved. Terms apply.", "There is no guarantee that you will be approved.", "Once your loan is approved, funds arrive in a day."]) expect(ids(ad), ad).toEqual([]);
+    expect(ids("Don't worry, you're approved.")).toContain("ALL-GUARANTEE");
+  });
+  it("reads a plain number of months beside a payment as the term", () => {
+    for (const ad of ["$10,000 at 12.99% APR over 36 months works out to $336.89 a month.", "A $10,000 loan at 12.99% APR: 36 months, $336.89 a month.", "Borrow up to $50,000. Example: $10,000 over 36 months at 12.99% APR is $336.89 a month."]) expect(ids(ad), ad).toEqual([]);
+    expect(check("$15,000 personal loan, 48 months, 9.99% APR, only $250 a month.")[0].explanation).toContain("the lowest payment is");
+  });
+  it("judges a payment by the loan beside it, once", () => {
+    expect(check("Loans from $2,000 to $50,000. Borrow $30,000 over 60 months at 8.99% APR for just $99 a month.").map((f) => f.quote)).toEqual(["$99 a month"]);
+    expect(check("A $10,000 loan, 36-month term, 8.99% to 29.99% APR. Payments from $150 per month.").map((f) => f.quote)).toEqual(["Payments from $150 per month"]);
+    expect(ids("Borrow up to $50,000 from $64 a month over 36 months at 8.99% APR.")).toEqual([]);
+  });
   it("leaves possible payments alone", () => {
     for (const ad of [EXAMPLE, `Personal loans from $317.95 a month at 8.99% APR.\n\n${EXAMPLE}`, "Loans from $2,000 to $50,000. Pay $120 a month over 36 months at 14.99% APR.", "A $10,000 loan over 36 months at 14.99% APR is about $80 a week, or $346.60 a month."]) expect(ids(ad), ad).toEqual([]);
   });

@@ -21,9 +21,17 @@ export function PrecheckPanel({ result, stale, busy, disclosures, copy, onCopy }
 }) {
   const insert = (wording: { id: string; body: string }) => {
     const next = addWording(copy, wording);
+    if (!next.changed) return void toast.info(next.did);
     onCopy(next.copy);
-    toast.success(next.did, { action: { label: "Undo", onClick: () => onCopy(copy) } });
+    added.current = { copy: next.copy, toast: toast.success(next.did, { action: { label: "Undo", onClick: () => onCopy(copy) } }) };
   };
+  // Undo puts the old text back, so it goes away once someone types more.
+  const added = useRef<{ copy: string; toast: string | number } | null>(null);
+  useEffect(() => {
+    if (!added.current || added.current.copy === copy) return;
+    toast.dismiss(added.current.toast);
+    added.current = null;
+  }, [copy]);
   const top = useRef<HTMLDivElement>(null);
   // On a phone the results sit below the form, so finishing a check would look like nothing happened.
   useEffect(() => {

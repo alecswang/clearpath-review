@@ -13,9 +13,21 @@ describe("addWording", () => {
       expect(ids(ad, "card").length, ad).toBeGreaterThan(0);
       const { copy, did } = addWording(ad, wording("card-intro", "card"));
       expect(ids(copy, "card"), copy).toEqual([]);
-      expect(did).toContain("Replaced");
+      expect(did).toContain("intro rate");
     }
-    expect(addWording("0% intro APR. Apply today.", wording("card-intro", "card")).copy).toMatch(/annual fee\. Apply today\.$/);
+  });
+  it("keeps the rest of the ad when it completes the intro rate", () => {
+    const add = (ad: string) => addWording(ad, wording("card-intro", "card"));
+    const full = "0% intro APR for 15 months, then 19.99% to 29.99% variable APR";
+    expect(add("Subject: 0% APR for 15 months\n\nGet 0% APR for 15 months, plus 2% cash back on every purchase. Apply today.").copy).toBe(`Subject: ${full}\n\nGet ${full}, plus 2% cash back on every purchase. Apply today.\n\n$0 annual fee.`);
+    expect(add("- 0% APR on purchases for 18 months\n- No annual fee").copy).toBe("- 0% intro APR on purchases for 15 months, then 19.99% to 29.99% variable APR\n- No annual fee");
+    expect(add("Earn 2% cash back and pay 0% APR for 15 months! Apply now.").copy).toContain(`Earn 2% cash back and pay ${full}! Apply now.`);
+  });
+  it("doesn't add wording the ad already has", () => {
+    for (const [id, product] of [["card-intro", "card"], ["card-terms", "card"], ["affiliate-disclosure", "loan"]] as const) {
+      const once = addWording("The ad.", wording(id, product)).copy;
+      expect(addWording(once, wording(id, product))).toMatchObject({ copy: once, changed: false });
+    }
   });
   it("puts who pays for the ad first and the rest last", () => {
     expect(addWording("The ad.", wording("affiliate-disclosure", "loan")).copy).toMatch(/link\.\n\nThe ad\.$/);

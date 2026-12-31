@@ -77,10 +77,20 @@ const SAVED = /\b(?:sav(?:e|es|ed|ing|ings)|free up|extra|keep|earn)\s+(?:(?:of|
 
 /** "$189 a month", "monthly payments of $312.40", "36 payments of $99" */
 export function paymentAmounts(text: string): Span[] {
-  return [
+  const found = [
     ...collect(text, new RegExp(String.raw`${MONEY}\s?(?:\/\s?mo(?:nth)?\b|(?:a|per|each|every)\s+(?:month|mo\b|(?:two\s+)?weeks?)|monthly|(?:bi-?)?weekly)`, "gi"), (m) => !SAVED.test(text.slice(Math.max(0, m.index! - 40), m.index))),
     ...collect(text, new RegExp(String.raw`\b(?:monthly\s+)?payments?\s+(?:of|from|as low as|starting at|is|are)\s+(?:only\s+|just\s+)?${MONEY}`, "gi")),
   ].sort((a, b) => a.start - b.start);
+  // "Payments from $150 per month" matches both ways, but it's one payment.
+  const merged: Span[] = [];
+  for (const span of found) {
+    const last = merged.at(-1);
+    if (last && span.start < last.end) {
+      last.end = Math.max(last.end, span.end);
+      last.quote = text.slice(last.start, last.end);
+    } else merged.push(span);
+  }
+  return merged;
 }
 
 export interface TermMention extends Span {
@@ -112,6 +122,16 @@ export function repaymentPeriods(text: string): TermMention[] {
       if (found.some((f) => start < f.end && end > f.start)) continue;
       found.push({ start, end, quote: m[0], lowMonths: low, highMonths: m[2] ? Number(m[2]) * factor : low });
     }
+  }
+  // "36 months, $336.89 a month": beside a monthly payment, a plain number of months is the term.
+  const payments = paymentAmounts(text);
+  for (const m of text.matchAll(/(?<!\b(?:in|every|first|next|last|after|within|save \S+ over)\s)\b(\d{1,3})[\s-]months?\b/gi)) {
+    const start = m.index;
+    const end = start + m[0].length;
+    const sentence = sentenceAt(text, start);
+    if (!payments.some((p) => p.start >= sentence.start && p.end <= sentence.end)) continue;
+    if (found.some((f) => start < f.end && end > f.start)) continue;
+    found.push({ start, end, quote: m[0], lowMonths: Number(m[1]), highMonths: Number(m[1]) });
   }
   for (const m of text.matchAll(/\b(\d{1,3})\s+(?:equal\s+|fixed\s+|monthly\s+)*payments?\b/gi)) {
     const start = m.index;
