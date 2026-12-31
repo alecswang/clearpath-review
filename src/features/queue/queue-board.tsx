@@ -3,7 +3,7 @@
 import { CircleAlert, LoaderCircle, MessageSquare, RotateCcw, Search } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { AutoRefresh } from "@/components/auto-refresh";
 import { Badge, StatusBadge } from "@/components/ui/badge";
@@ -80,6 +80,26 @@ export function QueueBoard({ waiting, decided, defaultExpiry, minExpiry, maxExpi
     if (window.location.pathname === "/queue" && window.location.pathname + window.location.search !== href) window.history.replaceState(window.history.state, "", href);
     queuePlace.save({ href, ids: ids ? ids.split(",") : [] });
   }, [query, ids]);
+
+  // A link to the queue can also be clicked while it's open, such as one in a notification. Addresses written above are our own, so they're skipped.
+  const address = params.toString();
+  const latest = useRef({ query, own: new Set([address]) });
+  useEffect(() => {
+    latest.current.query = query;
+    latest.current.own.add(query);
+  }, [query]);
+  useEffect(() => {
+    const { own, query: shown } = latest.current;
+    if (address === shown) latest.current.own = new Set([address]);
+    if (address === shown || own.has(address)) return;
+    const next = new URLSearchParams(address);
+    setTab(next.get("show") === "decided" ? "decided" : "review");
+    setSearch(next.get("q") ?? "");
+    setProduct(next.get("product") ?? "");
+    setOwner(next.get("reviewer") ?? "");
+    setClean(next.get("findings") === "none");
+    setPicked(new Set());
+  }, [address]);
 
   const selected = rows.filter((r) => picked.has(r.id));
   const canPick = tab !== "decided";

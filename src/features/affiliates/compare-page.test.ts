@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { STARTING_RATES, STARTING_RULES } from "@/features/rules/rulebook";
 import { htmlToText, isPublicAddress, parsePublicUrl } from "@/lib/safe-fetch";
-import { comparePage, sideBySide } from "./compare-page";
+import { comparePage, issueKey, sideBySide, stillShows } from "./compare-page";
 
 const context = { product: "loan" as const, channel: "landing_page" as const, audience: "general" as const, isAffiliate: true };
 const approved = "Check your rate in minutes. Not all applicants will be approved. We may earn a commission if you apply through our link.";
@@ -51,6 +51,29 @@ describe("sideBySide", () => {
   });
   it("shows nothing from a page that has none of the ad", () => {
     expect(sideBySide("Home About", approved, [approved], []).page).toEqual([]);
+  });
+});
+
+describe("issueKey", () => {
+  const key = (page: string) => {
+    const { missing, violations } = compare(page);
+    return issueKey({ kind: "changed", summary: "", missing, violations, liveText: page }, approved);
+  };
+  const paid = "We may earn a commission if you apply through our link.";
+  it("changes when the page says something new in the same place", () => {
+    const first = key(`Menu\n${paid}\nCheck your rate in minutes.\nSome applicants will be approved.\nFooter`);
+    expect(key(`Menu\n${paid}\nCheck your rate in minutes.\nMost applicants will be approved.\nFooter`)).not.toBe(first);
+    expect(key(`Menu\n${paid}\nCheck your rate in minutes.\nWe love you all.\nFooter`)).not.toBe(first);
+    expect(key(`Other menu\nToday\nNews\n${paid}\nCheck your rate in minutes.\nSome applicants will be approved.\nFooter`.replace("Other menu\nToday\nNews", "News today\nMenu"))).toBe(first);
+  });
+});
+
+describe("stillShows", () => {
+  it("doesn't count standard wording as the ad", () => {
+    const standard = ["We may earn a commission if you apply through our link.", "Not all applicants will be approved."];
+    expect(stillShows(approved, ["Check your rate in minutes."], standard)).toBe(false);
+    expect(stillShows(approved, ["Not all applicants will be approved."], standard)).toBe(true);
+    expect(stillShows(standard[0], [], standard)).toBe(true);
   });
 });
 

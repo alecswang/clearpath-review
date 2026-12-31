@@ -2,7 +2,7 @@ import "server-only";
 import { and, asc, desc, eq, isNull } from "drizzle-orm";
 import { db } from "@/db/client";
 import { affiliates, assets, issues, placements, versions } from "@/db/schema";
-import { sideBySide } from "./compare-page";
+import { issueKey, sideBySide } from "./compare-page";
 import { notAllowedLive } from "./scan";
 
 /** What a page with an open issue needs to show. An ad that was turned down has to come off the page entirely, so there's nothing to compare. */
@@ -10,7 +10,7 @@ function issueView(issue: typeof issues.$inferSelect | null | undefined, asset: 
   if (!issue) return null;
   const { id, kind, summary, missing, violations, liveText } = issue;
   const wording = kind === "changed" && !notAllowedLive(asset) && liveText && approvedBody ? sideBySide(liveText, approvedBody, missing, violations) : null;
-  return { id, kind, summary, violations, wording };
+  return { id, key: issueKey(issue, approvedBody ?? ""), kind, summary, violations, wording };
 }
 export type IssueView = NonNullable<ReturnType<typeof issueView>>;
 

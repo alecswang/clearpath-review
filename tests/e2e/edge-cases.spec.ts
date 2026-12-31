@@ -1,5 +1,6 @@
-import { expect, test } from "@playwright/test";
-import { as, precheckDone, submitAd } from "./helpers";
+import { expect, test, type Page } from "@playwright/test";
+import postgres from "postgres";
+import { as, precheckDone, submitAd, TEST_DATABASE } from "./helpers";
 
 test("the violation figure leaves out accepted issues and keeps ones on pages nobody watches anymore", async ({ browser }) => {
   const priya = await as(browser, "Priya Shah");
@@ -136,4 +137,99 @@ test("the keyboard focus follows the highlighted finding, and a half-written fin
   await dana.keyboard.press("Escape");
   await dana.getByRole("button", { name: "Add a finding" }).click();
   await expect(dana.getByLabel("What's wrong?")).toHaveValue("The fee is missing.");
+});
+
+test("a reviewer can't accept a change on a live page that they haven't seen", async ({ browser }) => {
+  test.skip(Boolean(process.env.E2E_BASE_URL), "This changes a page in the test database.");
+  const sql = postgres(TEST_DATABASE);
+  const [{ approved_body: approved }] = await sql`select approved_body from sample_pages where slug = 'loanscout-guide'`;
+  const show = (sentence: string) => sql`update sample_pages set show_changed = true, changed_body = ${approved.replace(/Checking your rate[^.]+\./, sentence)} where slug = 'loanscout-guide'`;
+  await sql`update assets set status = 'approved' where id = 'CP-1014'`;
+  const [dana, luis] = [await as(browser, "Dana Brooks"), await as(browser, "Luis Romero")];
+  const row = (page: Page) => page.locator("[data-tour^=page]").filter({ has: page.getByRole("link", { name: "LoanScout personal loan guide" }) }).first();
+  const check = async (page: Page) => {
+    await row(page).getByRole("button", { name: "Check now" }).click();
+    await expect(page.locator("[data-sonner-toast]").first()).toBeVisible();
+  };
+  await show("Checking your rate is free of charge.");
+  for (const page of [dana, luis]) await page.goto("/live-ads");
+  await check(dana);
+  await expect(dana.getByText("Checking your rate is free of charge.")).toBeVisible();
+  await show("Checking your rate will lower your credit score.");
+  await check(luis);
+  await expect(luis.getByText("Checking your rate will lower your credit score.")).toBeVisible();
+  const accept = async () => {
+    await dana.locator("[data-tour=page-with-issue]").filter({ hasText: "LoanScout personal loan guide" }).getByRole("button", { name: "Not a problem" }).click();
+    await dana.getByLabel("Reason").fill("This wording is fine.");
+    await dana.getByRole("button", { name: "Close issue" }).click();
+  };
+  await accept();
+  await expect(dana.getByText("The live page changed again while you had this open.", { exact: false })).toBeVisible();
+  await expect(dana.getByText("Checking your rate will lower your credit score.")).toBeVisible();
+  await dana.getByRole("button", { name: "Close issue" }).click();
+  await expect(row(dana).getByText("Accepted by a reviewer")).toBeVisible();
+
+  // A different rewrite of the same sentence is a new issue.
+  await show("Checking your rate costs five dollars.");
+  await dana.reload();
+  await check(dana);
+  await expect(dana.getByText("Checking your rate costs five dollars.")).toBeVisible();
+  await sql`update sample_pages set show_changed = false where slug = 'loanscout-guide'`;
+  await sql.end();
+});
+
+test("answering the submitter only marks replies that were on the screen as read", async ({ browser }) => {
+  const maya = await as(browser, "Maya Chen");
+  const path = await submitAd(maya, "Crossed messages", "Check your personal loan rate today. Not all applicants will be approved.");
+  const dana = await as(browser, "Dana Brooks");
+  await dana.goto(path);
+  await precheckDone(dana);
+  await dana.getByLabel("Comment", { exact: true }).fill("Looks good so far.");
+  await maya.getByLabel("Comment", { exact: true }).fill("Wait, the offer changed.");
+  await maya.getByRole("button", { name: "Comment", exact: true }).click();
+  await expect(maya.getByText("Wait, the offer changed.").first()).toBeVisible();
+  await dana.getByRole("button", { name: "Comment", exact: true }).click();
+  await expect(dana.getByText("Wait, the offer changed.").first()).toBeVisible();
+  await expect(dana.getByText("Unread", { exact: true })).toBeVisible();
+  await expect(dana.getByRole("button", { name: "Approve", exact: true })).toBeDisabled();
+
+  // The next version asks for a reason when its launch moves close, and adds wording as text.
+  await dana.getByRole("button", { name: "Request changes" }).click();
+  await dana.getByLabel("Message to the submitter").fill("Please update the offer.");
+  await dana.getByRole("dialog").getByRole("button", { name: "Send" }).click();
+  await expect(dana.getByText("Changes requested.", { exact: false })).toBeVisible();
+  await maya.reload();
+  await maya.getByLabel("Launch date").fill(new Date(Date.now() + 86_400_000).toISOString().slice(0, 10));
+  const send = maya.getByRole("button", { name: "Send version 2" });
+  await expect(send).toBeDisabled();
+  await maya.getByLabel("Why can't it wait?").fill("The offer ends on Friday.");
+  await maya.getByText("Approved wording").click();
+  await maya.getByRole("button", { name: "Add to copy" }).first().click();
+  await expect(maya.getByLabel("Ad text", { exact: true })).not.toHaveValue(/\[object/);
+  await send.click();
+  await expect(maya.getByText("Version 2 sent.")).toBeVisible();
+  await dana.goto(path);
+  await expect(dana.getByText("The offer ends on Friday.")).toBeVisible();
+});
+
+test("a link to the queue applies its filters while the queue is open", async ({ browser }) => {
+  const maya = await as(browser, "Maya Chen");
+  await maya.goto("/submit");
+  await maya.getByRole("button", { name: "Import from Excel" }).click();
+  const csv = "title,product,channel,audience,launch_date,copy\nLinked ad,Credit card,Email,General public,1/15/2030,See the card today.\n";
+  await maya.locator('input[accept*=".csv"]').setInputFiles({ name: "tracker.csv", mimeType: "text/csv", buffer: Buffer.from(csv) });
+  await maya.getByRole("button", { name: "Import 1 ad" }).click();
+  await expect(maya.getByText("Imported 1 ad.", { exact: false })).toBeVisible();
+  const [dana, luis] = [await as(browser, "Dana Brooks"), await as(browser, "Luis Romero")];
+  for (const page of [dana, luis]) {
+    await page.getByRole("searchbox").or(page.getByPlaceholder(/Search/)).first().pressSequentially("zzz", { delay: 20 });
+    await page.getByRole("button", { name: /notification/i }).click();
+    const link = page.getByRole("link", { name: /for you to review/ }).or(page.getByRole("menuitem", { name: /for you to review/ }));
+    if (!(await link.count())) continue;
+    await link.first().click();
+    await expect(page).toHaveURL(/\/queue\?reviewer=mine$/);
+    await expect(page.getByText("Linked ad")).toBeVisible();
+    return;
+  }
+  throw new Error("Nobody was told about the import.");
 });

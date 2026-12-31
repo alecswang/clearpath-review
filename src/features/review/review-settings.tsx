@@ -22,7 +22,10 @@ export function ReviewSettings({ reviewers, times, userId, canEdit }: { reviewer
   const dirty = TIMES.some((t) => draft[t.key] !== String(times[t.key]));
   const next = Object.fromEntries(TIMES.map((t) => [t.key, draft[t.key].trim() === "" ? NaN : Number(draft[t.key])])) as unknown as ReviewTimes;
   const change = (id: string, name: string, takesAds: boolean) =>
-    run(() => setTakesAds(id, takesAds), ({ moved }) => toast.success(takesAds ? `${name} gets new ads again.` : `${name} won't get new ads.${moved ? ` ${plural(moved, "waiting ad")} moved to the others.` : ""}`));
+    run(() => setTakesAds(id, takesAds), ({ moved, stuck }) => {
+      if (stuck) return toast.warning(`Nobody else takes new ads, so ${plural(stuck, "waiting ad")} stayed with ${name}. New ads won't have a reviewer.`, { duration: 9000 });
+      toast.success(takesAds ? `${name} gets new ads again.` : `${name} won't get new ads.${moved ? ` ${plural(moved, "waiting ad")} moved to the others.` : ""}`);
+    });
 
   return (
     <div className="grid items-start gap-5 lg:grid-cols-2">

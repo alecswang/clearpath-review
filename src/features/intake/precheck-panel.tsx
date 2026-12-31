@@ -8,6 +8,10 @@ import { Card } from "@/components/ui/layout";
 import { plural } from "@/lib/utils";
 import type { DraftCheck } from "./actions";
 
+/** Readers have to see who pays for the ad before they read it, so that sentence goes first. The rest goes at the end. */
+export const goesFirst = (id: string) => id === "affiliate-disclosure";
+export const addWording = (copy: string, { id, body }: { id: string; body: string }) => (goesFirst(id) ? [body, copy.trim()] : [copy.trim(), body]).filter(Boolean).join("\n\n");
+
 export function PrecheckPanel({ result, stale, busy, disclosures, onInsert }: {
   result: DraftCheck | null;
   /** The ad changed after this result. */

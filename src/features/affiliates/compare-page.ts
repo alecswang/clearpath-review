@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { runCodeChecks } from "@/features/precheck/code-checks";
 import { findPhrase, sentences } from "@/features/precheck/text";
 import type { AssetContext, RateSheetTerms, Rule, Severity } from "@/lib/types";
@@ -51,20 +52,56 @@ export interface Line {
 }
 
 const MOST_LINES = 40;
+const core = (text: string) => text.replace(EDGE_PUNCTUATION, "").replace(/\s+/g, " ").toLowerCase();
+const words = (text: string) => new Set(text.split(/[^\p{L}\p{N}$%.]+/u).filter(Boolean));
 
-/** The approved wording and the page's own words, for reading next to each other. Menus and footers around the ad are left out. */
-export function sideBySide(page: string, approved: string, missing: string[], violations: PageViolation[]): { approved: Line[]; page: Line[] } {
-  const core = (text: string) => text.replace(EDGE_PUNCTUATION, "").replace(/\s+/g, " ").toLowerCase();
+/** True when a line looks like a rewrite of this sentence. */
+function resembles(line: Set<string>, sentence: Set<string>): boolean {
+  let shared = 0;
+  for (const word of sentence) if (line.has(word)) shared += 1;
+  return shared >= 2 && shared >= 0.4 * sentence.size;
+}
+
+/** The part of the page that holds the ad, without the menus and footers around it. `around` adds that many lines on each side. */
+function adOnPage(page: string, approved: string, missing: string[], violations: Pick<PageViolation, "quote">[], around = 0): (Line & { matters: boolean })[] {
   const wanted = new Set(sentences(approved).map((s) => core(s.quote)));
-  const quotes = violations.flatMap((v) => (v.quote ? [core(v.quote)] : []));
-  const lines = sentences(page).map(({ quote }) => ({ text: quote, differs: !wanted.has(core(quote)), matters: wanted.has(core(quote)) || quotes.some((q) => q !== "" && core(quote).includes(q)) }));
+  const quotes = violations.flatMap((v) => (v.quote ? [core(v.quote)] : [])).filter(Boolean);
+  const rewritten = missing.map((m) => words(core(m)));
+  const lines = sentences(page).map(({ quote }) => {
+    const line = core(quote);
+    const same = wanted.has(line);
+    const has = same || quotes.length + rewritten.length === 0 ? new Set<string>() : words(line);
+    return { text: quote, differs: !same, matters: same || quotes.some((q) => line.includes(q)) || rewritten.some((r) => resembles(has, r)) };
+  });
   const first = lines.findIndex((l) => l.matters);
-  const last = lines.findLastIndex((l) => l.matters);
-  const shown = first === -1 ? [] : lines.slice(first, last + 1);
+  if (first === -1) return [];
+  return lines.slice(Math.max(0, first - around), lines.findLastIndex((l) => l.matters) + 1 + around);
+}
+
+/** The approved wording and the page's own words, for reading next to each other. */
+export function sideBySide(page: string, approved: string, missing: string[], violations: Pick<PageViolation, "quote">[]): { approved: Line[]; page: Line[] } {
+  const shown = adOnPage(page, approved, missing, violations);
   return {
     approved: sentences(approved).map(({ quote }) => ({ text: quote, differs: missing.includes(quote) })),
     page: (shown.length > MOST_LINES ? shown.filter((l) => l.matters).slice(0, MOST_LINES) : shown).map(({ text, differs }) => ({ text, differs })),
   };
+}
+
+/**
+ * Stands for exactly what's wrong with a page, including what it says instead of the approved words.
+ * Two scans with the same key found the same thing, so a reviewer's answer to one covers the other.
+ */
+export function issueKey(issue: { kind: string; summary: string; missing: string[]; violations: PageViolation[]; liveText: string | null }, approved: string): string {
+  const said = issue.kind === "changed" && issue.liveText ? adOnPage(issue.liveText, approved, issue.missing, issue.violations, issue.missing.length).map((l) => core(l.text)) : [];
+  return createHash("sha256").update(JSON.stringify([issue.kind, issue.summary, issue.missing, issue.violations.map((v) => [v.ruleId, v.quote]), said])).digest("hex");
+}
+
+/** True when the ad itself is still on the page. Standard wording, such as "We may earn a commission", can stay there for other reasons. */
+export function stillShows(approved: string, missing: string[], standard: string[]): boolean {
+  const common = new Set(standard.flatMap((text) => sentences(text).map((s) => core(s.quote))));
+  const all = sentences(approved).map((s) => s.quote);
+  const own = all.filter((quote) => !common.has(core(quote)) && core(quote).split(" ").length > 3);
+  return (own.length ? own : all).some((quote) => !missing.includes(quote));
 }
 
 export function describeDifference({ missing, violations }: PageComparison): string {

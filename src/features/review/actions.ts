@@ -78,15 +78,15 @@ export async function saveReviewTimes(input: ReviewTimes): Promise<ActionResult>
 }
 
 /** Turns new ads on or off for a reviewer. Turning them off hands that person's waiting ads to the others. */
-export async function setTakesAds(reviewerId: string, takesAds: boolean): Promise<ActionResult<{ moved: number }>> {
+export async function setTakesAds(reviewerId: string, takesAds: boolean): Promise<ActionResult<{ moved: number; stuck: number }>> {
   return runAction(async () => {
     const user = await requireActor(REVIEWERS);
     if (user.role !== "lead" && user.id !== reviewerId) throw new UserError("Only the compliance lead can change this for someone else.");
-    const moved = await db.transaction(async (tx) => {
+    const result = await db.transaction(async (tx) => {
       const [person] = await tx.update(users).set({ takesAds }).where(and(eq(users.id, reviewerId), inArray(users.role, REVIEWERS), ne(users.takesAds, takesAds))).returning();
-      if (!person) return 0;
+      if (!person) return { moved: 0, stuck: 0 };
       await record(tx, { actor: user, type: takesAds ? "reviewer_available" : "reviewer_away", summary: `${person.name} ${takesAds ? "takes" : "stopped taking"} new ads` });
-      if (takesAds) return 0;
+      if (takesAds) return { moved: 0, stuck: 0 };
       let count = 0;
       const waiting = await tx.select().from(assets).where(and(eq(assets.reviewerId, reviewerId), eq(assets.status, "in_review"))).orderBy(assets.id).for("update");
       for (const asset of waiting) {
@@ -97,10 +97,10 @@ export async function setTakesAds(reviewerId: string, takesAds: boolean): Promis
         await notify(tx, [next.id], `${asset.title} is now yours to review. ${person.name} isn't taking ads`, `/assets/${asset.id}`);
         count += 1;
       }
-      return count;
+      return { moved: count, stuck: waiting.length - count };
     });
     refresh();
-    return { moved };
+    return result;
   });
 }
 
@@ -215,6 +215,7 @@ export async function addFinding(input: z.infer<typeof newFinding>): Promise<Act
 const newComment = z.object({
   assetId: z.string(),
   body: z.string().trim().min(1, "Write a comment first.").max(4000, "Keep comments under 4,000 characters."),
+  seen: z.array(z.uuid()).max(500),
   internal: z.boolean(),
 });
 
@@ -237,8 +238,8 @@ export async function addComment(input: z.infer<typeof newComment>): Promise<Act
       });
       await record(tx, { actor: user, assetId: asset.id, type: "commented", summary: internal ? "Added an internal note" : "Added a comment", data: { text: comment.body }, internal });
       if (internal) return;
-      // Answering the submitter means their replies have been read.
-      if (fromReviewer) await tx.update(comments).set({ needsReview: false }).where(and(eq(comments.assetId, asset.id), eq(comments.needsReview, true)));
+      // Answering the submitter means the replies on the reviewer's screen have been read. One that just arrived hasn't.
+      if (fromReviewer && comment.seen.length) await tx.update(comments).set({ needsReview: false }).where(and(eq(comments.assetId, asset.id), inArray(comments.id, comment.seen), eq(comments.needsReview, true)));
       const others = fromReviewer ? [asset.submitterId] : asset.reviewerId ? [asset.reviewerId] : await reviewerIds(tx);
       await notify(tx, others, `${user.name} commented on ${asset.title}`, `/assets/${asset.id}`);
     });
@@ -292,8 +293,8 @@ export async function decideAsset(input: z.infer<typeof decision>, order: string
       }
       await decide(tx, asset, user, { type: choice.type, note: choice.note || null, use: choice.type === "approve" ? choice.use : null });
     });
-    // An ad that was approved before may still be on a partner's page.
-    if (choice.type !== "approve") await scanPagesOf([choice.assetId], SYSTEM);
+    // An ad that was approved before may be on a partner's page, which now has to come down or show the new version.
+    await scanPagesOf([choice.assetId], SYSTEM);
     refresh();
     return { nextId: await nextInQueue(user.id, valid(queueOrder, order)) };
   });
@@ -316,6 +317,7 @@ export async function approveWithEdits(input: z.infer<typeof edited>, order: str
       const asset = await lockAsset(tx, change.assetId, change.rev);
       await editAndApprove(tx, asset, user, { body: change.body, note: change.note || null, use: change.use });
     });
+    await scanPagesOf([change.assetId], SYSTEM);
     refresh();
     return { nextId: await nextInQueue(user.id, valid(queueOrder, order)) };
   });

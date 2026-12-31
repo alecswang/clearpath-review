@@ -28,6 +28,8 @@ export const assetCopy = z.object({
   uploadId: z.uuid().nullable(),
 });
 
+export const RUSH_REASON_NEEDED = "Say why it can't wait.";
+
 export const newAsset = assetDetails.extend(assetCopy.shape);
 export type NewAssetInput = z.infer<typeof newAsset>;
 

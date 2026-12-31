@@ -1,15 +1,14 @@
 import "server-only";
-import { and, desc, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, isNotNull, isNull, notLike, sql } from "drizzle-orm";
 import { db } from "@/db/client";
-import { assets, decisions, issues, placements, rateSheets, samplePages, versions } from "@/db/schema";
+import { assets, decisions, disclosures, issues, placements, rateSheets, samplePages, versions } from "@/db/schema";
 import { notify, record, type Actor } from "@/features/audit/record";
 import { contextOf, loadRulebook } from "@/features/precheck/service";
 import { reviewerIds } from "@/features/review/workflow";
 import { fetchPageText } from "@/lib/safe-fetch";
 import { UserError } from "@/lib/errors";
-import { sentences } from "@/features/precheck/text";
 import type { AssetStatus } from "@/lib/types";
-import { comparePage, describeDifference, type PageComparison } from "./compare-page";
+import { comparePage, describeDifference, issueKey, stillShows, type PageComparison } from "./compare-page";
 
 export const SAMPLE_PREFIX = "/sites/";
 
@@ -27,10 +26,6 @@ export async function readLivePage(url: string): Promise<string> {
 const TURNED_DOWN: AssetStatus[] = ["changes_requested", "rejected", "withdrawn"];
 /** Turned down after its approval, or waiting with a new version because of that. */
 export const notAllowedLive = (asset: Pick<typeof assets.$inferSelect, "status" | "currentVersion" | "approvedVersion">) => TURNED_DOWN.includes(asset.status) || (asset.status === "in_review" && asset.currentVersion !== asset.approvedVersion);
-
-/** The parts of an issue that say what's wrong with the page. */
-const whatIsWrong = (issue: Pick<typeof issues.$inferSelect, "kind" | "summary" | "missing" | "violations">) =>
-  JSON.stringify([issue.kind, issue.summary, issue.missing, issue.violations.map((v) => [v.ruleId, v.quote])]);
 
 /** "accepted" means the page differs in a way a reviewer already said is fine. */
 export type ScanResult = "match" | "accepted" | "changed" | "unreachable";
@@ -75,8 +70,8 @@ export async function scanPlacement(placementId: string, actor: Actor): Promise<
     comparison = comparePage(page, body, contextOf(asset), book.rules, book.rates, await ratesAtApproval(asset));
     // An ad that was turned down after its approval has to come off the page, even word for word.
     if (notAllowedLive(asset)) {
-      const total = sentences(body).length;
-      const showing = comparison.missing.length < total;
+      const standard = await db.select({ body: disclosures.body }).from(disclosures).where(notLike(disclosures.body, "%{%"));
+      const showing = stillShows(body, comparison.missing, standard.map((d) => d.body));
       comparison = { matches: !showing, missing: [], violations: showing ? comparison.violations : [] };
       problem = "The page still shows this ad, which isn't approved anymore.";
     }
@@ -106,7 +101,7 @@ export async function scanPlacement(placementId: string, actor: Actor): Promise<
     }
     // A reviewer already said this same difference is fine.
     const [closed] = await tx.select().from(issues).where(and(eq(issues.placementId, placementId), isNotNull(issues.resolvedById))).orderBy(desc(issues.resolvedAt)).limit(1);
-    if (closed && whatIsWrong(closed) === whatIsWrong(details)) {
+    if (closed && issueKey(closed, body) === issueKey(details, body)) {
       await tx.update(placements).set({ lastStatus: "accepted" }).where(eq(placements.id, placementId));
       return "accepted";
     }

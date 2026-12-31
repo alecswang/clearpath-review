@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { addDays, toDateString } from "@/lib/dates";
-import { parseTracker, readCsvBytes } from "./csv";
+import { parseTracker as parse, readCsvBytes } from "./csv";
 import { detectFileType, newAsset } from "./validation";
 
+const parseTracker = (file: string) => parse(file, 3);
 const soon = toDateString(addDays(new Date(), 10));
 const header = "title,product,channel,audience,launch_date,copy";
 
@@ -36,6 +37,12 @@ describe("parseTracker", () => {
   it("fills in one time or ongoing from the channel unless the file says", () => {
     const { rows } = parseTracker(`${header},one_time_or_ongoing\nA one,loan,email,general,${soon},Check your rate today.,\nB two,loan,landing page,general,${soon},Check your rate today.,\nC three,loan,email,general,${soon},Check your rate today.,Ongoing`);
     expect(rows.map((r) => r.asset?.duration)).toEqual(["once", "ongoing", "ongoing"]);
+  });
+  it("asks why a row that launches tomorrow can't wait", () => {
+    const tomorrow = new Date(Date.now() + 86_400_000).toISOString().slice(0, 10);
+    const { rows } = parseTracker(`${header},why_it_cant_wait\nA one,loan,email,general,${tomorrow},Check your rate today.,\nB two,loan,email,general,${tomorrow},Check your rate today.,The storm hits Friday.`);
+    expect(rows.map((r) => r.asset?.rushReason)).toEqual([undefined, "The storm hits Friday."]);
+    expect(rows[0].problems[0]).toContain("why_it_cant_wait");
   });
   it("names missing columns", () => expect(parseTracker("title,copy\na,b").error).toContain("product"));
 });

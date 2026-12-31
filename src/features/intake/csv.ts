@@ -1,10 +1,13 @@
 import Papa from "papaparse";
 import { AUDIENCE_LABEL, CHANNEL_LABEL, DURATION_LABEL, PRODUCT_LABEL, USUAL_DURATION, type Channel } from "@/lib/types";
+import { isRush } from "@/features/review/due-date";
 import { fieldErrors, newAsset, type NewAssetInput } from "./validation";
 
 export const CSV_COLUMNS = ["title", "product", "channel", "audience", "launch_date", "copy"] as const;
 /** Can be left out of the file. The usual answer for the channel is used instead. */
 export const DURATION_COLUMN = "one_time_or_ongoing";
+/** Only needed for ads that launch too soon for a normal review. */
+export const REASON_COLUMN = "why_it_cant_wait";
 export const MAX_ROWS = 50;
 
 export interface CsvRow {
@@ -48,7 +51,7 @@ export function readCsvBytes(data: ArrayBuffer): string {
   }
 }
 
-export function parseTracker(file: string): { rows: CsvRow[]; error: string | null } {
+export function parseTracker(file: string, reviewDays: number): { rows: CsvRow[]; error: string | null } {
   const parsed = Papa.parse<Record<string, string>>(file.replace(/^\uFEFF/, ""), {
     header: true,
     skipEmptyLines: "greedy",
@@ -70,18 +73,19 @@ export function parseTracker(file: string): { rows: CsvRow[]; error: string | nu
       duration: raw[DURATION_COLUMN]?.trim() ? pick(raw[DURATION_COLUMN], DURATION_LABEL) : (USUAL_DURATION[channel as Channel] ?? "ongoing"),
       audience: pick(raw.audience ?? "", AUDIENCE_LABEL),
       launchDate: readDate(raw.launch_date ?? ""),
-      rushReason: null,
+      rushReason: raw[REASON_COLUMN]?.trim() || null,
       body: raw.copy ?? "",
       sourceUrl: null,
       uploadId: null,
     });
     // Without quotation marks, a comma in the ad would cut off the rest of its words.
     const split = "__parsed_extra" in raw;
+    const needsReason = result.success && !result.data.rushReason && isRush(result.data.launchDate, reviewDays);
     return {
       line: index + 2,
       title: raw.title?.trim() || "Untitled",
-      asset: result.success && !split ? result.data : null,
-      problems: split ? ["This row has more cells than the header. Put quotation marks around any cell that has a comma in it."] : result.success ? [] : Object.entries(fieldErrors(result.error)).map(([field, message]) => explain(field, message, raw)),
+      asset: result.success && !split && !needsReason ? result.data : null,
+      problems: split ? ["This row has more cells than the header. Put quotation marks around any cell that has a comma in it."] : needsReason ? [`It launches too soon for a normal review. Say why it can't wait in a ${REASON_COLUMN} column.`] : result.success ? [] : Object.entries(fieldErrors(result.error)).map(([field, message]) => explain(field, message, raw)),
     };
   });
   return { rows, error: null };

@@ -8,9 +8,9 @@ import { Dialog } from "@/components/ui/dialog";
 import { useAction } from "@/components/use-action";
 import { plural } from "@/lib/utils";
 import { importAssets } from "./actions";
-import { CSV_COLUMNS, DURATION_COLUMN, parseTracker, readCsvBytes, type CsvRow } from "./csv";
+import { CSV_COLUMNS, DURATION_COLUMN, REASON_COLUMN, parseTracker, readCsvBytes, type CsvRow } from "./csv";
 
-export function ImportCsv({ templateDate }: { templateDate: string }) {
+export function ImportCsv({ templateDate, reviewDays }: { templateDate: string; reviewDays: number }) {
   const { busy, run } = useAction();
   const picker = useRef<HTMLInputElement>(null);
   const [open, setOpen] = useState(false);
@@ -20,11 +20,11 @@ export function ImportCsv({ templateDate }: { templateDate: string }) {
 
   const read = async (file: File | undefined) => {
     if (!file) return;
-    const parsed = /\.xlsx?$/i.test(file.name) ? { rows: [], error: "That's an Excel workbook. In Excel, choose Save As, pick CSV, then choose that file here." } : file.size > 1_500_000 ? { rows: [], error: "That file is too large. Keep it under 1.5 MB." } : parseTracker(readCsvBytes(await file.arrayBuffer()));
+    const parsed = /\.xlsx?$/i.test(file.name) ? { rows: [], error: "That's an Excel workbook. In Excel, choose Save As, pick CSV, then choose that file here." } : file.size > 1_500_000 ? { rows: [], error: "That file is too large. Keep it under 1.5 MB." } : parseTracker(readCsvBytes(await file.arrayBuffer()), reviewDays);
     setRows(parsed.rows);
     setError(parsed.error);
   };
-  const template = `data:text/csv;charset=utf-8,${encodeURIComponent(`${CSV_COLUMNS.join(",")},${DURATION_COLUMN}\nSpring card email,Credit card,Email,General public,${templateDate},"Earn 2% cash back on groceries and gas.",One time\n`)}`;
+  const template = `data:text/csv;charset=utf-8,${encodeURIComponent(`${CSV_COLUMNS.join(",")},${DURATION_COLUMN},${REASON_COLUMN}\nSpring card email,Credit card,Email,General public,${templateDate},"Earn 2% cash back on groceries and gas.",One time,\n`)}`;
 
   return (
     <>

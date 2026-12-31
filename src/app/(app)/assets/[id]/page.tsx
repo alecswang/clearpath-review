@@ -16,6 +16,7 @@ import { DecisionBar } from "@/features/review/decision-bar";
 import { draftFeedback } from "@/features/review/feedback";
 import { BackToQueue, CopyText, ReviewerPicker, SendBack, Withdraw } from "@/features/review/header-actions";
 import { PrecheckStatus } from "@/features/review/precheck-status";
+import { reviewTimes } from "@/features/review/workflow";
 import { getAssetDetail } from "@/features/review/queries";
 import { ReviewWorkspace } from "@/features/review/review-workspace";
 import { approvalBlockers, isFinished, LIVE_PAGE_REASON } from "@/features/review/rules-of-review";
@@ -38,7 +39,7 @@ const Fact = ({ label, children }: { label: string; children: ReactNode }) => (
 
 export default async function AssetPage({ params }: PageProps<"/assets/[id]">) {
   const user = await requirePageUser();
-  const detail = await getAssetDetail((await params).id, user);
+  const [detail, times] = await Promise.all([getAssetDetail((await params).id, user), reviewTimes()]);
   if (!detail) notFound();
   const { asset, reviewing, versions, findings, precheck } = detail;
   const version = versions.find((v) => v.number === asset.currentVersion)!;
@@ -135,6 +136,7 @@ export default async function AssetPage({ params }: PageProps<"/assets/[id]">) {
       {mayRevise && (
         <div className="mb-8">
           <NextVersionForm
+            reviewDays={times.reviewDays}
             assetId={asset.id}
             rev={asset.rev}
             nextNumber={asset.currentVersion + 1}

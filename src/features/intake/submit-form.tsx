@@ -14,11 +14,11 @@ import { plural } from "@/lib/utils";
 import { wordingFor, type Wording } from "@/features/rules/wording";
 import { submitAsset } from "./actions";
 import { CopySource, type CopyValue } from "./copy-source";
-import { PrecheckPanel } from "./precheck-panel";
+import { addWording, goesFirst, PrecheckPanel } from "./precheck-panel";
 import type { EarlierAd } from "./queries";
 import { useDraftCheck } from "./use-draft-check";
 import { useSavedDraft } from "./use-saved-draft";
-import { draftToCheck, fieldErrors, newAsset, type NewAssetInput } from "./validation";
+import { draftToCheck, fieldErrors, newAsset, RUSH_REASON_NEEDED, type NewAssetInput } from "./validation";
 
 const EMPTY_COPY: CopyValue = { body: "", sourceUrl: null, uploadId: null, fileName: null };
 const EXAMPLE = "Subject: A simpler way to pay off your cards\n\nPersonal loans from $210 a month. Guaranteed approval in minutes!\n\nRates as low as 7.99% APR. Act now.";
@@ -75,7 +75,7 @@ export function SubmitForm({ userId, start, minDate, reviewDays, isAffiliate, wo
   const validate = (schema: typeof newAsset | typeof draftToCheck) => {
     const result = schema.safeParse(draft);
     const found: Record<string, string> = result.success ? {} : fieldErrors(result.error);
-    if (schema === newAsset && rush && !details.rushReason.trim()) found.rushReason = "Say why it can't wait.";
+    if (schema === newAsset && rush && !details.rushReason.trim()) found.rushReason = RUSH_REASON_NEEDED;
     setErrors(found);
     const first = ["title", "product", "channel", "audience", "launchDate", "duration", "rushReason", "body"].find((f) => found[f]);
     if (first) document.getElementById(first)?.focus();
@@ -158,12 +158,9 @@ export function SubmitForm({ userId, start, minDate, reviewDays, isAffiliate, wo
         stale={stale}
         busy={draftCheck.busy}
         disclosures={disclosures}
-        onInsert={({ id, body: text }) => {
-          // Readers have to see who pays for the ad before they read it.
-          const first = id === "affiliate-disclosure";
-          const old = copy.body.trim();
-          setCopy({ ...copy, body: (first ? [text, old] : [old, text]).filter(Boolean).join("\n\n") });
-          toast.success(`Added to the ${first ? "top" : "end"} of your copy.`);
+        onInsert={(wording) => {
+          setCopy({ ...copy, body: addWording(copy.body, wording) });
+          toast.success(`Added to the ${goesFirst(wording.id) ? "top" : "end"} of your copy.`);
         }}
       />
     </div>

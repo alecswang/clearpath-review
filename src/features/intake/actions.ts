@@ -23,7 +23,7 @@ import { saveFile } from "@/lib/storage";
 import type { FindingDraft, Role, Severity } from "@/lib/types";
 import { plural } from "@/lib/utils";
 import { MAX_ROWS } from "./csv";
-import { assetCopy, assetDetails, detectFileType, MAX_COPY, MAX_FILE_BYTES, draftToCheck, newAsset, type DraftToCheck, type NewAssetInput } from "./validation";
+import { assetCopy, assetDetails, detectFileType, MAX_COPY, MAX_FILE_BYTES, draftToCheck, newAsset, RUSH_REASON_NEEDED, type DraftToCheck, type NewAssetInput } from "./validation";
 
 const SUBMITTERS: Role[] = ["marketer", "affiliate"];
 
@@ -119,7 +119,7 @@ export async function submitAsset(input: NewAssetInput): Promise<ActionResult<{ 
     const draft = valid(newAsset, input);
     await checkUploadOwner(draft.uploadId, user);
     if (isRush(draft.launchDate, (await reviewTimes()).reviewDays)) {
-      if (!draft.rushReason) throw new UserError("Say why this ad can't wait for a normal review.");
+      if (!draft.rushReason) throw new UserError(RUSH_REASON_NEEDED);
     } else draft.rushReason = null;
     const visitor = await getVisitor();
     const id = await db.transaction(async (tx) => {
@@ -133,7 +133,7 @@ export async function submitAsset(input: NewAssetInput): Promise<ActionResult<{ 
   });
 }
 
-const resubmission = assetCopy.extend({ launchDate: assetDetails.shape.launchDate, assetId: z.string(), rev: z.number().int(), changeNote: z.string().trim().max(1000) });
+const resubmission = assetCopy.extend({ launchDate: assetDetails.shape.launchDate, rushReason: assetDetails.shape.rushReason, assetId: z.string(), rev: z.number().int(), changeNote: z.string().trim().max(1000) });
 
 export async function submitNextVersion(input: z.infer<typeof resubmission>): Promise<ActionResult> {
   return runAction(async () => {
@@ -142,12 +142,14 @@ export async function submitNextVersion(input: z.infer<typeof resubmission>): Pr
     const visitor = await getVisitor();
     await db.transaction(async (tx) => {
       const asset = await lockAsset(tx, next.assetId, next.rev, user);
+      // Only a new date needs a reason. One that got close while the ad went back and forth doesn't.
+      if (next.launchDate !== asset.launchDate && !next.rushReason && isRush(next.launchDate, (await reviewTimes(tx)).reviewDays)) throw new UserError(RUSH_REASON_NEEDED);
       if (next.uploadId) {
         // The file can be a new upload, or the one already on this asset.
         const [used] = await tx.select({ id: versions.id }).from(versions).where(and(eq(versions.assetId, asset.id), eq(versions.uploadId, next.uploadId))).limit(1);
         if (!used) await checkUploadOwner(next.uploadId, user);
       }
-      await createNextVersion(tx, asset, { body: next.body, sourceUrl: next.sourceUrl, uploadId: next.uploadId, changeNote: next.changeNote || null, launchDate: next.launchDate }, user);
+      await createNextVersion(tx, asset, { body: next.body, sourceUrl: next.sourceUrl, uploadId: next.uploadId, changeNote: next.changeNote || null, launchDate: next.launchDate, rushReason: next.rushReason || asset.rushReason }, user);
     });
     after(() => finishPrecheck(next.assetId, visitor));
     revalidatePath("/", "layout");
@@ -159,7 +161,12 @@ export async function submitNextVersion(input: z.infer<typeof resubmission>): Pr
 export async function importAssets(input: NewAssetInput[]): Promise<ActionResult<{ count: number }>> {
   return runAction(async () => {
     const user = await requireActor(SUBMITTERS);
-    const rows = valid(z.array(newAsset).min(1, "There are no rows to import.").max(MAX_ROWS), input).map((row) => ({ ...row, uploadId: null, sourceUrl: null }));
+    const { reviewDays } = await reviewTimes();
+    const rows = valid(z.array(newAsset).min(1, "There are no rows to import.").max(MAX_ROWS), input).map((row) => {
+      const rush = isRush(row.launchDate, reviewDays);
+      if (rush && !row.rushReason) throw new UserError(`${row.title}: ${RUSH_REASON_NEEDED}`);
+      return { ...row, rushReason: rush ? row.rushReason : null, uploadId: null, sourceUrl: null };
+    });
     await db.transaction(async (tx) => {
       const given = new Map<string | null, number>();
       for (const row of rows) {

@@ -127,7 +127,7 @@ export async function createAsset(
 export async function createNextVersion(
   tx: Transaction,
   asset: AssetRow,
-  { launchDate, ...input }: { body: string; sourceUrl: string | null; uploadId: string | null; changeNote: string | null; launchDate: string | null },
+  { launchDate, rushReason, ...input }: { rushReason: string | null; body: string; sourceUrl: string | null; uploadId: string | null; changeNote: string | null; launchDate: string | null },
   actor: { id: string; name: string },
 ): Promise<void> {
   if (asset.status !== "changes_requested") throw new UserError("You can send a new version once a reviewer asks for changes.");
@@ -142,7 +142,7 @@ export async function createNextVersion(
     tx,
     asset,
     "in_review",
-    { reviewerId: reviewer?.id ?? null, rushReason: launchDate && isRush(launchDate, times.reviewDays, now) ? asset.rushReason : null, currentVersion: number, roundStartedAt: now, launchDate, dueAt: dueDate(now, launchDate, times), decidedAt: null, reopenedReason: null },
+    { reviewerId: reviewer?.id ?? null, rushReason: launchDate && isRush(launchDate, times.reviewDays, now) ? rushReason : null, currentVersion: number, roundStartedAt: now, launchDate, dueAt: dueDate(now, launchDate, times), decidedAt: null, reopenedReason: null },
     { actor, type: "resubmitted", summary: `Submitted version ${number}${launchDate && launchDate !== asset.launchDate ? `, launching ${formatDate(launchDate)}` : ""}`, data: { version: number, fingerprint } },
   );
   if (reviewer && reviewer.id !== asset.reviewerId) await recordAssignment(tx, asset.id, reviewer);

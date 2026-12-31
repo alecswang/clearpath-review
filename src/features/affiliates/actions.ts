@@ -5,15 +5,16 @@ import { headers } from "next/headers";
 import { and, eq, isNotNull, isNull } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db/client";
-import { issues, placements, samplePages } from "@/db/schema";
+import { assets, issues, placements, samplePages, versions } from "@/db/schema";
 import { record } from "@/features/audit/record";
 import { LIVE_PAGE_REASON } from "@/features/review/rules-of-review";
 import { lockAsset, reopenAsset } from "@/features/review/workflow";
 import { canView } from "@/lib/access";
 import { runAction, type ActionResult } from "@/lib/action-result";
 import { parsePublicUrl } from "@/lib/safe-fetch";
-import { UserError } from "@/lib/errors";
+import { StaleError, UserError } from "@/lib/errors";
 import { requireActor } from "@/lib/session";
+import { issueKey } from "./compare-page";
 import { pageError, readLivePage, SAMPLE_PREFIX, scanAll, scanPlacement, type ScanResult } from "./scan";
 
 const refresh = () => revalidatePath("/", "layout");
@@ -87,14 +88,16 @@ export async function scanEverything(): Promise<ActionResult<Record<ScanResult, 
   });
 }
 
-export async function closeIssue(issueId: string, choice: "not_a_problem" | "back_to_queue", reason: string): Promise<ActionResult> {
+export async function closeIssue(issueId: string, seen: string, choice: "not_a_problem" | "back_to_queue", reason: string): Promise<ActionResult> {
   return runAction(async () => {
     const user = await requireActor(["reviewer", "lead"]);
     const why = reason.trim();
     if (why.length < 5) throw new UserError("Add a short reason. It goes in the history.");
     await db.transaction(async (tx) => {
       const [issue] = await tx.select().from(issues).where(and(eq(issues.id, z.uuid().parse(issueId)), eq(issues.status, "open"))).for("update");
-      if (!issue) throw new UserError("This issue is already closed.");
+      if (!issue) throw new StaleError("This issue is already closed.");
+      const [approved] = await tx.select({ body: versions.body }).from(assets).innerJoin(versions, and(eq(versions.assetId, assets.id), eq(versions.number, assets.approvedVersion))).where(eq(assets.id, issue.assetId));
+      if (issueKey(issue, approved?.body ?? "") !== seen) throw new StaleError("The live page changed again while you had this open. Look at what's new, then decide.");
       if (choice === "back_to_queue") {
         // The issue stays open until a scan finds the page fixed, so the next reviewer sees what was wrong.
         await reopenAsset(tx, await lockAsset(tx, issue.assetId), user, `${LIVE_PAGE_REASON}${why}`);

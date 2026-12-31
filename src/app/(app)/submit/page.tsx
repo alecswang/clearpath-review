@@ -17,7 +17,7 @@ export default async function SubmitPage({ searchParams }: PageProps<"/submit">)
   const [wording, times, start] = await Promise.all([approvedWording(), reviewTimes(), typeof from === "string" ? earlierAd(from, user) : null]);
   return (
     <>
-      <PageHeader title="Submit an ad" action={<ImportCsv templateDate={toDateString(addDays(new Date(), 30))} />} />
+      <PageHeader title="Submit an ad" action={<ImportCsv reviewDays={times.reviewDays} templateDate={toDateString(addDays(new Date(), 30))} />} />
       <SubmitForm key={`${user.id}-${start?.id ?? "new"}`} userId={user.id} start={start} minDate={today()} reviewDays={times.reviewDays} isAffiliate={user.affiliateId !== null} wording={wording} />
     </>
   );
