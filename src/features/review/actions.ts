@@ -6,7 +6,8 @@ import { and, eq, inArray, ne } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db/client";
 import { assets, comments, findings, rules, settings, users, versions } from "@/db/schema";
-import { notify, record } from "@/features/audit/record";
+import { scanPagesOf } from "@/features/affiliates/scan";
+import { notify, record, SYSTEM } from "@/features/audit/record";
 import { finishPrecheck, refreshRisk, startPrecheck } from "@/features/precheck/service";
 import { locateQuote } from "@/features/precheck/text";
 import { getVisitor } from "@/features/precheck/usage";
@@ -112,6 +113,7 @@ export async function withdrawAsset(assetId: string, rev: number): Promise<Actio
       await moveAsset(tx, asset, "withdrawn", { decidedAt: new Date(), reopenedReason: null }, { actor: user, type: "withdrawn", summary: `Withdrew version ${asset.currentVersion}` });
       if (asset.status === "in_review") await notify(tx, [asset.reviewerId], `${asset.title}: withdrawn by ${user.name}`, `/assets/${assetId}`);
     });
+    await scanPagesOf([assetId], SYSTEM);
     refresh();
     return undefined;
   });
@@ -290,6 +292,8 @@ export async function decideAsset(input: z.infer<typeof decision>, order: string
       }
       await decide(tx, asset, user, { type: choice.type, note: choice.note || null, use: choice.type === "approve" ? choice.use : null });
     });
+    // An ad that was approved before may still be on a partner's page.
+    if (choice.type !== "approve") await scanPagesOf([choice.assetId], SYSTEM);
     refresh();
     return { nextId: await nextInQueue(user.id, valid(queueOrder, order)) };
   });

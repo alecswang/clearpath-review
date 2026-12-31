@@ -43,7 +43,7 @@ export function approvalBlockers(state: ReviewState, reviewerId: string): string
   const open = high.filter((f) => f.status === "open").length;
   const confirmed = state.findings.filter((f) => f.status === "confirmed").length;
   if (open) blockers.push(`${plural(open, "high-severity finding")} still ${open === 1 ? "needs" : "need"} your answer.`);
-  if (confirmed) blockers.push(`You confirmed ${plural(confirmed, "finding")}, so the copy has to change first.`);
+  if (confirmed) blockers.push(`${plural(confirmed, "finding")} ${confirmed === 1 ? "is" : "are"} confirmed, so the copy has to change first.`);
   if (state.repliesToRead) blockers.push(`${plural(state.repliesToRead, "reply", "replies")} from the submitter ${state.repliesToRead === 1 ? "is" : "are"} unread.`);
   return blockers;
 }

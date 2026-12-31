@@ -35,7 +35,7 @@ export async function lockAsset(tx: Transaction, assetId: string, expectedRev?: 
   const [asset] = await tx.select().from(assets).where(eq(assets.id, assetId)).for("update");
   if (!asset || (viewer && !canView(viewer, asset))) throw new UserError("That ad doesn't exist.");
   if (expectedRev !== undefined && asset.rev !== expectedRev) {
-    throw new StaleError(`Someone changed this ad while you had it open. It's now marked "${STATUS_LABEL[asset.status]}", and nothing you did was saved.`);
+    throw new StaleError(`Someone changed this ad while you had it open. It's now marked "${STATUS_LABEL[asset.status]}", and nothing you did was saved.`, asset.status !== "in_review");
   }
   return asset;
 }
@@ -180,7 +180,7 @@ export async function decide(
   if (asset.submitterId === reviewer.id) throw new UserError("You submitted this ad, so someone else has to decide.");
   if (input.type === "approve") {
     const blockers = approvalBlockers(await readReviewState(tx, asset), reviewer.id);
-    if (blockers.length) throw new UserError(blockers.join(" "));
+    if (blockers.length) throw new StaleError(blockers.join(" "));
   }
   await saveDecision(tx, asset, reviewer, { ...input, reviewerEdited: false });
 }
@@ -240,8 +240,8 @@ export async function editAndApprove(
   if (asset.status !== "in_review") throw new UserError("This ad isn't waiting for a decision.");
   if (asset.submitterId === reviewer.id) throw new UserError("You submitted this ad, so someone else has to decide.");
   const state = await readReviewState(tx, asset);
-  if (state.mode === "running") throw new UserError("The pre-check is still running.");
-  if (state.repliesToRead) throw new UserError("Read the submitter's replies first.");
+  if (state.mode === "running") throw new StaleError("The pre-check is still running.");
+  if (state.repliesToRead) throw new StaleError("Read the submitter's replies first.");
   const [version] = await tx.select().from(versions).where(and(eq(versions.assetId, asset.id), eq(versions.number, asset.currentVersion)));
   if (version.uploadId) throw new UserError("This ad is a file, so its words can't be edited here. Request changes instead.");
   if (version.body === input.body) throw new UserError("You didn't change the copy. Use Approve instead.");

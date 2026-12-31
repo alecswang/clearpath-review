@@ -212,6 +212,8 @@ export const rules = pgTable("rules", {
   wordingId: text("wording_id"),
   enabled: boolean("enabled").notNull().default(true),
   version: integer("version").notNull().default(1),
+  /** The rulebook version this rule last changed in. */
+  changedIn: integer("changed_in").notNull().default(1),
   updatedAt: at("updated_at").notNull().defaultNow(),
 });
 
@@ -255,8 +257,10 @@ export const placements = pgTable(
     assetId: text("asset_id").notNull().references(() => assets.id, { onDelete: "cascade" }),
     affiliateId: text("affiliate_id").notNull().references(() => affiliates.id),
     url: text("url").notNull(),
-    lastStatus: text("last_status").$type<"never" | "match" | "changed" | "unreachable">().notNull().default("never"),
+    lastStatus: text("last_status").$type<"never" | "match" | "accepted" | "changed" | "unreachable">().notNull().default("never"),
     lastScannedAt: at("last_scanned_at"),
+    /** Set when a reviewer stops watching. The row stays, because its past issues count toward the dashboard. */
+    removedAt: at("removed_at"),
     createdAt: createdAt(),
   },
   (t) => [uniqueIndex("placements_asset_url_idx").on(t.assetId, t.url)],

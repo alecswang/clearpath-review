@@ -22,8 +22,8 @@ export function Dialog({ open, onOpenChange, title, description, wide, children 
           // Opening one from a button outside it means focus has to be put back by hand.
           onOpenAutoFocus={() => { opener.current = document.activeElement as HTMLElement | null; }}
           onCloseAutoFocus={(event) => { event.preventDefault(); if (opener.current?.isConnected) opener.current.focus(); }}
-          // The guided tour sits on top of dialogs. Using it doesn't count as clicking away.
-          onInteractOutside={(event) => (event.target as HTMLElement).closest("[data-tour-layer]") && event.preventDefault()}
+          // The guided tour and messages sit on top of dialogs. Using them doesn't count as clicking away.
+          onInteractOutside={(event) => (event.target as HTMLElement).closest("[data-tour-layer], [data-sonner-toast]") && event.preventDefault()}
           {...(description ? {} : { "aria-describedby": undefined })}
           className={cn(
             "fixed inset-x-3 top-1/2 z-50 mx-auto max-h-[calc(100dvh-2rem)] -translate-y-1/2 overflow-y-auto rounded-lg bg-surface p-5 shadow-xl sm:p-6",

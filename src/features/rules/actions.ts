@@ -25,8 +25,8 @@ function valid<T>(schema: z.ZodType<T>, input: unknown): T {
   return result.data;
 }
 
-const percent = z.number("Enter a number.").min(0).max(100);
-const whole = z.number("Enter a number.").int("Use whole numbers.").min(0).max(10_000_000);
+const percent = z.number("Enter a number.").min(0, "Use 0 or more.").max(100, "A percentage can't be above 100.");
+const whole = z.number("Enter a number.").int("Use whole numbers.").min(0, "Use 0 or more.").max(10_000_000, "That number is too large.");
 const termsSchema = z
   .strictObject({
     aprMin: percent,
@@ -104,11 +104,11 @@ export async function saveRule(input: z.infer<typeof ruleChange>): Promise<Actio
       const editsPhrases = rule.params.phrases !== undefined && change.phrases !== undefined;
       const phrases = editsPhrases ? [...new Set(change.phrases)] : rule.params.phrases;
       if (editsPhrases && phrases!.length === 0) throw new UserError("Keep at least one phrase, or turn the rule off.");
+      const changedIn = await bump(tx, "rulebookVersion");
       await tx
         .update(rules)
-        .set({ severity: change.severity, enabled: change.enabled, params: phrases ? { phrases } : {}, version: rule.version + 1, updatedAt: new Date() })
+        .set({ severity: change.severity, enabled: change.enabled, params: phrases ? { phrases } : {}, version: rule.version + 1, changedIn, updatedAt: new Date() })
         .where(eq(rules.id, rule.id));
-      await bump(tx, "rulebookVersion");
       await record(tx, {
         actor: user,
         type: "rule_changed",
@@ -137,8 +137,8 @@ export async function addRule(input: z.infer<typeof newRule>): Promise<ActionRes
     const { phrases, ...rule } = valid(newRule, input);
     const id = `TEAM-${randomUUID().slice(0, 8).toUpperCase()}`;
     await db.transaction(async (tx) => {
-      await tx.insert(rules).values({ ...rule, id, title: rule.problem, scope: "all", kind: "code", checkName: "phrase_forbidden", params: { phrases: [...new Set(phrases)] }, basis: "policy", citation: "ClearPath policy" });
-      await bump(tx, "rulebookVersion");
+      const changedIn = await bump(tx, "rulebookVersion");
+      await tx.insert(rules).values({ ...rule, id, changedIn, title: rule.problem, scope: "all", kind: "code", checkName: "phrase_forbidden", params: { phrases: [...new Set(phrases)] }, basis: "policy", citation: "ClearPath policy" });
       await record(tx, { actor: user, type: "rule_added", summary: `Added the rule "${rule.problem}"`, data: { ruleId: id, phrases } });
     });
     refresh();

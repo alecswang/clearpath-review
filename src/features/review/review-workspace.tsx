@@ -39,6 +39,12 @@ export function ReviewWorkspace({ body, file, findings, fixed, canAnswer, listFi
     requestAnimationFrame(() => document.querySelector(`mark[data-finding="${CSS.escape(id)}"]`)?.scrollIntoView({ block: "nearest", behavior: "smooth" }));
   }, []);
 
+  /** For people working by keyboard, the focus moves along with the highlight, so Enter acts on the finding they see lit up. */
+  const goTo = useCallback((id: string) => {
+    pick(id);
+    document.querySelector<HTMLElement>(`[data-finding-card="${CSS.escape(id)}"] [data-answer]`)?.focus({ preventScroll: true });
+  }, [pick]);
+
   // J and K move between findings, for reviewers who go through dozens a day.
   useEffect(() => {
     if (!canAnswer) return;
@@ -49,11 +55,11 @@ export function ReviewWorkspace({ body, file, findings, fixed, canAnswer, listFi
       const step = event.key === "j" ? 1 : event.key === "k" ? -1 : 0;
       if (!step || findings.length === 0) return;
       const at = findings.findIndex((f) => f.id === active);
-      pick(findings[Math.max(0, Math.min(findings.length - 1, at === -1 ? 0 : at + step))].id);
+      goTo(findings[Math.max(0, Math.min(findings.length - 1, at === -1 ? 0 : at + step))].id);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [active, canAnswer, findings, pick]);
+  }, [active, canAnswer, findings, goTo]);
 
   const marks = findings.filter((f) => f.status !== "dismissed").map((f) => ({ id: f.id, number: findings.indexOf(f) + 1, start: f.start, end: f.end, severity: f.severity, status: f.status }));
   const tabs: { id: Tab; label: string; show: boolean }[] = [
@@ -95,7 +101,7 @@ export function ReviewWorkspace({ body, file, findings, fixed, canAnswer, listFi
           {findings.length > 0 ? (
             <ul>
               {findings.map((finding, i) => (
-                <FindingCard key={finding.id} finding={finding} number={i + 1} active={active === finding.id} canAnswer={canAnswer} showChange={canAnswer && multipleVersions} onPick={() => pick(finding.id)} onNext={() => { const next = [...findings.slice(i + 1), ...findings.slice(0, i)].find((f) => f.status === "open"); if (next) pick(next.id); }} />
+                <FindingCard key={finding.id} finding={finding} number={i + 1} active={active === finding.id} canAnswer={canAnswer} showChange={canAnswer && multipleVersions} onPick={() => pick(finding.id)} onNext={() => { const next = [...findings.slice(i + 1), ...findings.slice(0, i)].find((f) => f.status === "open"); if (next) goTo(next.id); return next !== undefined; }} />
               ))}
             </ul>
           ) : (

@@ -27,8 +27,11 @@ export async function assetsAffectedBy(product: Product, terms: RateSheetTerms, 
     .filter((row) => row.problems.length > 0 && !isFinished(row.asset));
 }
 
-export const bump = (tx: Transaction, counter: "rulebookVersion" | "rateSheetVersion") =>
-  tx.update(settings).set({ [counter]: sql`${settings[counter]} + 1` });
+/** Moves a counter on and returns its new value. */
+export async function bump(tx: Transaction, counter: "rulebookVersion" | "rateSheetVersion"): Promise<number> {
+  const [next] = await tx.update(settings).set({ [counter]: sql`${settings[counter]} + 1` }).returning();
+  return next[counter];
+}
 
 export async function currentRates(): Promise<Record<Product, { terms: RateSheetTerms; version: number; changedAt: Date }>> {
   const rows = await db.selectDistinctOn([rateSheets.product]).from(rateSheets).orderBy(rateSheets.product, desc(rateSheets.version));

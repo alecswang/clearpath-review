@@ -221,11 +221,10 @@ export interface PrecheckState {
 /** The latest pre-check for each asset's current version. */
 export async function precheckStates(assetIds: string[], reader: Reader = db): Promise<Map<string, PrecheckState>> {
   if (assetIds.length === 0) return new Map();
-  const [current] = await reader.select().from(settings);
   const sheets = new Map((await reader.select({ product: rateSheets.product, version: max(rateSheets.version) }).from(rateSheets).groupBy(rateSheets.product)).map((s) => [s.product, s.version]));
-  const book = await reader.select({ products: rulesTable.products, updatedAt: rulesTable.updatedAt }).from(rulesTable);
-  /** Another product's rule change doesn't matter here. The margin covers a check that was already running when the rule changed. */
-  const rulesChanged = (product: Product, since: Date) => book.some((rule) => rule.products.includes(product) && rule.updatedAt.getTime() > since.getTime() - 5 * 60_000);
+  const book = await reader.select({ products: rulesTable.products, changedIn: rulesTable.changedIn }).from(rulesTable);
+  /** Another product's rule change doesn't matter here. */
+  const rulesChanged = (product: Product, since: number) => book.some((rule) => rule.products.includes(product) && rule.changedIn > since);
   const rows = await reader
     .selectDistinctOn([assets.id], { assetId: assets.id, product: assets.product, precheck: prechecks })
     .from(assets)
@@ -242,7 +241,7 @@ export async function precheckStates(assetIds: string[], reader: Reader = db): P
           mode: stalled ? "code_only" : precheck.mode,
           reason: stalled ? "Claude's check didn't finish." : precheck.reason,
           createdAt: precheck.createdAt,
-          outdated: (precheck.rulebookVersion !== current.rulebookVersion && rulesChanged(product, precheck.createdAt)) || precheck.rateSheetVersion !== sheets.get(product),
+          outdated: rulesChanged(product, precheck.rulebookVersion) || precheck.rateSheetVersion !== sheets.get(product),
         },
       ];
     }),

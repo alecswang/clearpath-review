@@ -1,7 +1,8 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { and, eq } from "drizzle-orm";
+import { headers } from "next/headers";
+import { and, eq, isNotNull, isNull } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db/client";
 import { issues, placements, samplePages } from "@/db/schema";
@@ -17,10 +18,20 @@ import { pageError, readLivePage, SAMPLE_PREFIX, scanAll, scanPlacement, type Sc
 
 const refresh = () => revalidatePath("/", "layout");
 
+/** The sample affiliate sites live inside this app, so their addresses are kept as paths. */
+async function pageAddress(typed: string): Promise<string> {
+  const text = typed.trim();
+  if (text.startsWith(SAMPLE_PREFIX)) return text;
+  const host = (await headers()).get("host");
+  const [, typedHost, path] = /^(?:https?:\/\/)?([^/]+)(\/[^?#]*)/i.exec(text) ?? [];
+  if (typedHost && typedHost === host && path.startsWith(SAMPLE_PREFIX)) return path;
+  return parsePublicUrl(text).toString();
+}
+
 export async function addPlacement(assetId: string, address: string): Promise<ActionResult<{ result: ScanResult }>> {
   return runAction(async () => {
     const user = await requireActor(["affiliate", "reviewer", "lead"]);
-    const url = parsePublicUrl(z.string().max(2000).parse(address)).toString();
+    const url = await pageAddress(z.string().max(2000).parse(address));
     // An address with a typo is caught here, before it's watched and reported to reviewers.
     await readLivePage(url).catch((error) => {
       throw error instanceof UserError ? new UserError(`${pageError(error.message)} Check the address. The page isn't being watched yet.`) : error;
@@ -30,7 +41,9 @@ export async function addPlacement(assetId: string, address: string): Promise<Ac
       if (!canView(user, asset)) throw new UserError("That ad doesn't exist.");
       if (!asset.affiliateId) throw new UserError("Only affiliate ads have live pages to watch.");
       if (asset.status !== "approved") throw new UserError("The ad has to be approved before it goes live.");
-      const [added] = await tx.insert(placements).values({ assetId, affiliateId: asset.affiliateId, url }).onConflictDoNothing().returning({ id: placements.id });
+      const [added] = await tx.insert(placements).values({ assetId, affiliateId: asset.affiliateId, url })
+        .onConflictDoUpdate({ target: [placements.assetId, placements.url], set: { removedAt: null, lastStatus: "never", lastScannedAt: null }, setWhere: isNotNull(placements.removedAt) })
+        .returning({ id: placements.id });
       if (!added) throw new UserError("That page is already being watched.");
       await record(tx, { actor: user, assetId, type: "placement_added", summary: `Started watching ${url}` });
       return added.id;
@@ -46,8 +59,9 @@ export async function removePlacement(placementId: string): Promise<ActionResult
   return runAction(async () => {
     const user = await requireActor(["reviewer", "lead"]);
     await db.transaction(async (tx) => {
-      const [gone] = await tx.delete(placements).where(eq(placements.id, z.uuid().parse(placementId))).returning();
+      const [gone] = await tx.update(placements).set({ removedAt: new Date() }).where(and(eq(placements.id, z.uuid().parse(placementId)), isNull(placements.removedAt))).returning();
       if (!gone) throw new UserError("That page isn't being watched anymore.");
+      await tx.update(issues).set({ status: "resolved", resolution: "A reviewer stopped watching the page.", resolvedAt: new Date() }).where(and(eq(issues.placementId, gone.id), eq(issues.status, "open")));
       await record(tx, { actor: user, assetId: gone.assetId, type: "placement_removed", summary: `Stopped watching ${gone.url}` });
     });
     refresh();
@@ -87,6 +101,7 @@ export async function closeIssue(issueId: string, choice: "not_a_problem" | "bac
         return;
       }
       await tx.update(issues).set({ status: "resolved", resolution: why, resolvedById: user.id, resolvedAt: new Date() }).where(eq(issues.id, issue.id));
+      await tx.update(placements).set({ lastStatus: "accepted" }).where(eq(placements.id, issue.placementId));
       await record(tx, { actor: user, assetId: issue.assetId, type: "issue_resolved", summary: `Closed a live page issue: ${why}` });
     });
     refresh();

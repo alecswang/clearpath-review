@@ -52,7 +52,7 @@ export function DecisionBar({ assetId, rev, version, body, isFile, blockers, ope
       setOpen(null);
       toast.success(nextId ? `${done} Here's the next ad.` : `${done} The queue is empty.`);
       router.push(nextId ? `/assets/${nextId}` : "/queue");
-    });
+    }, undefined, { keepPage: "if closed" });
   const close = (next: boolean) => !next && setOpen(null);
   const blocked = blockers.length > 0;
   const mainIsChanges = confirmed.length > 0;

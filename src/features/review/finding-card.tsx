@@ -21,7 +21,7 @@ export function FindingCard({ finding, number, active, canAnswer, showChange, on
   showChange: boolean;
   onPick: () => void;
   /** Moves on to the next open finding, for people working by keyboard. */
-  onNext: () => void;
+  onNext: () => boolean;
 }) {
   const { busy, run } = useAction();
   const [mode, setMode] = useState<"view" | "dismiss" | "edit">("view");
@@ -43,10 +43,10 @@ export function FindingCard({ finding, number, active, canAnswer, showChange, on
 
   const answer = (to: "confirmed" | "dismissed" | "open", extra: { reason?: string; suggestion?: string } = {}) =>
     run(() => answerFinding({ findingId: finding.id, from: finding.status, to, ...extra }), () => {
-      answered.current = true;
+      // By keyboard, the focus goes on to the next open finding, if there is one.
+      answered.current = !(byKey.current && onNext());
       setMode("view");
       setReason("");
-      if (byKey.current) onNext();
       byKey.current = false;
     });
 
@@ -65,6 +65,8 @@ export function FindingCard({ finding, number, active, canAnswer, showChange, on
     return () => window.removeEventListener("keydown", onKey);
   });
   const cancel = () => {
+    const opener = `[data-opens="${mode}"]`;
+    requestAnimationFrame(() => ref.current?.querySelector<HTMLElement>(opener)?.focus({ preventScroll: true }));
     setFix(finding.suggestion ?? "");
     setMode("view");
     byKey.current = false;
@@ -129,8 +131,8 @@ export function FindingCard({ finding, number, active, canAnswer, showChange, on
                 {canAnswer && finding.status === "open" && (
                   <>
                     <Button size="small" busy={busy} onClick={() => answer("confirmed")} data-tour="confirm" data-answer><Check className="size-3.5" aria-hidden /> Confirm</Button>
-                    <Button size="small" disabled={busy} onClick={() => setMode("dismiss")}>Dismiss</Button>
-                    <Button size="small" look="quiet" disabled={busy} onClick={() => { setFix(finding.suggestion ?? ""); setMode("edit"); }}>Edit fix</Button>
+                    <Button size="small" disabled={busy} data-opens="dismiss" onClick={() => setMode("dismiss")}>Dismiss</Button>
+                    <Button size="small" look="quiet" disabled={busy} data-opens="edit" onClick={() => { setFix(finding.suggestion ?? ""); setMode("edit"); }}>Edit fix</Button>
                   </>
                 )}
                 {canAnswer && finding.status !== "open" && (

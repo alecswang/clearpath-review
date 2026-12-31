@@ -24,7 +24,8 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
           {user && <TopBar user={user} />}
           <main id="main" className="mx-auto w-full max-w-[88rem] flex-1 px-4 py-6 sm:px-6">{children}</main>
         </TourProvider>
-        <Toaster position="top-center" richColors closeButton />
+        {/* An open dialog turns off clicks on everything else, but a message's button still has to work. */}
+        <Toaster className="pointer-events-auto" position="top-center" richColors closeButton />
       </body>
     </html>
   );
