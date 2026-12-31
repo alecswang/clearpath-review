@@ -1,5 +1,5 @@
 import "server-only";
-import { and, eq, isNotNull, notInArray, sql } from "drizzle-orm";
+import { and, eq, isNotNull, sql } from "drizzle-orm";
 import { db } from "@/db/client";
 import { assets, issues, placements, samplePages, versions } from "@/db/schema";
 import { notify, record, type Actor } from "@/features/audit/record";
@@ -62,6 +62,8 @@ export async function scanPlacement(placementId: string, actor: Actor): Promise<
       await record(tx, { actor, assetId: asset.id, type: "issue_resolved", summary: "The live page matches the approved copy again", data: { url: placement.url } });
       return;
     }
+    // A page that stops loading doesn't erase what an earlier scan found on it.
+    if (result === "unreachable" && open && open.kind !== "unreachable") return;
     const details = { kind: result, summary, liveText: page, missing: comparison?.missing ?? [], violations: comparison?.violations ?? [] };
     if (open) {
       await tx.update(issues).set(details).where(eq(issues.id, open.id));
@@ -80,8 +82,8 @@ export async function scanAll(actor: Actor): Promise<Record<ScanResult, number>>
     .select({ id: placements.id })
     .from(placements)
     .innerJoin(assets, eq(assets.id, placements.assetId))
-    // An ad that went back to the queue can still be live, so its pages stay watched.
-    .where(and(isNotNull(assets.approvedVersion), notInArray(assets.status, ["rejected", "withdrawn"])))
+    // An ad that lost its approval can still be live, so its pages stay watched.
+    .where(isNotNull(assets.approvedVersion))
     .orderBy(sql`${placements.lastScannedAt} asc nulls first`)
     .limit(100);
   const totals: Record<ScanResult, number> = { match: 0, changed: 0, unreachable: 0 };

@@ -28,7 +28,7 @@ const STATUS: Record<PageView["status"], { label: string; tone: Tone }> = {
 };
 const RESULT = { match: "The page matches the approved copy.", changed: "The page changed. See the issue.", unreachable: "Couldn't open the page." };
 
-export function LivePage({ page, canAct }: { page: PageView; canAct: boolean }) {
+export function LivePage({ page, canAct, approved }: { page: PageView; canAct: boolean; approved: boolean }) {
   const { busy, run } = useAction();
   const [closing, setClosing] = useState<"not_a_problem" | "back_to_queue" | null>(null);
   const [reason, setReason] = useState("");
@@ -60,13 +60,13 @@ export function LivePage({ page, canAct }: { page: PageView; canAct: boolean }) 
           {!canAct && <p className="mt-2">Put the approved copy back.</p>}
           {canAct && (
             <div className="mt-3 flex flex-wrap gap-2">
-              <Button size="small" onClick={() => setClosing("back_to_queue")}>Send ad back to queue</Button>
+              {approved && <Button size="small" onClick={() => setClosing("back_to_queue")}>Send ad back to queue</Button>}
               <Button size="small" look="quiet" onClick={() => setClosing("not_a_problem")}>Not a problem</Button>
             </div>
           )}
         </div>
       )}
-      <Dialog open={closing !== null} onOpenChange={(o) => !o && setClosing(null)} title={closing === "back_to_queue" ? "Send the ad back to the queue" : "Close this issue"} description={closing === "back_to_queue" ? "Its approval ends now, and someone reviews it again." : "The approval stays. If the page still differs, the next scan opens a new issue."}>
+      <Dialog open={closing !== null} onOpenChange={(o) => !o && setClosing(null)} title={closing === "back_to_queue" ? "Send the ad back to the queue" : "Close this issue"} description={closing === "back_to_queue" ? "Its approval ends now, and someone reviews it again. This issue stays open until the page is fixed." : "The approval stays. If the page still differs, the next scan opens a new issue."}>
         <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); run(() => closeIssue(page.issue!.id, closing!, reason), () => { setClosing(null); setReason(""); toast.success("Saved."); }); }}>
           <Field id="close-reason" label="Reason"><Textarea id="close-reason" rows={3} value={reason} onChange={(e) => setReason(e.target.value)} required minLength={5} /></Field>
           <div className="flex justify-end gap-2"><Button onClick={() => setClosing(null)}>Cancel</Button><Button type="submit" look="primary" busy={busy}>{closing === "back_to_queue" ? "Send back" : "Close issue"}</Button></div>
@@ -85,10 +85,10 @@ export function WatchPage({ assets }: { assets: { id: string; title: string }[] 
     <form className="flex flex-wrap items-end gap-2" onSubmit={(e) => { e.preventDefault(); run(() => addPlacement(assetId, url), ({ result }) => { setUrl(""); toast[result === "match" ? "success" : "warning"](RESULT[result]); }); }}>
       {assets.length > 1 && (
         <Select aria-label="Approved ad" value={assetId} onChange={(e) => setAssetId(e.target.value)} className="w-auto max-w-full">
-          {assets.map((a) => <option key={a.id} value={a.id}>{a.title}</option>)}
+          {assets.map((a) => <option key={a.id} value={a.id}>Ad: {a.title}</option>)}
         </Select>
       )}
-      <Input type="url" aria-label="Live page address" placeholder="https:// address of the live page" value={url} onChange={(e) => setUrl(e.target.value)} className="min-w-52 flex-1" required />
+      <Input inputMode="url" aria-label="Live page address" placeholder="https:// address of the live page" value={url} onChange={(e) => setUrl(e.target.value)} className="min-w-52 flex-1" required />
       <Button type="submit" busy={busy}>Watch page</Button>
     </form>
   );

@@ -23,7 +23,7 @@ import { saveFile } from "@/lib/storage";
 import type { FindingDraft, Role, Severity } from "@/lib/types";
 import { plural } from "@/lib/utils";
 import { MAX_ROWS } from "./csv";
-import { assetCopy, detectFileType, MAX_COPY, MAX_FILE_BYTES, newAsset, type NewAssetInput } from "./validation";
+import { assetCopy, detectFileType, MAX_COPY, MAX_FILE_BYTES, draftToCheck, newAsset, type DraftToCheck, type NewAssetInput } from "./validation";
 
 const SUBMITTERS: Role[] = ["marketer", "affiliate"];
 
@@ -51,7 +51,8 @@ export async function uploadFile(form: FormData): Promise<ActionResult<UploadRes
   return runAction(async () => {
     const user = await requireActor(SUBMITTERS);
     const file = form.get("file");
-    if (!(file instanceof File) || file.size === 0) throw new UserError("Choose a file first.");
+    if (!(file instanceof File)) throw new UserError("Choose a file first.");
+    if (file.size === 0) throw new UserError("That file is empty. Choose another one.");
     if (file.size > MAX_FILE_BYTES) throw new UserError("That file is over 4 MB. Try a smaller one.");
     const data = Buffer.from(await file.arrayBuffer());
     const mimeType = detectFileType(data);
@@ -92,10 +93,10 @@ export interface DraftCheck {
 }
 
 /** The pre-check a submitter runs before sending anything. Nothing is saved. */
-export async function checkDraft(input: NewAssetInput): Promise<ActionResult<DraftCheck>> {
+export async function checkDraft(input: DraftToCheck): Promise<ActionResult<DraftCheck>> {
   return runAction(async () => {
     const user = await requireActor(SUBMITTERS);
-    const draft = valid(newAsset, input);
+    const draft = valid(draftToCheck, input);
     await checkUploadOwner(draft.uploadId, user);
     const context = { product: draft.product, channel: draft.channel, audience: draft.audience, isAffiliate: user.affiliateId !== null };
     const book = await loadRulebook(draft.product);
@@ -120,7 +121,7 @@ export async function submitAsset(input: NewAssetInput): Promise<ActionResult<{ 
     const visitor = await getVisitor();
     const id = await db.transaction(async (tx) => {
       const assetId = await createAsset(tx, draft, user);
-      await notify(tx, await reviewerIds(tx), `New asset to review: ${draft.title}`, `/assets/${assetId}`);
+      await notify(tx, await reviewerIds(tx), `New ad to review: ${draft.title}`, `/assets/${assetId}`);
       return assetId;
     });
     after(() => finishPrecheck(id, visitor));
@@ -138,7 +139,7 @@ export async function submitNextVersion(input: z.infer<typeof resubmission>): Pr
     const visitor = await getVisitor();
     await db.transaction(async (tx) => {
       const asset = await lockAsset(tx, next.assetId, next.rev);
-      if (!canView(user, asset)) throw new UserError("That asset doesn't exist.");
+      if (!canView(user, asset)) throw new UserError("That ad doesn't exist.");
       if (next.uploadId) {
         // The file can be a new upload, or the one already on this asset.
         const [used] = await tx.select({ id: versions.id }).from(versions).where(and(eq(versions.assetId, asset.id), eq(versions.uploadId, next.uploadId))).limit(1);
@@ -159,7 +160,7 @@ export async function importAssets(input: NewAssetInput[]): Promise<ActionResult
     const rows = valid(z.array(newAsset).min(1, "There are no rows to import.").max(MAX_ROWS), input).map((row) => ({ ...row, uploadId: null, sourceUrl: null }));
     await db.transaction(async (tx) => {
       for (const row of rows) await createAsset(tx, row, user, { imported: true });
-      await notify(tx, await reviewerIds(tx), `${user.name} imported ${plural(rows.length, "asset")}`, "/queue");
+      await notify(tx, await reviewerIds(tx), `${user.name} imported ${plural(rows.length, "ad")}`, "/queue");
     });
     revalidatePath("/", "layout");
     return { count: rows.length };

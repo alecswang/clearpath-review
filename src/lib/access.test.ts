@@ -4,7 +4,7 @@ import { canView } from "./access";
 const asset = { submitterId: "nina", affiliateId: "loanscout" };
 
 describe("canView", () => {
-  it("keeps affiliates out of each other's assets", () => {
+  it("keeps affiliates out of each other's ads", () => {
     expect(canView({ id: "nina", role: "affiliate", affiliateId: "loanscout" }, asset)).toBe(true);
     expect(canView({ id: "omar", role: "affiliate", affiliateId: "cardwise" }, asset)).toBe(false);
     expect(canView({ id: "omar", role: "affiliate", affiliateId: null }, { ...asset, affiliateId: null })).toBe(false);

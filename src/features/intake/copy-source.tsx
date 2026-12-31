@@ -32,18 +32,23 @@ export function CopySource({ value, onChange, error }: { value: CopyValue; onCha
   const [note, setNote] = useState<string | null>(null);
   const picker = useRef<HTMLInputElement>(null);
 
+  const offerUndo = (message: string) => {
+    if (value.body.trim()) toast(message, { duration: 12_000, action: { label: "Undo", onClick: () => { onChange(value); setNote(null); } } });
+  };
   const upload = (file: File | undefined) => {
     if (!file) return;
     if (file.size > MAX_FILE_BYTES) return void toast.error("That file is over 4 MB. Try a smaller one.");
     const form = new FormData();
     form.set("file", file);
     run(() => uploadFile(form), (result) => {
+      if (result.text) offerUndo("Your file's words replaced the text.");
       onChange({ body: result.text || value.body, sourceUrl: null, uploadId: result.uploadId, fileName: result.fileName });
       setNote(result.problem ?? "Claude read these words from your file. Check them against the ad and fix any mistakes.");
     });
   };
   const read = () =>
     run(() => readWebPage(address), (text) => {
+      offerUndo("The page's words replaced the text.");
       onChange({ body: text, sourceUrl: address.trim(), uploadId: null, fileName: null });
       setNote("This is all the text on the page. Delete the menus and footers so only the ad is left.");
     });
@@ -83,9 +88,16 @@ export function CopySource({ value, onChange, error }: { value: CopyValue; onCha
         </div>
       )}
 
+      {source !== "file" && value.uploadId && (
+        <p className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-md border border-line px-3 py-1.5 text-sm">
+          <span className="min-w-0"><span className="text-muted">Attached: </span><span className="font-semibold break-all">{value.fileName ?? "Uploaded file"}</span></span>
+          <Button size="small" look="quiet" onClick={() => onChange({ ...value, uploadId: null, fileName: null })}><Trash2 className="size-3.5" aria-hidden /> Remove</Button>
+        </p>
+      )}
+
       {source === "url" && (
         <div className="mb-3 flex gap-2">
-          <Input type="url" aria-label="Web address" placeholder="https://" value={address} onChange={(e) => setAddress(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); if (address.trim()) read(); } }} />
+          <Input inputMode="url" aria-label="Web address" placeholder="https://" value={address} onChange={(e) => setAddress(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); if (address.trim()) read(); } }} />
           <Button className="h-10" busy={busy} disabled={!address.trim()} onClick={read}>Read page</Button>
         </div>
       )}

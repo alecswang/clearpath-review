@@ -2,7 +2,7 @@
 
 import { X } from "lucide-react";
 import { Dialog as Radix } from "radix-ui";
-import type { ReactNode } from "react";
+import { useRef, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
 
 export function Dialog({ open, onOpenChange, title, description, wide, children }: {
@@ -13,11 +13,15 @@ export function Dialog({ open, onOpenChange, title, description, wide, children 
   wide?: boolean;
   children: ReactNode;
 }) {
+  const opener = useRef<HTMLElement | null>(null);
   return (
     <Radix.Root open={open} onOpenChange={onOpenChange}>
       <Radix.Portal>
         <Radix.Overlay className="fixed inset-0 z-40 bg-ink/40" />
         <Radix.Content
+          // Opening one from a button outside it means focus has to be put back by hand.
+          onOpenAutoFocus={() => { opener.current = document.activeElement as HTMLElement | null; }}
+          onCloseAutoFocus={(event) => { event.preventDefault(); if (opener.current?.isConnected) opener.current.focus(); }}
           // The guided tour sits on top of dialogs. Using it doesn't count as clicking away.
           onInteractOutside={(event) => (event.target as HTMLElement).closest("[data-tour-layer]") && event.preventDefault()}
           {...(description ? {} : { "aria-describedby": undefined })}

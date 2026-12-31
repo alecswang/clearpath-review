@@ -55,5 +55,6 @@ export function locateQuote(text: string, quote: string): Span | null {
 /** True when the words just before a phrase turn it into a denial, such as "this is not guaranteed approval". */
 export function isNegated(text: string, start: number): boolean {
   const before = text.slice(Math.max(0, start - 28), start).toLowerCase();
-  return /\b(not|never|isn['\u2019]t|doesn['\u2019]t|don['\u2019]t|can(?:no|['\u2019])t|no)\s+(?:\w+\s+){0,2}$/.test(before);
+  // A bare "no" only denies the next word: "no guaranteed approval", but not "no hassle, guaranteed approval".
+  return /\b(?:no\s+|(?:not|never|no one|nobody|isn['\u2019]t|doesn['\u2019]t|don['\u2019]t|can(?:no|['\u2019])t)\s+(?:\w+\s+){0,2})$/.test(before);
 }

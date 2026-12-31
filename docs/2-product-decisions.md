@@ -3,7 +3,7 @@
 ## Three rules I held to
 
 1. **A person makes every decision.** The pre-check finds problems. It never approves or rejects.
-2. **The app says what it doesn't know.** If Claude is down, the asset says "Code checks only". It never looks clean by accident.
+2. **The app says what it doesn't know.** If Claude is down, the ad says "Code checks only". It never looks clean by accident.
 3. **Six screens and no more.** A new idea has to fit an existing screen, or it goes in the list at the end.
 
 ## What I built and why
@@ -37,7 +37,7 @@ The app can't stop someone from publishing an ad that was never submitted, and i
 - **High-severity findings block approval.** The reviewer has to dismiss each one with a reason, or have the ad fixed. It's slower on purpose.
 - **Nobody approves their own ad.** That includes the lead.
 - **Dismissing a finding needs a reason. Confirming one doesn't.** Dismissing is the riskier choice, and the reasons show which rules need work.
-- **Rejected is final.** A marketer can submit a new asset. "Request changes" is there for everything fixable.
+- **Rejected is final.** A marketer can submit a new ad. "Request changes" is there for everything fixable.
 - **Reviews are due in three business days,** or the day before launch if that's sooner. I picked that number, and ClearPath should set its own.
 
 ## What I left out

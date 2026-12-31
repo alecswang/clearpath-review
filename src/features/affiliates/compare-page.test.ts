@@ -25,6 +25,7 @@ describe("page addresses", () => {
       expect(() => parsePublicUrl(url), url).toThrow();
     }
     expect(parsePublicUrl("https://example.com/offer").hostname).toBe("example.com");
+    expect(parsePublicUrl("example.com/offer").href).toBe("https://example.com/offer");
   });
   it("knows which addresses are public", () => {
     expect(isPublicAddress("8.8.8.8")).toBe(true);
@@ -36,6 +37,27 @@ describe("page addresses", () => {
 describe("htmlToText", () => {
   it("keeps visible words and drops scripts, comments and tags", () => {
     expect(htmlToText("<head><title>x</title></head><h1>Low&nbsp;rates</h1><!-- hi --><script>bad()</script><p>8.99% &amp; up</p>")).toBe("Low rates\n\n8.99% & up");
+  });
+  it("keeps what follows a hidden element that was never closed", () => {
+    expect(htmlToText('<ul><li style="display:none">hidden<li>shown</ul><p>Guaranteed approval!</p>')).toBe("shown\n\nGuaranteed approval!");
+    expect(htmlToText("<p hidden>x<p>Shown</p>")).toBe("Shown");
+    expect(htmlToText("<svg/><p>Guaranteed approval</p><svg></svg>")).toBe("Guaranteed approval");
+  });
+  it("follows styles the way a browser does", () => {
+    expect(htmlToText('<div data-x="a>b" style="display:none">Paid ad</div>Apply')).toBe("Apply");
+    expect(htmlToText('<div style="font-size:0">gap<p style="font-size:16px">Paid ad</p></div>')).toBe("Paid ad");
+    expect(htmlToText("<p>8<sup>.99</sup>% APR</p>")).toBe("8.99% APR");
+  });
+  it("reads broken pages quickly", () => {
+    const start = Date.now();
+    for (const piece of ["<", "<a", "<aaaa", "<!--", "<svg ", "<div>", "&"]) {
+      try {
+        htmlToText(piece.repeat(Math.floor(1_500_000 / piece.length)));
+      } catch (error) {
+        expect((error as Error).message).toContain("can't be read");
+      }
+    }
+    expect(Date.now() - start).toBeLessThan(5_000);
   });
   it("drops words a visitor can't see", () => {
     const page = (style: string) => htmlToText(`<p>Low rates</p><div ${style}><div>Paid ad</div> Terms apply</div><p>Apply</p>`);

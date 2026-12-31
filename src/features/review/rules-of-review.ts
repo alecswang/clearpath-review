@@ -25,14 +25,17 @@ export interface ReviewState {
   findings: { severity: Severity; status: FindingStatus }[];
   repliesToRead: number;
   mode: PrecheckMode;
+  /** The rules or rates changed after the pre-check ran. */
+  outdated: boolean;
 }
 
 /** Why this person can't approve yet. An empty list means they can. */
 export function approvalBlockers(state: ReviewState, reviewerId: string): string[] {
   const blockers: string[] = [];
-  if (state.status !== "in_review") blockers.push("This asset isn't waiting for a decision.");
-  if (state.submitterId === reviewerId) blockers.push("You submitted this asset, so someone else has to decide.");
+  if (state.status !== "in_review") blockers.push("This ad isn't waiting for a decision.");
+  if (state.submitterId === reviewerId) blockers.push("You submitted this ad, so someone else has to decide.");
   if (state.mode === "running") blockers.push("The pre-check is still running.");
+  else if (state.outdated) blockers.push("The rules or rates changed since the pre-check. Run it again.");
   const high = state.findings.filter((f) => f.severity === "high");
   const open = high.filter((f) => f.status === "open").length;
   const confirmed = high.filter((f) => f.status === "confirmed").length;
@@ -43,7 +46,7 @@ export function approvalBlockers(state: ReviewState, reviewerId: string): string
 }
 
 /** The queue's "No problems found" filter, and approving several at once, are only for assets with nothing left to answer and a finished pre-check. A person still approves them. */
-export function isFastLane(state: ReviewState & { riskScore: number; outdated: boolean; reopened: boolean }): boolean {
+export function isFastLane(state: ReviewState & { riskScore: number; reopened: boolean }): boolean {
   return (
     state.status === "in_review" &&
     state.mode === "full" &&

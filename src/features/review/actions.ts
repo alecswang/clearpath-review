@@ -14,7 +14,7 @@ import { nextInQueue } from "@/features/queue/queries";
 import { canView } from "@/lib/access";
 import { runAction, type ActionResult } from "@/lib/action-result";
 import { daysUntil } from "@/lib/dates";
-import { UserError } from "@/lib/errors";
+import { StaleError, UserError } from "@/lib/errors";
 import { isReviewer, requireActor } from "@/lib/session";
 import type { Role } from "@/lib/types";
 import { isFastLane } from "./rules-of-review";
@@ -37,11 +37,11 @@ export async function assignAsset(assetId: string, reviewerId: string | null): P
     const user = await requireActor(REVIEWERS);
     await db.transaction(async (tx) => {
       const asset = await lockAsset(tx, assetId);
-      if (asset.status !== "in_review") throw new UserError("This asset isn't under review.");
+      if (asset.status !== "in_review") throw new UserError("This ad isn't under review.");
       if (asset.reviewerId === reviewerId) return;
       const [reviewer] = reviewerId ? await tx.select().from(users).where(and(eq(users.id, reviewerId), inArray(users.role, REVIEWERS))) : [];
       if (reviewerId && !reviewer) throw new UserError("Choose a reviewer from the list.");
-      if (reviewer && reviewer.id === asset.submitterId) throw new UserError(`${reviewer.name} submitted this asset, so someone else has to review it.`);
+      if (reviewer && reviewer.id === asset.submitterId) throw new UserError(`${reviewer.name} submitted this ad, so someone else has to review it.`);
       await tx.update(assets).set({ reviewerId }).where(eq(assets.id, assetId));
       const own = reviewerId === user.id;
       await record(tx, { actor: user, assetId, type: !reviewer ? "released" : own ? "claimed" : "assigned", summary: !reviewer ? "Removed the reviewer" : own ? "Took the review" : `Assigned the review to ${reviewer.name}`, internal: true });
@@ -58,7 +58,7 @@ export async function withdrawAsset(assetId: string, rev: number): Promise<Actio
     const user = await requireActor(["marketer", "affiliate"]);
     await db.transaction(async (tx) => {
       const asset = await lockAsset(tx, assetId, rev);
-      if (!canView(user, asset)) throw new UserError("That asset doesn't exist.");
+      if (!canView(user, asset)) throw new UserError("That ad doesn't exist.");
       await moveAsset(tx, asset, "withdrawn", { decidedAt: new Date(), reopenedReason: null }, { actor: user, type: "withdrawn", summary: `Withdrew version ${asset.currentVersion}` });
       if (asset.status === "in_review") await notify(tx, [asset.reviewerId], `${asset.title}: withdrawn by ${user.name}`, `/assets/${assetId}`);
     });
@@ -69,6 +69,8 @@ export async function withdrawAsset(assetId: string, rev: number): Promise<Actio
 
 const findingChange = z.object({
   findingId: z.uuid(),
+  /** The answer on the person's screen, so two reviewers can't overwrite each other. */
+  from: z.enum(["confirmed", "dismissed", "open"]),
   to: z.enum(["confirmed", "dismissed", "open"]),
   reason: z.string().trim().max(1000).optional(),
   suggestion: z.string().trim().max(4000).optional(),
@@ -84,6 +86,7 @@ export async function answerFinding(input: z.infer<typeof findingChange>): Promi
       if (!found) throw new UserError("The pre-check ran again and replaced this finding. Refresh to see the latest.");
       const asset = await lockAsset(tx, found.assetId);
       if (asset.status !== "in_review" || asset.currentVersion !== found.versionNumber) throw new UserError("This version isn't under review anymore.");
+      if (found.status !== change.from) throw new StaleError("Another reviewer just answered this finding. Here's the latest.");
       await tx
         .update(findings)
         .set({
@@ -126,7 +129,7 @@ export async function addFinding(input: z.infer<typeof newFinding>): Promise<Act
     const item = valid(newFinding, input);
     await db.transaction(async (tx) => {
       const asset = await lockAsset(tx, item.assetId);
-      if (asset.status !== "in_review") throw new UserError("This asset isn't under review.");
+      if (asset.status !== "in_review") throw new UserError("This ad isn't under review.");
       const [rule] = await tx.select().from(rules).where(eq(rules.id, item.ruleId));
       if (!rule) throw new UserError("Choose the rule.");
       const [version] = await tx.select().from(versions).where(and(eq(versions.assetId, asset.id), eq(versions.number, asset.currentVersion)));
@@ -157,7 +160,7 @@ export async function addFinding(input: z.infer<typeof newFinding>): Promise<Act
 
 const newComment = z.object({
   assetId: z.string(),
-  body: z.string().trim().min(1, "Write a comment first.").max(4000),
+  body: z.string().trim().min(1, "Write a comment first.").max(4000, "Keep comments under 4,000 characters."),
   internal: z.boolean(),
 });
 
@@ -169,7 +172,7 @@ export async function addComment(input: z.infer<typeof newComment>): Promise<Act
     const internal = fromReviewer && comment.internal;
     await db.transaction(async (tx) => {
       const asset = await lockAsset(tx, comment.assetId);
-      if (!canView(user, asset)) throw new UserError("That asset doesn't exist.");
+      if (!canView(user, asset)) throw new UserError("That ad doesn't exist.");
       await tx.insert(comments).values({
         assetId: asset.id,
         versionNumber: asset.currentVersion,
@@ -250,7 +253,7 @@ export async function approveWithEdits(input: z.infer<typeof edited>, order: str
   });
 }
 
-const batch = z.object({ items: z.array(z.object({ id: z.string(), rev: z.number().int() })).min(1, "Select at least one asset.").max(50), expiresAt: expiry });
+const batch = z.object({ items: z.array(z.object({ id: z.string(), rev: z.number().int() })).min(1, "Select at least one ad.").max(50), expiresAt: expiry });
 
 /** Approves the low-risk assets a reviewer picked. Each one is checked and recorded on its own. */
 export async function approveFastLane(input: z.infer<typeof batch>): Promise<ActionResult<{ approved: number; skipped: string[] }>> {

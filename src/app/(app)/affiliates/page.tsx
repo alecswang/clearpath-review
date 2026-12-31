@@ -33,6 +33,7 @@ export default async function AffiliatesPage() {
                 <LivePage
                   key={placement.id}
                   canAct
+                  approved={asset.status === "approved"}
                   page={{ id: placement.id, url: placement.url, status: placement.lastStatus, scanned: placement.lastScannedAt && describeAge(placement.lastScannedAt), asset: { id: asset.id, title: asset.title }, issue: issue && { id: issue.id, summary: issue.summary, missing: issue.missing, violations: issue.violations } }}
                 />
               ))}

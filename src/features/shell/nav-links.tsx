@@ -9,7 +9,7 @@ export function NavLinks({ links }: { links: { href: string; label: string; toDo
   return (
     <nav aria-label="Main" className="flex">
       {links.map(({ href, label, toDo }) => {
-        // An open asset belongs to the queue for reviewers, and to My assets for everyone else.
+        // An open asset belongs to the queue for reviewers, and to My ads for everyone else.
         const active = path === href || path.startsWith(`${href}/`) || (href === "/queue" && path.startsWith("/assets/"));
         return (
           <Link

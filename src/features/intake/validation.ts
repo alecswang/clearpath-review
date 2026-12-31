@@ -10,7 +10,7 @@ const isRealDate = (value: string) => {
 };
 
 export const assetDetails = z.object({
-  title: z.string().trim().min(3, "Give the asset a name of at least 3 characters.").max(120, "Keep the name under 120 characters."),
+  title: z.string().trim().min(3, "Give the ad a name of at least 3 characters.").max(120, "Keep the name under 120 characters."),
   product: z.enum(["loan", "card", "mortgage"], "Choose a product."),
   channel: z.enum(["email", "landing_page", "social", "display", "direct_mail", "sms"], "Choose where it will run."),
   audience: z.enum(["general", "existing", "prescreened"], "Choose who will see it."),
@@ -29,6 +29,10 @@ export const assetCopy = z.object({
 
 export const newAsset = assetDetails.extend(assetCopy.shape);
 export type NewAssetInput = z.infer<typeof newAsset>;
+
+/** What the pre-check needs. Someone can check their words before they've filled in the rest. */
+export const draftToCheck = newAsset.pick({ product: true, channel: true, audience: true, body: true, sourceUrl: true, uploadId: true });
+export type DraftToCheck = z.infer<typeof draftToCheck>;
 
 /** The first problem for each field, ready to show beside it. */
 export function fieldErrors(error: z.ZodError): Record<string, string> {

@@ -19,7 +19,7 @@ const REVIEW_LINKS = [
 ];
 const SUBMIT_LINKS = [
   { href: "/submit", label: "Submit" },
-  { href: "/assets", label: "My assets" },
+  { href: "/assets", label: "My ads" },
 ];
 
 export async function TopBar({ user }: { user: CurrentUser }) {

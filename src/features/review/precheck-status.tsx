@@ -20,18 +20,18 @@ export function PrecheckStatus({ assetId, mode, reason, outdated, count, canRun 
       </p>
     );
   }
-  if (mode === "code_only") {
-    return (
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line bg-medium-soft px-4 py-2 text-sm">
-        <p className="flex items-center gap-2"><CircleAlert className="size-4 shrink-0 text-medium" aria-hidden /> <span><strong>Code checks only.</strong> {reason}</span></p>
-        {again}
-      </div>
-    );
-  }
   if (outdated) {
     return (
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line bg-medium-soft px-4 py-2 text-sm">
         <p>The rules or rates changed after this pre-check.</p>
+        {again}
+      </div>
+    );
+  }
+  if (mode === "code_only") {
+    return (
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line bg-medium-soft px-4 py-2 text-sm">
+        <p className="flex items-center gap-2"><CircleAlert className="size-4 shrink-0 text-medium" aria-hidden /> <span><strong>Code checks only.</strong> {reason}</span></p>
         {again}
       </div>
     );

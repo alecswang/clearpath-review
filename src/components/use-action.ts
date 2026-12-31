@@ -1,6 +1,6 @@
 "use client";
 
-import { unstable_isUnrecognizedActionError, unstable_rethrow } from "next/navigation";
+import { unstable_isUnrecognizedActionError, unstable_rethrow, useRouter } from "next/navigation";
 import { useCallback, useTransition } from "react";
 import { toast } from "sonner";
 import type { ActionResult } from "@/lib/action-result";
@@ -16,6 +16,7 @@ function isMove(error: unknown): boolean {
 
 /** Runs a server action, shows its error if it fails, and says when it's busy. */
 export function useAction() {
+  const router = useRouter();
   const [busy, start] = useTransition();
   const run = useCallback(<T,>(work: () => Promise<ActionResult<T>>, onDone?: (data: T) => void, onFail?: () => void) =>
     start(async () => {
@@ -23,6 +24,7 @@ export function useAction() {
         const result = await work();
         if (result.ok) return onDone?.(result.data);
         toast.error(result.error, { duration: 9000 });
+        if (result.stale) router.refresh();
       } catch (error) {
         // Next.js reports an action that moved to another page as an error. By now the move is already under way, so the action worked.
         if (isMove(error)) return onDone?.(undefined as T);
@@ -34,6 +36,6 @@ export function useAction() {
         }
       }
       onFail?.();
-    }), [start]);
+    }), [start, router]);
   return { busy, run };
 }

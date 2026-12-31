@@ -3,6 +3,7 @@ import { lookup as dnsLookup } from "node:dns";
 import http from "node:http";
 import https from "node:https";
 import type { LookupFunction } from "node:net";
+import { Parser } from "htmlparser2";
 import ipaddr from "ipaddr.js";
 import { UserError } from "./errors";
 
@@ -22,7 +23,9 @@ export function isPublicAddress(address: string): boolean {
 export function parsePublicUrl(value: string): URL {
   let url: URL;
   try {
-    url = new URL(value.trim());
+    const typed = value.trim();
+    // People often type example.com/offer without the start.
+    url = new URL(/^[a-z][a-z\d+.-]*:/i.test(typed) ? typed : `https://${typed}`);
   } catch {
     throw new UserError("Enter a full web address, such as https://example.com/offer.");
   }
@@ -106,45 +109,53 @@ export async function fetchPageText(address: string): Promise<string> {
   throw new UserError("That page redirects too many times.");
 }
 
-const ENTITIES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " ", ndash: "\u2013", mdash: "\u2014", rsquo: "\u2019", lsquo: "\u2018", ldquo: "\u201c", rdquo: "\u201d", copy: "\u00a9", reg: "\u00ae", trade: "\u2122", hellip: "\u2026" };
+const UNREAD = new Set(["script", "style", "noscript", "template", "svg", "head", "title", "iframe"]);
+const BREAKS = new Set(["br", "p", "div", "section", "article", "header", "footer", "main", "nav", "aside", "h1", "h2", "h3", "h4", "h5", "h6", "li", "ul", "ol", "table", "tr", "blockquote", "hr", "form", "dl", "dt", "dd", "figure", "figcaption"]);
+/** These style part of a word or number, such as 8<sup>.99</sup>%, so they add no space. */
+const INLINE = new Set(["b", "strong", "i", "em", "u", "sup", "sub", "small", "mark", "font"]);
 
-const VOID = new Set(["area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "track", "wbr"]);
-const HIDDEN_STYLE = /style\s*=\s*("[^"]*|'[^']*|\S*?)(?:display\s*:\s*none|visibility\s*:\s*hidden|font-size\s*:\s*0(?![.\d])|opacity\s*:\s*0(?![.\d]))/i;
-const isHidden = (attributes: string) => HIDDEN_STYLE.test(attributes) || /(?:^|\s)hidden(?=[\s=/]|$)/i.test(attributes.replace(/"[^"]*"|'[^']*'/g, ""));
+/** Far deeper than any real page. Broken pages that nest without end would take minutes to read. */
+const MAX_DEPTH = 1_000;
 
-/** Drops elements a visitor can't see, so a hidden disclosure doesn't count as shown. Reads inline styles, not style sheets. */
-function dropHidden(html: string): string {
-  let kept = "";
-  let from = 0;
-  let inside: { name: string; depth: number } | null = null;
-  for (const tag of html.matchAll(/<(\/?)([a-z][\w-]*)([^<>]*)>/gi)) {
-    const name = tag[2].toLowerCase();
-    if (inside) {
-      if (name !== inside.name || tag[3].endsWith("/")) continue;
-      inside.depth += tag[1] ? -1 : 1;
-      if (inside.depth === 0) {
-        inside = null;
-        from = tag.index + tag[0].length;
-      }
-    } else if (!tag[1] && !VOID.has(name) && isHidden(tag[3])) {
-      kept += `${html.slice(from, tag.index)} `;
-      inside = { name, depth: 1 };
-    }
-  }
-  return inside ? kept : kept + html.slice(from);
+interface Shown {
+  gone: boolean;
+  invisible: boolean;
+  tiny: boolean;
 }
 
+/** What inline styles do to an element. Children can undo "visibility" and "font-size", but not the others. */
+function shownAs(attributes: Record<string, string>, parent: Shown): Shown {
+  const style = new Map((attributes.style ?? "").toLowerCase().split(";").map((rule) => { const [name, ...value] = rule.split(":"); return [name.trim(), value.join(":").replace("!important", "").trim()] as const; }));
+  const visibility = style.get("visibility");
+  const size = style.get("font-size");
+  return {
+    gone: parent.gone || "hidden" in attributes || style.get("display") === "none" || parseFloat(style.get("opacity") ?? "1") === 0,
+    invisible: visibility ? visibility === "hidden" || visibility === "collapse" : parent.invisible,
+    tiny: size ? parseFloat(size) === 0 : parent.tiny,
+  };
+}
+
+/** The words a visitor can see. Hidden words are left out, so a hidden disclosure doesn't count as shown. Reads inline styles, not style sheets. */
 export function htmlToText(html: string): string {
-  return dropHidden(html.replace(/<!--[\s\S]*?-->/g, " ").replace(/<(script|style|noscript|template|svg|head)\b[\s\S]*?<\/\1\s*>/gi, " "))
-    .replace(/<(?:br|\/?(?:p|div|section|article|header|footer|main|nav|aside|h[1-6]|li|ul|ol|table|tr|blockquote))\b[^>]*>/gi, "\n")
-    .replace(/<[^>]+>/g, " ")
-    .replace(/&(#x?[0-9a-f]+|\w+);/gi, (whole, name: string) => {
-      if (name[0] !== "#") return ENTITIES[name.toLowerCase()] ?? whole;
-      const code = name[1]?.toLowerCase() === "x" ? parseInt(name.slice(2), 16) : parseInt(name.slice(1), 10);
-      return code > 0 && code <= 0x10ffff ? String.fromCodePoint(code) : whole;
-    })
-    .replace(/[^\S\n]+/g, " ")
-    .replace(/ ?\n ?/g, "\n")
-    .replace(/\n{3,}/g, "\n\n")
-    .trim();
+  const parts: string[] = [];
+  const open: Shown[] = [{ gone: false, invisible: false, tiny: false }];
+  const gap = (name: string) => parts.push(BREAKS.has(name) ? "\n" : INLINE.has(name) ? "" : " ");
+  const parser = new Parser({
+    onopentag(name, attributes) {
+      if (open.length > MAX_DEPTH) throw new UserError("That page is built in a way that can't be read.");
+      gap(name);
+      const shown = shownAs(attributes, open[open.length - 1]);
+      open.push(UNREAD.has(name) ? { ...shown, gone: true } : shown);
+    },
+    ontext(text) {
+      const { gone, invisible, tiny } = open[open.length - 1];
+      if (!gone && !invisible && !tiny) parts.push(text);
+    },
+    onclosetag(name) {
+      open.pop();
+      gap(name);
+    },
+  });
+  parser.end(html);
+  return parts.join("").replace(/[^\S\n]+/g, " ").replace(/ ?\n ?/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
 }

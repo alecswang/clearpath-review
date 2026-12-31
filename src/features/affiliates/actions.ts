@@ -22,9 +22,9 @@ export async function addPlacement(assetId: string, address: string): Promise<Ac
     const url = parsePublicUrl(z.string().max(2000).parse(address)).toString();
     const id = await db.transaction(async (tx) => {
       const asset = await lockAsset(tx, assetId);
-      if (!canView(user, asset)) throw new UserError("That asset doesn't exist.");
-      if (!asset.affiliateId) throw new UserError("Only affiliate assets have live pages to watch.");
-      if (asset.status !== "approved") throw new UserError("The asset has to be approved before it goes live.");
+      if (!canView(user, asset)) throw new UserError("That ad doesn't exist.");
+      if (!asset.affiliateId) throw new UserError("Only affiliate ads have live pages to watch.");
+      if (asset.status !== "approved") throw new UserError("The ad has to be approved before it goes live.");
       const [added] = await tx.insert(placements).values({ assetId, affiliateId: asset.affiliateId, url }).onConflictDoNothing().returning({ id: placements.id });
       if (!added) throw new UserError("That page is already being watched.");
       await record(tx, { actor: user, assetId, type: "placement_added", summary: `Started watching ${url}` });
@@ -62,9 +62,13 @@ export async function closeIssue(issueId: string, choice: "not_a_problem" | "bac
     await db.transaction(async (tx) => {
       const [issue] = await tx.select().from(issues).where(and(eq(issues.id, z.uuid().parse(issueId)), eq(issues.status, "open"))).for("update");
       if (!issue) throw new UserError("This issue is already closed.");
+      if (choice === "back_to_queue") {
+        // The issue stays open until a scan finds the page fixed, so the next reviewer sees what was wrong.
+        await reopenAsset(tx, await lockAsset(tx, issue.assetId), user, `Live page issue: ${why}`);
+        return;
+      }
       await tx.update(issues).set({ status: "resolved", resolution: why, resolvedById: user.id, resolvedAt: new Date() }).where(eq(issues.id, issue.id));
       await record(tx, { actor: user, assetId: issue.assetId, type: "issue_resolved", summary: `Closed a live page issue: ${why}` });
-      if (choice === "back_to_queue") await reopenAsset(tx, await lockAsset(tx, issue.assetId), user, `Live page issue: ${why}`);
     });
     refresh();
     return undefined;

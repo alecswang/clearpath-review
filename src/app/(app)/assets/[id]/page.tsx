@@ -26,7 +26,7 @@ import { requirePageUser } from "@/lib/session";
 import { AUDIENCE_LABEL, CHANNEL_LABEL, DURATION_LABEL, PRODUCT_LABEL } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
-export const metadata: Metadata = { title: "Asset" };
+export const metadata: Metadata = { title: "Ad" };
 export const maxDuration = 300;
 
 const backLink = "mb-3 inline-flex items-center gap-1 text-sm font-semibold text-accent hover:underline";
@@ -44,6 +44,7 @@ export default async function AssetPage({ params }: PageProps<"/assets/[id]">) {
   const previous = versions.find((v) => v.number === asset.currentVersion - 1);
   const underReview = asset.status === "in_review";
   const canAnswer = reviewing && underReview;
+  const closed = asset.status === "rejected" || asset.status === "withdrawn";
   const lastDecision = detail.decisions.at(-1);
   const overdue = underReview && asset.dueAt !== null && asset.dueAt < new Date();
   const now = new Date();
@@ -51,12 +52,13 @@ export default async function AssetPage({ params }: PageProps<"/assets/[id]">) {
   const unread = detail.comments.filter((c) => c.needsReview).length;
   const confirmed = findings.filter((f) => f.status === "confirmed");
   const blockers = canAnswer
-    ? approvalBlockers({ status: asset.status, submitterId: asset.submitterId, findings, repliesToRead: unread, mode: precheck.mode }, user.id)
+    ? approvalBlockers({ status: asset.status, submitterId: asset.submitterId, findings, repliesToRead: unread, mode: precheck.mode, outdated: precheck.outdated }, user.id)
     : [];
   const mayRevise = !reviewing && asset.status === "changes_requested";
   const reviewers = canAnswer ? await listReviewers() : [];
   const lastRequest = detail.decisions.findLast((d) => d.type === "request_changes" && d.versionNumber === asset.currentVersion - 1);
   const stillThere = findings.filter((f) => f.carriedOver && f.status !== "dismissed").length;
+  const wrongPages = detail.placements.filter(({ issue }) => issue?.kind === "changed").length;
   const wording = mayRevise ? await approvedWording() : [];
 
   const pages = asset.affiliateId && asset.approvedVersion && (
@@ -64,7 +66,7 @@ export default async function AssetPage({ params }: PageProps<"/assets/[id]">) {
       {detail.placements.length === 0 && <p className="mb-4 text-sm">No live pages added yet.</p>}
       <div className="divide-y divide-line">
         {detail.placements.map(({ placement, issue }) => (
-          <LivePage key={placement.id} canAct={reviewing} page={{ id: placement.id, url: placement.url, status: placement.lastStatus, scanned: placement.lastScannedAt && describeAge(placement.lastScannedAt), issue: issue && { id: issue.id, summary: issue.summary, missing: issue.missing, violations: issue.violations } }} />
+          <LivePage key={placement.id} canAct={reviewing} approved={asset.status === "approved"} page={{ id: placement.id, url: placement.url, status: placement.lastStatus, scanned: placement.lastScannedAt && describeAge(placement.lastScannedAt), issue: issue && { id: issue.id, summary: issue.summary, missing: issue.missing, violations: issue.violations } }} />
         ))}
       </div>
       {asset.status === "approved" && <div className="mt-4 border-t border-line pt-4"><WatchPage assets={[{ id: asset.id, title: asset.title }]} /></div>}
@@ -78,20 +80,20 @@ export default async function AssetPage({ params }: PageProps<"/assets/[id]">) {
       {reviewing ? (
         <BackToQueue className={backLink}><ArrowLeft className="size-4" aria-hidden /> Queue</BackToQueue>
       ) : (
-        <Link href="/assets" className={backLink}><ArrowLeft className="size-4" aria-hidden /> My assets</Link>
+        <Link href="/assets" className={backLink}><ArrowLeft className="size-4" aria-hidden /> My ads</Link>
       )}
       <header className="mb-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-            <h1 className="text-2xl font-bold tracking-tight">{asset.title}</h1>
+            <h1 className="min-w-0 text-2xl font-bold tracking-tight wrap-anywhere">{asset.title}</h1>
             <StatusBadge status={asset.status} />
             {asset.currentVersion > 1 && <Badge>Version {asset.currentVersion}</Badge>}
           </div>
           {reviewing && asset.status === "approved" && <SendBack assetId={asset.id} />}
           {!reviewing && (underReview || asset.status === "changes_requested") && <Withdraw assetId={asset.id} rev={asset.rev} />}
-          {!reviewing && asset.status === "approved" && (
+          {!reviewing && (asset.status === "approved" || closed) && (
             <div className="flex flex-wrap gap-2">
-              {!version.file && <CopyText text={version.body} />}
+              {asset.status === "approved" && !version.file && <CopyText text={version.body} />}
               <Link href={`/submit?from=${asset.id}`} className={buttonStyle()}>Start a new ad from this</Link>
             </div>
           )}
@@ -109,6 +111,7 @@ export default async function AssetPage({ params }: PageProps<"/assets/[id]">) {
           {asset.status === "approved" && asset.expiresAt && <Fact label="OK to use until"><span className={cn(daysUntil(asset.expiresAt) <= 14 && "text-medium")}>{formatDate(asset.expiresAt)}</span></Fact>}
         </dl>
         {asset.reopenedReason && <p className="mt-3 rounded-md bg-medium-soft px-4 py-2.5 text-sm"><strong>Back in the queue.</strong> {asset.reopenedReason}</p>}
+        {canAnswer && wrongPages > 0 && <p className="mt-3 rounded-md bg-high-soft px-4 py-2.5 text-sm"><strong>{wrongPages === 1 ? "A live page doesn't" : `${wrongPages} live pages don't`} match the copy you approved.</strong> See the Live pages tab before you decide.</p>}
         {version.changeNote && underReview && <p className="mt-3 rounded-md bg-accent-soft px-4 py-2.5 text-sm"><strong>What changed:</strong> {version.changeNote}</p>}
         {canAnswer && lastRequest?.note && (
           <details className="mt-3 rounded-md border border-line bg-surface px-4 py-2.5 text-sm">
@@ -149,7 +152,7 @@ export default async function AssetPage({ params }: PageProps<"/assets/[id]">) {
         listFindings={!mayRevise}
         multipleVersions={asset.currentVersion > 1}
         findingsTitle={reviewing ? "Findings" : "Marked by the reviewer"}
-        findingsEmpty={reviewing ? (underReview ? "" : "No findings on this version") : ""}
+        findingsEmpty={reviewing ? (underReview ? (precheck.mode === "code_only" && !precheck.outdated ? "The code checks found nothing" : "") : "No findings on this version") : ""}
         status={canAnswer && <PrecheckStatus assetId={asset.id} mode={precheck.mode} reason={precheck.reason} outdated={precheck.outdated} count={findings.length} canRun />}
         addFinding={canAnswer && <AddFinding assetId={asset.id} rules={detail.rules} />}
         changes={changes}

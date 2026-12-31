@@ -14,6 +14,19 @@ const ids = (text: string, context: Partial<AssetContext> = {}) => [...new Set(c
 const EXAMPLE = "Example: a $10,000 loan with a 36-month term and a 14.99% APR has 36 monthly payments of $346.60.";
 const MTG_ID = " ClearPath Financial, NMLS #1234567. Equal Housing Lender.";
 
+describe("realistic wording", () => {
+  it("catches violations tucked behind other words", () => {
+    for (const ad of ["No hidden fees: 4.99% APR.", "APR as low as 4.99% online.", "Borrow $100,000 today.", "Spread your loan over 84 months."]) expect(ids(ad), ad).toContain("ALL-RATE-SHEET");
+    for (const ad of ["No hassle guaranteed approval", "Skip the bank with no paperwork guaranteed approval"]) expect(ids(ad), ad).toContain("ALL-GUARANTEE");
+    expect(ids("Pay just $25 weekly.")).not.toEqual([]);
+    expect(ids("A card for $95 a year.", { product: "card" })).toContain("ALL-RATE-SHEET");
+  });
+  it("leaves honest wording alone", () => {
+    for (const ad of ["Take 100% control of your debt from today.", "Origination fees range from 1% to 6%.", "Apply 100% online from home.", "No one is guaranteed approval.", "Borrow $10,000 for your kitchen."]) expect(ids(ad), ad).toEqual([]);
+    expect(ids("Save $95 a year on your card.", { product: "card" })).toEqual([]);
+  });
+});
+
 describe("personal loans", () => {
   it("does not treat an APR alone as a trigger", () => {
     expect(ids("Personal loans from 8.99% APR. Check your rate today.")).toEqual([]);

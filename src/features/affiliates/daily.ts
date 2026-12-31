@@ -1,5 +1,5 @@
 import "server-only";
-import { and, eq, lte } from "drizzle-orm";
+import { and, eq, lt } from "drizzle-orm";
 import { db } from "@/db/client";
 import { assets } from "@/db/schema";
 import { notify, SYSTEM } from "@/features/audit/record";
@@ -12,7 +12,7 @@ const REMINDER_DAYS = 14;
 
 /** Runs once a day: ends old approvals, sends reminders and scans every live page. */
 export async function runDailyJob(now = new Date()) {
-  const ended = await db.select({ id: assets.id }).from(assets).where(and(eq(assets.status, "approved"), lte(assets.expiresAt, toDateString(now))));
+  const ended = await db.select({ id: assets.id }).from(assets).where(and(eq(assets.status, "approved"), lt(assets.expiresAt, toDateString(now))));
   let expired = 0;
   for (const { id } of ended) {
     try {

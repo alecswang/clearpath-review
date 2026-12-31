@@ -1,4 +1,4 @@
-import { diffWordsWithSpace } from "diff";
+import { compareText } from "./compare-text";
 import { FileView } from "./copy-view";
 
 /** Shows what changed between two versions in one flowing text. */
@@ -9,7 +9,7 @@ interface Side {
 }
 
 export function VersionCompare({ from, to }: { from: Side; to: Side }) {
-  const parts = diffWordsWithSpace(from.body, to.body);
+  const parts = compareText(from.body, to.body);
   const changed = parts.some((p) => p.added || p.removed);
   const files = from.file?.id === to.file?.id ? [] : [from, to].flatMap(({ number, file }) => (file ? [{ number, file }] : []));
   return (

@@ -12,16 +12,19 @@ import { AUDIENCE_LABEL, CHANNEL_LABEL, DURATION_LABEL, PRODUCT_LABEL, USUAL_DUR
 import { submitAsset } from "./actions";
 import { CopySource, type CopyValue } from "./copy-source";
 import { PrecheckPanel } from "./precheck-panel";
-import type { ApprovedStart } from "./queries";
+import type { EarlierAd } from "./queries";
 import { useDraftCheck } from "./use-draft-check";
-import { fieldErrors, newAsset, type NewAssetInput } from "./validation";
+import { useSavedDraft } from "./use-saved-draft";
+import { draftToCheck, fieldErrors, newAsset, type NewAssetInput } from "./validation";
 
 const EMPTY_COPY: CopyValue = { body: "", sourceUrl: null, uploadId: null, fileName: null };
 const EXAMPLE = "Subject: A simpler way to pay off your cards\n\nPersonal loans from $210 a month. Guaranteed approval in minutes!\n\nRates as low as 7.99% APR. Act now.";
 
 type Details = Record<"title" | "product" | "channel" | "audience" | "launchDate" | "duration", string>;
 
-export function SubmitForm({ start, minDate, disclosures }: { start: ApprovedStart | null; minDate: string; disclosures: { id: string; title: string; products: Product[]; useWhen: string; text: Partial<Record<Product, string>> }[] }) {
+const EMPTY_DETAILS: Details = { title: "", product: "", channel: "", audience: "general", launchDate: "", duration: "" };
+
+export function SubmitForm({ userId, start, minDate, disclosures }: { userId: string; start: EarlierAd | null; minDate: string; disclosures: { id: string; title: string; products: Product[]; useWhen: string; text: Partial<Record<Product, string>> }[] }) {
   const router = useRouter();
   const sending = useAction();
   const draftCheck = useDraftCheck();
@@ -34,6 +37,25 @@ export function SubmitForm({ start, minDate, disclosures }: { start: ApprovedSta
   const [formKey, setFormKey] = useState(0);
 
   const draft = { ...details, body: copy.body, sourceUrl: copy.sourceUrl, uploadId: copy.uploadId } as NewAssetInput;
+  const startOver = () => {
+    setDetails(EMPTY_DETAILS);
+    setChoseDuration(false);
+    setCopy(EMPTY_COPY);
+    setErrors({});
+    setFormKey((k) => k + 1);
+  };
+  const saved = useSavedDraft({
+    name: `${userId}-${start?.id ?? "new"}`,
+    draft: { details, copy, choseDuration },
+    worthSaving: Boolean(details.title.trim() || copy.body.trim() || copy.uploadId),
+    restore: (old) => {
+      setDetails(old.details);
+      setCopy(old.copy);
+      setChoseDuration(old.choseDuration);
+      setFormKey((k) => k + 1);
+    },
+    clear: startOver,
+  });
   const clearError = (field: string) => setErrors((old) => Object.fromEntries(Object.entries(old).filter(([key]) => key !== field)));
   const set = (field: keyof Details) => (event: { target: { value: string } }) => {
     const next = { ...details, [field]: event.target.value };
@@ -45,8 +67,8 @@ export function SubmitForm({ start, minDate, disclosures }: { start: ApprovedSta
     setDetails(next);
     clearError(field);
   };
-  const validate = () => {
-    const result = newAsset.safeParse(draft);
+  const validate = (schema: typeof newAsset | typeof draftToCheck) => {
+    const result = schema.safeParse(draft);
     const found = result.success ? {} : fieldErrors(result.error);
     setErrors(found);
     const first = ["title", "product", "channel", "audience", "launchDate", "duration", "body"].find((f) => found[f]);
@@ -54,7 +76,7 @@ export function SubmitForm({ start, minDate, disclosures }: { start: ApprovedSta
     return result.success;
   };
   const check = () => {
-    if (validate()) draftCheck.check(draft);
+    if (validate(draftToCheck)) draftCheck.check(draft);
   };
   const fillExample = () => {
     setDetails({ title: "January debt payoff email", product: "loan", channel: "email", audience: "general", launchDate: toDateString(addDays(new Date(), 10)), duration: "once" });
@@ -64,6 +86,7 @@ export function SubmitForm({ start, minDate, disclosures }: { start: ApprovedSta
   };
   const submit = () =>
     sending.run(() => submitAsset(draft), ({ id }) => {
+      saved.forget();
       toast.success("Sent for review.");
       router.push(`/assets/${id}`);
     });
@@ -78,7 +101,7 @@ export function SubmitForm({ start, minDate, disclosures }: { start: ApprovedSta
   return (
     <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
       <Card className="p-5 sm:p-6">
-        <form noValidate onSubmit={(e) => { e.preventDefault(); if (validate()) submit(); }}>
+        <form noValidate onSubmit={(e) => { e.preventDefault(); if (validate(newAsset)) submit(); }}>
           <div className="grid gap-4 sm:grid-cols-2">
             <Field id="title" label="Name" error={errors.title}>
               <Input id="title" value={details.title} onChange={set("title")} placeholder="Spring card email" {...invalid("title", errors.title)} />
@@ -117,7 +140,7 @@ export function SubmitForm({ start, minDate, disclosures }: { start: ApprovedSta
             <Button look={draftCheck.result && !stale ? "secondary" : "primary"} busy={draftCheck.busy} onClick={check} data-tour="check">{draftCheck.result ? "Check again" : "Check it now"}</Button>
             <Button type="submit" look={draftCheck.result && !stale ? "primary" : "secondary"} busy={sending.busy} disabled={draftCheck.busy} data-tour="submit">Submit for review</Button>
             {!copy.body && !details.title && <Button look="quiet" className="max-sm:px-0" onClick={fillExample} data-tour="example">Fill in an example</Button>}
-            {highLeft > 0 && <p className="text-sm text-high">{highLeft === 1 ? "1 high-severity finding is" : `${highLeft} high-severity findings are`} left. The reviewer will likely send it back.</p>}
+            {highLeft > 0 && <p className="text-sm text-high">{highLeft === 1 ? "1 high-severity finding" : `${highLeft} high-severity findings`} to fix. The reviewer will likely send it back.</p>}
           </div>
         </form>
       </Card>

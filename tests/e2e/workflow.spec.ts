@@ -4,14 +4,14 @@ import { as, fillWhenReady, precheckDone, submitAd } from "./helpers";
 test("filters survive opening an ad, search reads the ad's words, and the next ad follows the list", async ({ browser }) => {
   const luis = await as(browser, "Luis Romero");
   await luis.goto("/queue");
-  await luis.getByLabel("Search assets").fill("juggling credit card bills");
+  await luis.getByLabel("Search ads").fill("juggling credit card bills");
   await expect(luis.locator("[data-tour-row]")).toHaveCount(1);
   await luis.getByRole("link", { name: "Debt consolidation email" }).click();
   await expect(luis.getByRole("heading", { name: "Debt consolidation email" })).toBeVisible();
   await luis.locator("main").getByRole("link", { name: "Queue", exact: true }).click();
-  await expect(luis.getByLabel("Search assets")).toHaveValue("juggling credit card bills");
+  await expect(luis.getByLabel("Search ads")).toHaveValue("juggling credit card bills");
 
-  await luis.getByLabel("Search assets").fill("");
+  await luis.getByLabel("Search ads").fill("");
   await luis.getByLabel("Product", { exact: true }).selectOption("card");
   const cards = await luis.locator("[data-tour-row]").evaluateAll((rows) => rows.map((r) => r.getAttribute("data-tour-row")));
   await luis.locator("[data-tour-row] a").first().click();
@@ -118,4 +118,47 @@ test("the lead can add a rule, and the next check uses it", async ({ browser }) 
   await expect(priya.getByRole("heading", { name: "Calls a loan free money" })).toBeVisible();
   await priya.goto("/dashboard");
   await expect(priya.getByRole("heading", { name: "Sent back most often, last 8 weeks" })).toBeVisible();
+});
+
+test("unsent work comes back after leaving the page, and can be thrown away", async ({ browser }) => {
+  const maya = await as(browser, "Maya Chen");
+  await maya.goto("/submit");
+  await fillWhenReady(maya, "Borrow for the things that matter to you.");
+  await maya.getByRole("link", { name: "My ads" }).click();
+  await expect(maya.getByRole("heading", { name: "My ads" })).toBeVisible();
+  await maya.goto("/submit");
+  await expect(maya.getByLabel("Ad text", { exact: true })).toHaveValue("Borrow for the things that matter to you.");
+  await maya.getByRole("button", { name: "Start over" }).click();
+  await expect(maya.getByLabel("Ad text", { exact: true })).toHaveValue("");
+  await submitAd(maya, "Plain email", "See your options in a few minutes.");
+  await maya.goto("/submit");
+  await expect(maya.getByLabel("Ad text", { exact: true })).toHaveValue("");
+});
+
+test("two reviewers can't overwrite each other's answer to a finding", async ({ browser }) => {
+  const dana = await as(browser, "Dana Brooks");
+  const luis = await as(browser, "Luis Romero");
+  await dana.goto("/assets/CP-1006");
+  await luis.goto("/assets/CP-1006");
+  await precheckDone(dana);
+  await dana.locator("[data-finding-card]").first().getByRole("button", { name: "Confirm" }).click();
+  await expect(dana.locator("[data-status=confirmed]")).toHaveCount(1);
+  const card = luis.locator("[data-finding-card]").first();
+  await card.getByRole("button", { name: "Dismiss" }).click();
+  await card.getByLabel("Why isn't this a problem?").fill("Fine in context");
+  await card.getByRole("button", { name: "Dismiss" }).click();
+  await expect(luis.getByText("Another reviewer just answered this finding.", { exact: false })).toBeVisible();
+  await expect(luis.locator("[data-status=confirmed]")).toHaveCount(1);
+});
+
+test("a message survives closing the dialog by accident", async ({ browser }) => {
+  const dana = await as(browser, "Dana Brooks");
+  await dana.goto("/assets/CP-1009");
+  await precheckDone(dana);
+  await dana.getByRole("button", { name: "Request changes" }).click();
+  await dana.getByLabel("Message to the submitter").fill("Please use the new banner.");
+  await dana.keyboard.press("Escape");
+  await expect(dana.getByRole("button", { name: "Request changes" })).toBeFocused();
+  await dana.getByRole("button", { name: "Request changes" }).click();
+  await expect(dana.getByLabel("Message to the submitter")).toHaveValue("Please use the new banner.");
 });

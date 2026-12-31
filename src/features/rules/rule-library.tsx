@@ -81,7 +81,7 @@ function EditRule({ rule, onClose }: { rule: Rule; onClose: () => void }) {
   const save = () =>
     run(
       () => saveRule({ id: rule.id, severity, enabled, phrases: rule.params.phrases ? phrases.split("\n").map((p) => p.trim()).filter(Boolean) : undefined }),
-      () => { toast.success("Saved. Assets in the queue are marked so you can check them again."); onClose(); },
+      () => { toast.success("Saved. Ads in the queue are marked so you can check them again."); onClose(); },
     );
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()} title={rule.title} description={rule.description}>
@@ -115,7 +115,7 @@ function AddRule({ onClose }: { onClose: () => void }) {
         products: product ? [product] : (Object.keys(PRODUCT_LABEL) as Product[]),
         severity: text("severity") as Severity,
       }),
-      () => { toast.success("Rule added. Assets in the queue are marked so you can check them again."); onClose(); },
+      () => { toast.success("Rule added. Ads in the queue are marked so you can check them again."); onClose(); },
     );
   };
   return (

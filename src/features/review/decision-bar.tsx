@@ -35,21 +35,19 @@ export function DecisionBar({ assetId, rev, version, body, isFile, blockers, ope
   const router = useRouter();
   const { busy, run } = useAction();
   const [open, setOpen] = useState<Open>(null);
-  const [note, setNote] = useState("");
+  // Each dialog keeps what was typed, so closing one by accident loses nothing.
+  const [notes, setNotes] = useState({ approve: "", changes: feedback, edit: "", reject: "" });
+  const note = open ? notes[open] : "";
+  const setNote = (value: string) => open && setNotes({ ...notes, [open]: value });
   const [copy, setCopy] = useState(body);
   const [duration, setDuration] = useState(startingDuration);
   const [expiresAt, setExpiresAt] = useState(defaultExpiry);
   const use = duration === "once" ? { duration } : { duration, expiresAt };
 
-  const show = (next: Open) => {
-    setNote(next === "changes" ? feedback : "");
-    if (next === "edit") setCopy(body);
-    setOpen(next);
-  };
   const finish = (work: () => Promise<ActionResult<{ nextId: string | null }>>, done: string) =>
     run(work, ({ nextId }) => {
       setOpen(null);
-      toast.success(nextId ? `${done} Here's the next asset.` : `${done} The queue is empty.`);
+      toast.success(nextId ? `${done} Here's the next ad.` : `${done} The queue is empty.`);
       router.push(nextId ? `/assets/${nextId}` : "/queue");
     });
   const close = (next: boolean) => !next && setOpen(null);
@@ -83,10 +81,10 @@ export function DecisionBar({ assetId, rev, version, body, isFile, blockers, ope
             )}
           </div>
           <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto">
-            <Button look="quiet" disabled={ownWork} onClick={() => show("reject")} className="text-high hover:bg-high-soft">Reject</Button>
-            {!isFile && <Button disabled={ownWork} onClick={() => show("edit")}>Edit and approve</Button>}
-            <Button look={mainIsChanges ? "primary" : "secondary"} disabled={ownWork} onClick={() => show("changes")} data-tour="request-changes">Request changes</Button>
-            <Button look={mainIsChanges ? "secondary" : "primary"} disabled={blocked} onClick={() => show("approve")} className={isFile ? "max-sm:col-span-2" : undefined}>Approve</Button>
+            <Button look="quiet" disabled={ownWork} onClick={() => setOpen("reject")} className="text-high hover:bg-high-soft">Reject</Button>
+            {!isFile && <Button disabled={ownWork} onClick={() => setOpen("edit")}>Edit and approve</Button>}
+            <Button look={mainIsChanges ? "primary" : "secondary"} disabled={ownWork} onClick={() => setOpen("changes")} data-tour="request-changes">Request changes</Button>
+            <Button look={mainIsChanges ? "secondary" : "primary"} disabled={blocked} onClick={() => setOpen("approve")} className={isFile ? "max-sm:col-span-2" : undefined}>Approve</Button>
           </div>
         </div>
       </div>
@@ -106,7 +104,7 @@ export function DecisionBar({ assetId, rev, version, body, isFile, blockers, ope
         </form>
       </Dialog>
 
-      <Dialog open={open === "reject"} onOpenChange={close} title="Reject this asset" description="The submitter has to start over.">
+      <Dialog open={open === "reject"} onOpenChange={close} title="Reject this ad" description="The submitter has to start over.">
         <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); finish(() => decideAsset({ type: "reject", assetId, rev, note }, queuePlace.after(assetId)), "Rejected."); }}>
           <Field id="reject-note" label="Reason"><Textarea id="reject-note" rows={4} value={note} onChange={(e) => setNote(e.target.value)} required minLength={5} /></Field>
           <div className="flex justify-end gap-2"><Button onClick={() => setOpen(null)}>Cancel</Button><Button type="submit" look="danger" busy={busy}>Reject</Button></div>

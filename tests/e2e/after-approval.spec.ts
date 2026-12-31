@@ -60,3 +60,33 @@ test("the daily job needs its secret", async ({ request }) => {
   const response = await request.get("/api/cron/daily", { headers: { authorization: "Bearer test-secret" } });
   expect(await response.json()).toMatchObject({ expired: 0, scans: { unreachable: 0 } });
 });
+
+test("an ad sent back for its live page keeps the problem in view", async ({ browser }) => {
+  const dana = await as(browser, "Dana Brooks");
+  await dana.goto("/affiliates");
+  await dana.getByRole("button", { name: "Send ad back to queue" }).first().click();
+  await dana.getByLabel("Reason").fill("The live page says something else.");
+  await dana.getByRole("dialog").getByRole("button", { name: "Send back" }).click();
+  await expect(dana.getByText("Saved.")).toBeVisible();
+  await dana.goto("/assets/CP-1015");
+  await expect(dana.getByText("A live page doesn't match the copy you approved.")).toBeVisible();
+  await dana.getByRole("button", { name: "Live pages" }).click();
+  await expect(dana.getByText("Approved sentences that are missing")).toBeVisible();
+  await expect(dana.getByRole("button", { name: "Send ad back to queue" })).toBeHidden();
+});
+
+test("an ad can't be approved on a pre-check from before a rate change", async ({ browser }) => {
+  const priya = await as(browser, "Priya Shah");
+  await priya.goto("/rules?tab=rates");
+  const loan = priya.locator("[data-tour=rates-loan]");
+  await loan.getByLabel("Lowest APR").fill("10.25");
+  await loan.getByRole("button", { name: "Preview the change" }).click();
+  await priya.getByRole("dialog").getByRole("button", { name: /^Save/ }).click();
+  await expect(priya.getByRole("dialog")).toBeHidden();
+  const dana = await as(browser, "Dana Brooks");
+  await dana.goto("/assets/CP-1009");
+  await expect(dana.getByText("The rules or rates changed since the pre-check. Run it again.")).toBeVisible();
+  await expect(dana.getByRole("button", { name: "Approve", exact: true })).toBeDisabled();
+  await dana.getByRole("button", { name: "Run again" }).click();
+  await expect(dana.getByText("The rules or rates changed since the pre-check.", { exact: false })).toBeHidden();
+});

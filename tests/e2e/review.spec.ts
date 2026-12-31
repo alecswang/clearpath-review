@@ -21,7 +21,7 @@ test("an ad goes from draft to approval over two versions", async ({ browser }) 
   await dana.getByRole("button", { name: "Request changes" }).click();
   await expect(dana.getByLabel("Message to the submitter")).toHaveValue(/Guaranteed approval/);
   await dana.getByRole("button", { name: "Send", exact: true }).click();
-  await expect(dana.getByText("Changes requested. Here's the next asset.")).toBeVisible();
+  await expect(dana.getByText("Changes requested. Here's the next ad.")).toBeVisible();
 
   await maya.goto(path);
   await expect(maya.getByText("Dana Brooks wrote:")).toBeVisible();
@@ -37,7 +37,7 @@ test("an ad goes from draft to approval over two versions", async ({ browser }) 
   await expect(dana.locator("del").filter({ hasText: "Guaranteed" })).toBeVisible();
   await dana.getByRole("button", { name: "Approve", exact: true }).click();
   await dana.getByRole("dialog").getByRole("button", { name: "Approve" }).click();
-  await expect(dana.getByText("Approved. Here's the next asset.")).toBeVisible();
+  await expect(dana.getByText("Approved. Here's the next ad.")).toBeVisible();
 
   await dana.goto(path);
   await dana.getByRole("button", { name: "History" }).click();
@@ -74,7 +74,7 @@ test("the second of two reviewers to decide is stopped", async ({ browser }) => 
   await dana.getByRole("dialog").getByRole("button", { name: "Approve" }).click();
   await expect(dana.getByText("Approved.", { exact: false }).first()).toBeVisible();
   await luis.getByRole("dialog").getByRole("button", { name: "Approve" }).click();
-  await expect(luis.getByText("Someone changed this asset while you had it open.")).toBeVisible();
+  await expect(luis.getByText("Someone changed this ad while you had it open.")).toBeVisible();
 });
 
 test("submitters and other affiliates see only what they should", async ({ browser, request }) => {
@@ -125,7 +125,7 @@ test("a reviewer can filter to clean ads and approve them together, but not ads 
   await expect(dana.getByLabel("Select Debt consolidation email")).toBeHidden();
   if (!process.env.E2E_BASE_URL) {
     // Claude is off in this database, so no ad counts as clean until its check is current and says Claude read it.
-    await expect(dana.getByText("No assets match")).toBeVisible();
+    await expect(dana.getByText("No ads match")).toBeVisible();
     const sql = postgres(TEST_DATABASE);
     await sql`update prechecks set mode = 'full', rulebook_version = (select rulebook_version from settings), rate_sheet_version = (select rate_sheet_version from settings) where version_id in (select v.id from versions v join assets a on a.id = v.asset_id where a.title in ('Paperless statements post', 'Autopay setup email'))`;
     await sql.end();
@@ -135,7 +135,7 @@ test("a reviewer can filter to clean ads and approve them together, but not ads 
   await dana.getByLabel("Select Paperless statements post").check();
   await dana.getByLabel("Select Autopay setup email").check();
   await approve.click();
-  await expect(dana.getByText("Approved 2 assets")).toBeVisible();
+  await expect(dana.getByText("Approved 2 ads")).toBeVisible();
   await expect(dana.getByLabel("Select Autopay setup email")).toBeHidden();
 });
 

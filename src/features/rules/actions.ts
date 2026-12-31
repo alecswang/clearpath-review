@@ -70,7 +70,7 @@ export async function saveRates(input: z.infer<typeof rateChange>): Promise<Acti
       await record(tx, {
         actor: user,
         type: "rates_changed",
-        summary: `Changed the ${PRODUCT_LABEL[product].toLowerCase()} rate sheet. ${plural(affected.length, "approved asset")} sent back to the queue`,
+        summary: `Changed the ${PRODUCT_LABEL[product].toLowerCase()} rate sheet. ${plural(affected.length, "approved ad")} sent back to the queue`,
         data: { product, before: current.terms, after: terms },
       });
       for (const { asset } of affected) await reopenAsset(tx, asset, user, "The rate sheet changed, so the advertised terms are out of date.");

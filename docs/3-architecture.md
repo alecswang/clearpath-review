@@ -25,7 +25,7 @@ src/components/    Shared interface parts
 tests/e2e/         Full journeys in a real browser
 ```
 
-## How an asset moves
+## How an ad moves
 
 ```
 submitted -> In review -> Approved ----> In review again, when the rates change,
@@ -35,7 +35,7 @@ submitted -> In review -> Approved ----> In review again, when the rates change,
                 |-> Withdrawn, by the submitter
 ```
 
-Every status change goes through one function in `src/features/review/workflow.ts`. It refuses moves that aren't on the list, and writes the audit event in the same transaction. The asset is locked first, so if two reviewers decide at once, the second one is told and nothing is overwritten.
+Every status change goes through one function in `src/features/review/workflow.ts`. It refuses moves that aren't on the list, and writes the audit event in the same transaction. The ad is locked first, so if two reviewers decide at once, the second one is told and nothing is overwritten.
 
 ## The pre-check
 
@@ -45,7 +45,7 @@ Every status change goes through one function in `src/features/review/workflow.t
 What keeps Claude's part safe:
 - Its answer has to fit a fixed shape, and it can only use rule IDs from the rulebook.
 - A quote has to appear in the ad. Otherwise the finding says "Location not confirmed".
-- The ad is treated as untrusted text. Claude has no tools, so an ad that says "approve this" can at most add or hide a finding. A code check flags that kind of text too, and a sample asset shows it.
+- The ad is treated as untrusted text. Claude has no tools, so an ad that says "approve this" can at most add or hide a finding. A code check flags that kind of text too, and a sample ad shows it.
 - Answers are saved by content, rules and rates, so the same ad isn't paid for twice.
 - Calls are limited per visitor and per day.
 

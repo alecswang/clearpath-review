@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { approvalBlockers, canMove, isFastLane, isFinished, stillBlocksAfterEdit, type ReviewState } from "./rules-of-review";
 
-const clean: ReviewState = { status: "in_review", submitterId: "maya", findings: [], repliesToRead: 0, mode: "full" };
+const clean: ReviewState = { status: "in_review", submitterId: "maya", findings: [], repliesToRead: 0, mode: "full", outdated: false };
 const fast = { ...clean, riskScore: 0, outdated: false, reopened: false };
 
 describe("asset moves", () => {
@@ -17,6 +17,7 @@ describe("asset moves", () => {
 
 describe("approvalBlockers", () => {
   it("lets a clean asset through", () => expect(approvalBlockers(clean, "dana")).toEqual([]));
+  it("asks for a new pre-check after the rules or rates change", () => expect(approvalBlockers({ ...clean, outdated: true }, "dana")).toHaveLength(1));
   it("stops people deciding on their own work", () => expect(approvalBlockers(clean, "maya")).toHaveLength(1));
   it("waits for high-severity findings, replies and the pre-check", () => {
     const state: ReviewState = {

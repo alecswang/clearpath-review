@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { PageHeader } from "@/components/ui/layout";
 import { ImportCsv } from "@/features/intake/import-csv";
-import { approvedStart } from "@/features/intake/queries";
+import { earlierAd } from "@/features/intake/queries";
 import { SubmitForm } from "@/features/intake/submit-form";
 import { approvedWording } from "@/features/rules/queries";
 import { addDays, toDateString, today } from "@/lib/dates";
@@ -13,11 +13,11 @@ export const maxDuration = 300;
 export default async function SubmitPage({ searchParams }: PageProps<"/submit">) {
   const user = await requirePageUser(["marketer", "affiliate"]);
   const { from } = await searchParams;
-  const [wording, start] = await Promise.all([approvedWording(), typeof from === "string" ? approvedStart(from, user) : null]);
+  const [wording, start] = await Promise.all([approvedWording(), typeof from === "string" ? earlierAd(from, user) : null]);
   return (
     <>
       <PageHeader title="Submit an ad" action={<ImportCsv templateDate={toDateString(addDays(new Date(), 30))} />} />
-      <SubmitForm key={start?.title} start={start} minDate={today()} disclosures={wording} />
+      <SubmitForm key={start?.id} userId={user.id} start={start} minDate={today()} disclosures={wording} />
     </>
   );
 }

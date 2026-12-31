@@ -44,8 +44,8 @@ export function Comments({ assetId, comments, reviewing }: { assetId: string; co
           ))}
         </ul>
       )}
-      <form className="p-4" onSubmit={(e) => { e.preventDefault(); run(() => addComment({ assetId, body, internal }), () => setBody("")); }}>
-        <Textarea aria-label="Comment" rows={2} placeholder={internal ? "Only reviewers will see this" : reviewing ? "Write to the submitter" : "Write to the reviewer"} value={body} onChange={(e) => setBody(e.target.value)} />
+      <form className="p-4" onSubmit={(e) => { e.preventDefault(); run(() => addComment({ assetId, body, internal }), () => { setBody(""); setInternal(false); }); }}>
+        <Textarea aria-label="Comment" rows={2} maxLength={4000} placeholder={internal ? "Only reviewers will see this" : reviewing ? "Write to the submitter" : "Write to the reviewer"} value={body} onChange={(e) => setBody(e.target.value)} />
         <div className="mt-2 flex items-center justify-between gap-2">
           {reviewing ? <label className="flex cursor-pointer items-center gap-2 text-sm"><input type="checkbox" className="size-4 accent-accent" checked={internal} onChange={(e) => setInternal(e.target.checked)} /> Internal note</label> : <span />}
           <Button type="submit" size="small" busy={busy} disabled={!body.trim()}>{internal ? "Save note" : "Comment"}</Button>

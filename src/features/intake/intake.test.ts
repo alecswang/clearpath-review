@@ -16,6 +16,12 @@ describe("newAsset", () => {
 });
 
 describe("parseTracker", () => {
+  it("never shortens an ad that has commas or quotation marks out of place", () => {
+    const { rows } = parseTracker(`${header}\nRates,loan,email,general,${soon},Loans from 8.99% APR, guaranteed approval for all.`);
+    expect(rows[0].asset).toBeNull();
+    expect(rows[0].problems[0]).toContain("quotation marks");
+    expect(parseTracker(`${header}\nA one,loan,email,general,${soon},"Check your rate.\nB two,loan,email,general,${soon},Check your rate.`).error).toContain("Row 2");
+  });
   it("reads labels, Excel dates and quoted commas", () => {
     const [y, m, d] = soon.split("-");
     const { rows } = parseTracker(`${header}\nSpring card,Credit card,Landing page,General public,${Number(m)}/${Number(d)}/${y},"Earn cash back, every day."`);

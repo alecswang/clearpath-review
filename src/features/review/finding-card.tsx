@@ -35,7 +35,7 @@ export function FindingCard({ finding, number, active, canAnswer, showChange, on
   }, [active]);
 
   const answer = (to: "confirmed" | "dismissed" | "open", extra: { reason?: string; suggestion?: string } = {}) =>
-    run(() => answerFinding({ findingId: finding.id, to, ...extra }), () => {
+    run(() => answerFinding({ findingId: finding.id, from: finding.status, to, ...extra }), () => {
       setMode("view");
       setReason("");
       if (byKey.current) onNext();
@@ -56,6 +56,12 @@ export function FindingCard({ finding, number, active, canAnswer, showChange, on
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   });
+  const cancel = () => {
+    setFix(finding.suggestion ?? "");
+    setMode("view");
+    byKey.current = false;
+  };
+  const onEscape = (event: { key: string }) => event.key === "Escape" && cancel();
   const settled = finding.status === "dismissed";
 
   return (
@@ -84,18 +90,18 @@ export function FindingCard({ finding, number, active, canAnswer, showChange, on
             )}
 
             {mode === "edit" && (
-              <form className="mt-2" onSubmit={(e) => { e.preventDefault(); answer("confirmed", { suggestion: fix }); }}>
+              <form className="mt-2" onKeyDown={onEscape} onSubmit={(e) => { e.preventDefault(); answer("confirmed", { suggestion: fix }); }}>
                 <label htmlFor={`fix-${finding.id}`} className="text-sm font-semibold">Suggested fix</label>
                 <Textarea id={`fix-${finding.id}`} rows={3} value={fix} onChange={(e) => setFix(e.target.value)} className="mt-1" autoFocus />
                 <div className="mt-2 flex gap-2">
-                  <Button type="submit" size="small" look="primary" busy={busy}>Confirm with this fix</Button>
-                  <Button size="small" look="quiet" onClick={() => { setFix(finding.suggestion ?? ""); setMode("view"); }}>Cancel</Button>
+                  <Button type="submit" size="small" look="primary" busy={busy} disabled={!fix.trim()}>Confirm with this fix</Button>
+                  <Button size="small" look="quiet" onClick={cancel}>Cancel</Button>
                 </div>
               </form>
             )}
 
             {mode === "dismiss" && (
-              <form className="mt-3" onSubmit={(e) => { e.preventDefault(); answer("dismissed", { reason }); }}>
+              <form className="mt-3" onKeyDown={onEscape} onSubmit={(e) => { e.preventDefault(); answer("dismissed", { reason }); }}>
                 <label htmlFor={`why-${finding.id}`} className="text-sm font-semibold">Why isn&apos;t this a problem?</label>
                 <Input id={`why-${finding.id}`} value={reason} onChange={(e) => setReason(e.target.value)} className="mt-1" autoFocus required maxLength={1000} />
                 <div className="mt-2 flex flex-wrap gap-1.5">
@@ -105,7 +111,7 @@ export function FindingCard({ finding, number, active, canAnswer, showChange, on
                 </div>
                 <div className="mt-3 flex gap-2">
                   <Button type="submit" size="small" look="primary" busy={busy} disabled={!reason.trim()}>Dismiss</Button>
-                  <Button size="small" look="quiet" onClick={() => setMode("view")}>Cancel</Button>
+                  <Button size="small" look="quiet" onClick={cancel}>Cancel</Button>
                 </div>
               </form>
             )}

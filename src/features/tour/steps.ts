@@ -1,3 +1,5 @@
+import { SECOND_VERSION } from "./second-version";
+
 export interface Step {
   part: number;
   title: string;
@@ -76,7 +78,7 @@ export const STEPS: Step[] = [
     todo: "Click \"Send\".", light: () => [DIALOG], press: () => tour("send"), done: (id) => assetOnScreen() !== id,
   },
   { part: 1, back: 5, title: "Maya gets your message", text: "The next version comes back to you. Here's an ad that already did.", next: "Open a version 2" },
-  { part: 1, open: { as: "dana", href: "/assets/CP-1005" }, title: "Check only what changed", text: "Each problem is marked as new, still there or fixed, so you don't start over.", light: () => [tour("findings")], next: "Next" },
+  { part: 1, open: { as: "dana", href: SECOND_VERSION }, title: "Check only what changed", text: "Each problem is marked as new, still there or fixed, so you don't start over.", light: () => [tour("findings")], next: "Next" },
 
   {
     part: 2, open: { as: "dana", href: "/affiliates" }, title: "Catch changes after approval", text: "Affiliates are outside websites paid to bring in customers. This is one of their live pages, compared with the ad you approved.",

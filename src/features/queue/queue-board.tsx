@@ -90,13 +90,13 @@ export function QueueBoard({ waiting, decided, defaultExpiry }: { waiting: Queue
   const approve = () =>
     run(() => approveFastLane({ items: selected.map(({ id, rev }) => ({ id, rev })), expiresAt: defaultExpiry }), ({ approved, skipped }) => {
       setPicked(new Set());
-      if (approved) toast.success(`Approved ${plural(approved, "asset")}`);
+      if (approved) toast.success(`Approved ${plural(approved, "ad")}`);
       if (skipped.length) toast.warning(`Skipped ${skipped.join(" ")}`, { duration: 9000 });
     });
   const recheck = () =>
     run(() => rerunPrechecks(selected.slice(0, 20).map((r) => r.id)), ({ count }) => {
       setPicked(new Set());
-      toast.success(`Checking ${plural(count, "asset")}`);
+      toast.success(`Checking ${plural(count, "ad")}`);
     });
 
   const tabs: { id: Tab; label: string; count: number }[] = [
@@ -118,7 +118,7 @@ export function QueueBoard({ waiting, decided, defaultExpiry }: { waiting: Queue
         <div className="flex w-full flex-wrap gap-2 px-2 pt-1 pb-3 md:w-auto md:px-0 md:py-2">
           <div className="relative w-full md:w-52">
             <Search aria-hidden className="absolute top-3 left-2.5 size-4 text-muted" />
-            <Input aria-label="Search assets" placeholder="Search" value={search} onChange={(e) => setSearch(e.target.value)} className="pl-8" />
+            <Input aria-label="Search ads" placeholder="Search" value={search} onChange={(e) => setSearch(e.target.value)} className="pl-8" />
           </div>
           {canPick && (
             <Select aria-label="Findings" value={clean ? "none" : ""} onChange={(e) => setClean(e.target.value === "none")} className="w-auto flex-1">
@@ -143,15 +143,16 @@ export function QueueBoard({ waiting, decided, defaultExpiry }: { waiting: Queue
       {selected.length > 0 && (
         <div className="sticky top-14 z-10 flex flex-wrap items-center gap-3 border-b border-line bg-accent-soft px-4 py-2.5 text-sm">
           <span className="font-semibold">{selected.length} selected</span>
-          {canApprove && <Button look="primary" size="small" busy={busy} onClick={approve}>Approve {plural(selected.length, "asset")}</Button>}
+          {canApprove && <Button look="primary" size="small" busy={busy} onClick={approve}>Approve {plural(selected.length, "ad")}</Button>}
           <Button size="small" busy={busy} onClick={recheck}><RotateCcw className="size-3.5" aria-hidden /> Run pre-check</Button>
           <Button look="quiet" size="small" onClick={() => setPicked(new Set())}>Clear</Button>
+          {!canApprove && <span className="text-muted">You can approve ads together once they&apos;re fully checked with no problems found.</span>}
         </div>
       )}
 
       {rows.length === 0 ? (
         filtered ? (
-          <EmptyState title="No assets match"><Button look="quiet" size="small" onClick={() => { setSearch(""); setProduct(""); setOwner(""); setClean(false); }}>Clear the filters</Button></EmptyState>
+          <EmptyState title="No ads match"><Button look="quiet" size="small" onClick={() => { setSearch(""); setProduct(""); setOwner(""); setClean(false); }}>Clear the filters</Button></EmptyState>
         ) : (
           <EmptyState title={tab === "review" ? "The queue is empty" : "No decisions yet"}>{tab === "review" && "New submissions show up here."}</EmptyState>
         )
@@ -170,7 +171,7 @@ export function QueueBoard({ waiting, decided, defaultExpiry }: { waiting: Queue
               )}
               <div className={cn("grid min-w-0 flex-1 grid-cols-[1fr_auto] items-center gap-x-2 md:gap-x-4 gap-y-1.5 py-3 pr-4 md:grid-cols-[minmax(0,1fr)_7rem_12rem_9rem_8rem]", !canPick && "pl-4")}>
                 <div className="min-w-0">
-                  <Link href={`/assets/${row.id}`} className="font-semibold hover:text-accent hover:underline" onMouseEnter={() => router.prefetch(`/assets/${row.id}`)}>{row.title}</Link>
+                  <Link href={`/assets/${row.id}`} className="font-semibold wrap-anywhere hover:text-accent hover:underline" onMouseEnter={() => router.prefetch(`/assets/${row.id}`)}>{row.title}</Link>
                   {row.version > 1 && " "}
                   {row.version > 1 && <Badge>Version {row.version}</Badge>}
                   <p className="text-[0.8125rem] text-muted">{row.id} ·{" "}{row.productLabel}&nbsp;· {row.channelLabel}&nbsp;· {row.affiliate ? `${row.submitter}, ${row.affiliate}` : row.submitter}</p>
@@ -206,7 +207,7 @@ function Progress({ row }: { row: QueueRow }) {
             {row.high + row.otherFindings === 0 && "No findings"}
           </span>
           {row.mode === "code_only" && <span className="flex items-center gap-1 text-medium"><CircleAlert className="size-3.5" aria-hidden /> Code checks only</span>}
-          {row.mode === "full" && row.outdated && <span className="text-medium">Rules changed since</span>}
+          {row.outdated && <span className="text-medium">Rules changed, check again</span>}
         </>
       )}
       {row.replies > 0 && <span className="flex items-center gap-1 text-accent"><MessageSquare className="size-3.5" aria-hidden /> {plural(row.replies, "reply", "replies")}</span>}

@@ -20,7 +20,7 @@ export function ImportCsv({ templateDate }: { templateDate: string }) {
 
   const read = async (file: File | undefined) => {
     if (!file) return;
-    const parsed = file.size > 1_500_000 ? { rows: [], error: "That file is too large. Keep it under 1.5 MB." } : parseTracker(await file.text());
+    const parsed = /\.xlsx?$/i.test(file.name) ? { rows: [], error: "That's an Excel workbook. In Excel, choose Save As, pick CSV, then choose that file here." } : file.size > 1_500_000 ? { rows: [], error: "That file is too large. Keep it under 1.5 MB." } : parseTracker(await file.text());
     setRows(parsed.rows);
     setError(parsed.error);
   };
@@ -30,7 +30,7 @@ export function ImportCsv({ templateDate }: { templateDate: string }) {
     <>
       <Button onClick={() => { setRows([]); setError(null); setOpen(true); }}><FileSpreadsheet className="size-4" aria-hidden /> Import from Excel</Button>
       <Dialog open={open} onOpenChange={setOpen} wide title="Import from Excel" description="Save your tracker as a CSV file, then choose it here.">
-        <input ref={picker} type="file" accept=".csv,text/csv" className="sr-only" tabIndex={-1} aria-hidden onChange={(e) => { void read(e.target.files?.[0]); e.target.value = ""; }} />
+        <input ref={picker} type="file" accept=".csv,text/csv,.xlsx,.xls" className="sr-only" tabIndex={-1} aria-hidden onChange={(e) => { void read(e.target.files?.[0]); e.target.value = ""; }} />
         <div className="flex flex-wrap items-center gap-3">
           <Button onClick={() => picker.current?.click()}>{rows.length ? "Choose another file" : "Choose a CSV file"}</Button>
           <a href={template} download="clearpath-tracker-template.csv" className="text-sm font-semibold text-accent hover:underline">Download the template</a>
@@ -48,7 +48,7 @@ export function ImportCsv({ templateDate }: { templateDate: string }) {
             </ul>
             <div className="mt-4 flex flex-wrap items-center justify-end gap-3">
               {good.length < rows.length && <p className="text-sm text-muted">{plural(rows.length - good.length, "row")} with problems won&apos;t be imported.</p>}
-              <Button look="primary" busy={busy} disabled={good.length === 0} onClick={() => run(() => importAssets(good), ({ count }) => { setOpen(false); toast.success(`Imported ${plural(count, "asset")}. Reviewers can now run the pre-check on them.`); })}>Import {plural(good.length, "asset")}</Button>
+              <Button look="primary" busy={busy} disabled={good.length === 0} onClick={() => run(() => importAssets(good), ({ count }) => { setOpen(false); toast.success(`Imported ${plural(count, "ad")}. They're in the review queue.`); })}>Import {plural(good.length, "ad")}</Button>
             </div>
           </>
         )}

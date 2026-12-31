@@ -23,7 +23,7 @@ Everything in the app is sample data. The lead can reset it from the Dashboard.
 |---|---|
 | Submit | Send an ad as text, a file or a web page, and pre-check it first |
 | Queue | See what to review next, and approve low-risk ads together |
-| Asset | Read the ad beside its findings and decide |
+| Ad | Read the ad beside its findings and decide |
 | Affiliates | Watch live pages for changes after approval |
 | Rules | Edit what gets checked, and the rates ads are compared with |
 | Dashboard | Track throughput and export the audit trail |

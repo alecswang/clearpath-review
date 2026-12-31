@@ -10,6 +10,7 @@ import { submitNextVersion } from "./actions";
 import { CopySource, type CopyValue } from "./copy-source";
 import { PrecheckPanel } from "./precheck-panel";
 import { useDraftCheck } from "./use-draft-check";
+import { useSavedDraft } from "./use-saved-draft";
 import type { Severity } from "@/lib/types";
 import { SeverityBadge } from "@/components/ui/badge";
 import type { NewAssetInput } from "./validation";
@@ -27,17 +28,33 @@ export function NextVersionForm({ assetId, rev, nextNumber, details, toFix, copy
   const draftCheck = useDraftCheck();
   const [copy, setCopy] = useState(initial);
   const [changeNote, setChangeNote] = useState("");
+  const [formKey, setFormKey] = useState(0);
+  const saved = useSavedDraft({
+    name: `${assetId}-${nextNumber}`,
+    draft: { copy, changeNote },
+    worthSaving: copy.body !== initial.body || copy.uploadId !== initial.uploadId || Boolean(changeNote.trim()),
+    restore: (old) => {
+      setCopy(old.copy);
+      setChangeNote(old.changeNote);
+      setFormKey((k) => k + 1);
+    },
+    clear: () => {
+      setCopy(initial);
+      setChangeNote("");
+      setFormKey((k) => k + 1);
+    },
+  });
   const draft: NewAssetInput = { ...details, body: copy.body, sourceUrl: copy.sourceUrl, uploadId: copy.uploadId };
   const unchanged = copy.body.trim() === initial.body.trim() && copy.uploadId === initial.uploadId;
   return (
     <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
       <Card className="p-5 sm:p-6">
         <h2 className="mb-4 text-lg font-bold">Send version {nextNumber}</h2>
-        <CopySource value={copy} onChange={setCopy} />
+        <CopySource key={formKey} value={copy} onChange={setCopy} />
         <Field id="change-note" label="What did you change? (optional)" className="mt-4"><Input id="change-note" value={changeNote} maxLength={1000} onChange={(e) => setChangeNote(e.target.value)} /></Field>
         <div className="mt-5 flex flex-wrap items-center gap-3">
           <Button look={draftCheck.result ? "secondary" : "primary"} busy={draftCheck.busy} disabled={!copy.body.trim()} onClick={() => draftCheck.check(draft)}>{draftCheck.result ? "Check again" : "Check it now"}</Button>
-          <Button look={draftCheck.result ? "primary" : "secondary"} busy={sending.busy} disabled={unchanged || draftCheck.busy} onClick={() => sending.run(() => submitNextVersion({ assetId, rev, changeNote, body: copy.body, sourceUrl: copy.sourceUrl, uploadId: copy.uploadId }), () => toast.success(`Version ${nextNumber} sent.`))}>Send version {nextNumber}</Button>
+          <Button look={draftCheck.result ? "primary" : "secondary"} busy={sending.busy} disabled={unchanged || draftCheck.busy} onClick={() => sending.run(() => submitNextVersion({ assetId, rev, changeNote, body: copy.body, sourceUrl: copy.sourceUrl, uploadId: copy.uploadId }), () => { saved.forget(); toast.success(`Version ${nextNumber} sent.`); })}>Send version {nextNumber}</Button>
           {unchanged && <p className="text-sm text-muted">Edit the ad to send a new version.</p>}
         </div>
       </Card>

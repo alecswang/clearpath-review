@@ -20,9 +20,11 @@ const RATE_PATTERN = new RegExp(
 );
 const APR_WORDS = /\bAPRs?\b|annual percentage rates?/i;
 const NOT_A_RATE_AFTER =
-  /^\s*(?:unlimited\s+)?(?:cash\s?back|back\b|rewards?|off\b|discount|of\b|down\b|loan.to.value|ltv|financing|savings|bonus|more\b|less\b|approval|acceptance|satisfaction|online|free\b|(?:\w+\s+){0,2}fee\b)/i;
-const NOT_A_RATE_BEFORE = /(?:\bfees?|cash\s?back|savings?|save|discount|earn|down payment)\s*(?:of|is|are|:|from|up to)?\s*$/i;
-const RATE_WORDS = /\b(?:interest|rates?|fixed|variable|as low as|starting at|starts at|borrow|from)\b/i;
+  /^\s*(?:unlimited\s+)?(?:cash\s?back|back\b|rewards?|off\b|discount|of\b|down\b|loan.to.value|ltv|financing|savings|bonus|more\b|less\b|approval|acceptance|satisfaction|free\b|(?:\w+\s+){0,2}fee\b)/i;
+const APR_NEXT = /^\s*(?:APRs?\b|annual percentage)/i;
+const FEE_BEFORE = /\bfees?\s*(?:range\s+|ranging\s+)?(?:of|is|are|:|from|between|up to)?\s*$/i;
+const NOT_A_RATE_BEFORE = /(?:cash\s?back|savings?|save|discount|earn|down payment)\s*(?:of|is|are|:|from|up to)?\s*$/i;
+const RATE_WORDS = /\b(?:interest|rates?|fixed|variable|as low as|starting at|starts at|borrow|from\s+(?:only\s+|just\s+)?\d)/i;
 
 export function rateMentions(text: string): RateMention[] {
   const mentions: RateMention[] = [];
@@ -31,7 +33,7 @@ export function rateMentions(text: string): RateMention[] {
     const end = start + match[0].length;
     const after = text.slice(end, end + 45);
     const before = text.slice(Math.max(0, start - 45), start);
-    if (NOT_A_RATE_AFTER.test(after) || NOT_A_RATE_BEFORE.test(before)) continue;
+    if (NOT_A_RATE_AFTER.test(after) || NOT_A_RATE_BEFORE.test(before) || (FEE_BEFORE.test(before) && !APR_NEXT.test(after))) continue;
 
     const sentence = sentenceAt(text, start);
     const low = Number(match[1] ?? match[3]);
@@ -42,6 +44,8 @@ export function rateMentions(text: string): RateMention[] {
     const promotional =
       (match[1] === undefined && low === 0) ||
       /\bintro(?:ductory)?\b|\bpromotional\b/i.test(inSentenceBefore.slice(-24) + " " + inSentenceAfter.slice(0, 20));
+    // "100% online" and "100% control" are never rates.
+    if (!labeled && low === 100) continue;
     if (!labeled && !promotional && !RATE_WORDS.test(sentence.quote)) continue;
 
     mentions.push({
@@ -69,7 +73,7 @@ const MONEY = String.raw`\$\s?\d[\d,]*(?:\.\d{2})?`;
 /** "$189 a month", "monthly payments of $312.40", "36 payments of $99" */
 export function paymentAmounts(text: string): Span[] {
   return [
-    ...collect(text, new RegExp(String.raw`${MONEY}\s?(?:\/\s?mo(?:nth)?\b|(?:a|per|each|every)\s+(?:month|week)|monthly)`, "gi")),
+    ...collect(text, new RegExp(String.raw`${MONEY}\s?(?:\/\s?mo(?:nth)?\b|(?:a|per|each|every)\s+(?:month|(?:two\s+)?weeks?)|monthly|(?:bi-?)?weekly)`, "gi")),
     ...collect(text, new RegExp(String.raw`\b(?:monthly\s+)?payments?\s+(?:of|from|as low as|starting at|is|are)\s+(?:only\s+|just\s+)?${MONEY}`, "gi")),
   ].sort((a, b) => a.start - b.start);
 }
@@ -86,6 +90,7 @@ export function repaymentPeriods(text: string): TermMention[] {
     new RegExp(String.raw`\b(?:terms?|repay(?:ment)?|pay (?:it )?(?:back|off))\b[^.!?\n]{0,30}?(\d{1,3})(?:\s?(?:-|\u2013|to)\s?(\d{1,3}))?[\s-]?${unit}`, "gi"),
     new RegExp(String.raw`\b(\d{1,3})(?:\s?(?:-|\u2013|to)\s?(\d{1,3}))?[\s-]?${unit}[\s-]+(?:repayment\s+|fixed\s+|loan\s+)?(?:terms?|loans?|mortgages?|repayment|fixed)\b`, "gi"),
   ];
+  patterns.push(/\bover\s+(\d{1,3})(?:\s?(?:-|\u2013|to)\s?(\d{1,3}))?[\s-]?(months?|mos?\b)/gi);
   const found: TermMention[] = [];
   for (const pattern of patterns) {
     for (const m of text.matchAll(pattern)) {
@@ -123,7 +128,7 @@ export interface AmountMention extends Span {
 
 /** The largest amount an ad says people can borrow, such as "loans up to $50,000". */
 export function maxLoanAmounts(text: string): AmountMention[] {
-  const pattern = /\b(?:up to|as much as|to)\s+\$\s?(\d[\d,]*)(k\b)?/gi;
+  const pattern = /\b(?:up to|as much as|to|borrow|loans? of)\s+\$\s?(\d[\d,]*)(k\b)?/gi;
   return [...text.matchAll(pattern)]
     .filter((m) => /\b(?:loans?|borrow|funding|mortgages?|financing)\b/i.test(sentenceAt(text, m.index).quote))
     .filter((m) => !/^\s*(?:in\s+)?(?:cash\s?back|bonus|savings?|a month|per month|fee)/i.test(text.slice(m.index + m[0].length, m.index + m[0].length + 20)))
@@ -143,10 +148,14 @@ export interface FeeMention extends Span {
 export function annualFees(text: string): FeeMention[] {
   const pattern =
     /\b(?:no|zero)\s+(?:annual|yearly|membership)\s+(?:membership\s+)?fees?\b|\$\s?(\d[\d,]*)\s+(?:annual|yearly|membership)\s+(?:membership\s+)?fees?\b|\bannual\s+(?:membership\s+)?fees?\s*(?:of|is|:)?\s*\$\s?(\d[\d,]*)/gi;
-  return [...text.matchAll(pattern)].map((m) => ({
+  const named = [...text.matchAll(pattern)].map((m) => ({
     start: m.index,
     end: m.index + m[0].length,
     quote: m[0],
     value: Number((m[1] ?? m[2] ?? "0").replace(/,/g, "")),
   }));
+  const yearly = [...text.matchAll(/\$\s?(\d[\d,]*)\s+(?:a|per|each)\s+year\b/gi)]
+    .filter((m) => { const { quote } = sentenceAt(text, m.index); return /\b(?:fees?|costs?|card|membership)\b/i.test(quote) && !/\b(?:save|savings|earn|get|back|rewards?|bonus)\b/i.test(quote); })
+    .map((m) => ({ start: m.index, end: m.index + m[0].length, quote: m[0], value: Number(m[1].replace(/,/g, "")) }));
+  return [...named, ...yearly.filter((y) => !named.some((n) => y.start < n.end && y.end > n.start))].sort((a, b) => a.start - b.start);
 }

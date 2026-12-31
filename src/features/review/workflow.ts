@@ -8,8 +8,9 @@ import { runCodeChecks } from "@/features/precheck/code-checks";
 import { contextOf, loadRulebook, precheckStates, refreshRisk, startPrecheck } from "@/features/precheck/service";
 import { locateQuote } from "@/features/precheck/text";
 import { addBusinessDays, formatDate } from "@/lib/dates";
-import { UserError } from "@/lib/errors";
+import { StaleError, UserError } from "@/lib/errors";
 import type { AssetStatus, Audience, Channel, DecisionType, Duration, Product } from "@/lib/types";
+import { STATUS_LABEL } from "@/lib/types";
 import { approvalBlockers, canMove, DECISION_STATUS, stillBlocksAfterEdit } from "./rules-of-review";
 
 export type AssetRow = typeof assets.$inferSelect;
@@ -28,9 +29,9 @@ export function dueDate(submittedAt: Date, launchDate: string | null): Date {
 /** Locks the asset. If the person's screen is out of date, stops with a clear message. */
 export async function lockAsset(tx: Transaction, assetId: string, expectedRev?: number): Promise<AssetRow> {
   const [asset] = await tx.select().from(assets).where(eq(assets.id, assetId)).for("update");
-  if (!asset) throw new UserError("That asset doesn't exist.");
+  if (!asset) throw new UserError("That ad doesn't exist.");
   if (expectedRev !== undefined && asset.rev !== expectedRev) {
-    throw new UserError("Someone changed this asset while you had it open. Refresh to see the latest, then try again.");
+    throw new StaleError(`Someone changed this ad while you had it open. It's now marked "${STATUS_LABEL[asset.status]}", and nothing you did was saved.`);
   }
   return asset;
 }
@@ -43,7 +44,7 @@ export async function moveAsset(
   change: Partial<typeof assets.$inferInsert>,
   event: { actor: Actor; type: EventType; summary: string; data?: Record<string, unknown> },
 ): Promise<void> {
-  if (!canMove(asset.status, to)) throw new UserError("That step isn't possible from the asset's current status.");
+  if (!canMove(asset.status, to)) throw new UserError("That step isn't possible from the ad's current status.");
   await tx.update(assets).set({ ...change, status: to, rev: asset.rev + 1 }).where(eq(assets.id, asset.id));
   await record(tx, { ...event, assetId: asset.id, data: { from: asset.status, to, ...event.data } });
 }
@@ -163,7 +164,7 @@ export async function decide(
   reviewer: { id: string; name: string },
   input: { type: DecisionType; note: string | null; use: ApprovedUse | null; inGroup?: boolean },
 ): Promise<void> {
-  if (asset.submitterId === reviewer.id) throw new UserError("You submitted this asset, so someone else has to decide.");
+  if (asset.submitterId === reviewer.id) throw new UserError("You submitted this ad, so someone else has to decide.");
   if (input.type === "approve") {
     const blockers = approvalBlockers(await readReviewState(tx, asset), reviewer.id);
     if (blockers.length) throw new UserError(blockers.join(" "));
@@ -222,8 +223,8 @@ export async function editAndApprove(
   reviewer: { id: string; name: string },
   input: { body: string; note: string | null; use: ApprovedUse },
 ): Promise<void> {
-  if (asset.status !== "in_review") throw new UserError("This asset isn't waiting for a decision.");
-  if (asset.submitterId === reviewer.id) throw new UserError("You submitted this asset, so someone else has to decide.");
+  if (asset.status !== "in_review") throw new UserError("This ad isn't waiting for a decision.");
+  if (asset.submitterId === reviewer.id) throw new UserError("You submitted this ad, so someone else has to decide.");
   const state = await readReviewState(tx, asset);
   if (state.mode === "running") throw new UserError("The pre-check is still running.");
   if (state.repliesToRead) throw new UserError("Read the submitter's replies first.");
@@ -250,6 +251,7 @@ export async function editAndApprove(
 
 /** Sends an approved asset back to the queue, for example after a rate change. */
 export async function reopenAsset(tx: Transaction, asset: AssetRow, actor: Actor, reason: string): Promise<void> {
+  if (asset.status !== "approved") throw new UserError("Only an approved ad can go back to the queue.");
   const now = new Date();
   await moveAsset(
     tx,

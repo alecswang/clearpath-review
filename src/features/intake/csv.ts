@@ -21,10 +21,22 @@ function pick<T extends string>(value: string, labels: Record<T, string>): strin
   return match ?? value;
 }
 
-/** Excel saves dates as 1/15/2027, so both styles are read. */
+/** Excel saves dates as 1/15/2027 or 1/15/27, so those are read too. */
 function readDate(value: string): string {
-  const us = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(value.trim());
-  return us ? `${us[3]}-${us[1].padStart(2, "0")}-${us[2].padStart(2, "0")}` : value.trim();
+  const us = /^(\d{1,2})\/(\d{1,2})\/(\d{4}|\d{2})$/.exec(value.trim());
+  return us ? `${us[3].padStart(4, "20")}-${us[1].padStart(2, "0")}-${us[2].padStart(2, "0")}` : value.trim();
+}
+
+/** In a file there's nothing to choose, so each problem says what the cell should hold. */
+function explain(field: string, message: string, raw: Record<string, string>): string {
+  const cell = (name: string) => (raw[name]?.trim() ? `"${raw[name].trim().slice(0, 40)}" isn't` : "It's empty, not");
+  const labels = (options: Record<string, string>) => Object.values(options).join(", ");
+  if (field === "product") return `Product: ${cell("product")} one of ${labels(PRODUCT_LABEL)}.`;
+  if (field === "channel") return `Channel: ${cell("channel")} one of ${labels(CHANNEL_LABEL)}.`;
+  if (field === "audience") return `Audience: ${cell("audience")} one of ${labels(AUDIENCE_LABEL)}.`;
+  if (field === "duration") return `${DURATION_COLUMN}: ${cell(DURATION_COLUMN)} one of ${labels(DURATION_LABEL)}.`;
+  if (field === "launchDate" && !message.includes("past")) return `Launch date: ${cell("launch_date")} a date like 1/15/2027.`;
+  return message;
 }
 
 export function parseTracker(file: string): { rows: CsvRow[]; error: string | null } {
@@ -35,6 +47,8 @@ export function parseTracker(file: string): { rows: CsvRow[]; error: string | nu
   });
   const missing = CSV_COLUMNS.filter((c) => !parsed.meta.fields?.includes(c));
   if (missing.length) return { rows: [], error: `The file is missing ${missing.length === 1 ? "this column" : "these columns"}: ${missing.join(", ")}.` };
+  const quote = parsed.errors.find((e) => e.type === "Quotes");
+  if (quote) return { rows: [], error: `Row ${(quote.row ?? 0) + 1} has a quotation mark that doesn't close properly. Put quotation marks around the whole cell, and double any inside it.` };
   if (parsed.data.length === 0) return { rows: [], error: "The file has no rows." };
   if (parsed.data.length > MAX_ROWS) return { rows: [], error: `Import up to ${MAX_ROWS} rows at a time. This file has ${parsed.data.length}.` };
 
@@ -51,11 +65,13 @@ export function parseTracker(file: string): { rows: CsvRow[]; error: string | nu
       sourceUrl: null,
       uploadId: null,
     });
+    // Without quotation marks, a comma in the ad would cut off the rest of its words.
+    const split = "__parsed_extra" in raw;
     return {
       line: index + 2,
       title: raw.title?.trim() || "Untitled",
-      asset: result.success ? result.data : null,
-      problems: result.success ? [] : Object.values(fieldErrors(result.error)),
+      asset: result.success && !split ? result.data : null,
+      problems: split ? ["This row has more cells than the header. Put quotation marks around any cell that has a comma in it."] : result.success ? [] : Object.entries(fieldErrors(result.error)).map(([field, message]) => explain(field, message, raw)),
     };
   });
   return { rows, error: null };
