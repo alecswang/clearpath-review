@@ -46,7 +46,7 @@ export function TourProvider({ children }: { children: ReactNode }) {
   const { busy, run } = useAction();
   const go = (next: number | null) => {
     saved.write(next);
-    if (next !== null) run(() => chooseRole(STEPS[next].as, STEPS[next].href));
+    if (next !== null) run(() => chooseRole(STEPS[next].as, STEPS[next].href), undefined, () => saved.write(step));
   };
   return (
     <TourContext value={{ step, go, busy }}>
