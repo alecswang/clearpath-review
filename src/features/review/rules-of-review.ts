@@ -3,6 +3,9 @@ import { toDateString } from "@/lib/dates";
 import { plural } from "@/lib/utils";
 import { LOW_RISK_MAX } from "@/features/precheck/risk";
 
+/** Starts the reason when an ad goes back to the queue because of its live page. */
+export const LIVE_PAGE_REASON = "Live page issue: ";
+
 /** Every move an asset can make. Anything not listed is refused. */
 const MOVES: Record<AssetStatus, AssetStatus[]> = {
   in_review: ["approved", "changes_requested", "rejected", "withdrawn"],

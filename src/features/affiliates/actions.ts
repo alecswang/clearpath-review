@@ -6,6 +6,7 @@ import { z } from "zod";
 import { db } from "@/db/client";
 import { issues, placements, samplePages } from "@/db/schema";
 import { record } from "@/features/audit/record";
+import { LIVE_PAGE_REASON } from "@/features/review/rules-of-review";
 import { lockAsset, reopenAsset } from "@/features/review/workflow";
 import { canView } from "@/lib/access";
 import { runAction, type ActionResult } from "@/lib/action-result";
@@ -64,7 +65,7 @@ export async function closeIssue(issueId: string, choice: "not_a_problem" | "bac
       if (!issue) throw new UserError("This issue is already closed.");
       if (choice === "back_to_queue") {
         // The issue stays open until a scan finds the page fixed, so the next reviewer sees what was wrong.
-        await reopenAsset(tx, await lockAsset(tx, issue.assetId), user, `Live page issue: ${why}`);
+        await reopenAsset(tx, await lockAsset(tx, issue.assetId), user, `${LIVE_PAGE_REASON}${why}`);
         return;
       }
       await tx.update(issues).set({ status: "resolved", resolution: why, resolvedById: user.id, resolvedAt: new Date() }).where(eq(issues.id, issue.id));

@@ -89,8 +89,8 @@ export function CopySource({ value, onChange, error }: { value: CopyValue; onCha
       )}
 
       {source !== "file" && value.uploadId && (
-        <p className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-md border border-line px-3 py-1.5 text-sm">
-          <span className="min-w-0"><span className="text-muted">Attached: </span><span className="font-semibold break-all">{value.fileName ?? "Uploaded file"}</span></span>
+        <p className="mb-3 flex items-center justify-between gap-2 rounded-md border border-line py-1.5 pr-1.5 pl-3 text-sm">
+          <span className="min-w-0 truncate"><span className="text-muted">Attached: </span><span className="font-semibold">{value.fileName ?? "Uploaded file"}</span></span>
           <Button size="small" look="quiet" onClick={() => onChange({ ...value, uploadId: null, fileName: null })}><Trash2 className="size-3.5" aria-hidden /> Remove</Button>
         </p>
       )}

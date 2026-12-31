@@ -18,7 +18,7 @@ import { BackToQueue, CopyText, ReviewerPicker, SendBack, Withdraw } from "@/fea
 import { PrecheckStatus } from "@/features/review/precheck-status";
 import { getAssetDetail } from "@/features/review/queries";
 import { ReviewWorkspace } from "@/features/review/review-workspace";
-import { approvalBlockers } from "@/features/review/rules-of-review";
+import { approvalBlockers, LIVE_PAGE_REASON } from "@/features/review/rules-of-review";
 import { VersionCompare } from "@/features/review/version-compare";
 import { approvedWording } from "@/features/rules/queries";
 import { addDays, daysUntil, describeAge, describeDue, formatDate, toDateString, today } from "@/lib/dates";
@@ -59,6 +59,8 @@ export default async function AssetPage({ params }: PageProps<"/assets/[id]">) {
   const lastRequest = detail.decisions.findLast((d) => d.type === "request_changes" && d.versionNumber === asset.currentVersion - 1);
   const stillThere = findings.filter((f) => f.carriedOver && f.status !== "dismissed").length;
   const wrongPages = detail.placements.filter(({ issue }) => issue?.kind === "changed").length;
+  // One strip says it all when the ad came back because of that page.
+  const sentBackForPage = canAnswer && wrongPages > 0 && Boolean(asset.reopenedReason?.startsWith(LIVE_PAGE_REASON));
   const wording = mayRevise ? await approvedWording() : [];
 
   const pages = asset.affiliateId && asset.approvedVersion && (
@@ -110,8 +112,8 @@ export default async function AssetPage({ params }: PageProps<"/assets/[id]">) {
           {canAnswer ? <Fact label="Reviewer"><ReviewerPicker assetId={asset.id} reviewerId={asset.reviewerId} reviewers={reviewers.filter((r) => r.id !== asset.submitterId)} userId={user.id} /></Fact> : detail.reviewerName && <Fact label="Reviewer">{detail.reviewerName}</Fact>}
           {asset.status === "approved" && asset.expiresAt && <Fact label="OK to use until"><span className={cn(daysUntil(asset.expiresAt) <= 14 && "text-medium")}>{formatDate(asset.expiresAt)}</span></Fact>}
         </dl>
-        {asset.reopenedReason && <p className="mt-3 rounded-md bg-medium-soft px-4 py-2.5 text-sm"><strong>Back in the queue.</strong> {asset.reopenedReason}</p>}
-        {canAnswer && wrongPages > 0 && <p className="mt-3 rounded-md bg-high-soft px-4 py-2.5 text-sm"><strong>{wrongPages === 1 ? "A live page doesn't" : `${wrongPages} live pages don't`} match the copy you approved.</strong> See the Live pages tab before you decide.</p>}
+        {asset.reopenedReason && !sentBackForPage && <p className="mt-3 rounded-md bg-medium-soft px-4 py-2.5 text-sm"><strong>Back in the queue.</strong> {asset.reopenedReason}</p>}
+        {canAnswer && wrongPages > 0 && <p className="mt-3 rounded-md bg-high-soft px-4 py-2.5 text-sm"><strong>{wrongPages === 1 ? "A live page doesn't" : `${wrongPages} live pages don't`} match the copy you approved.</strong> See the Live pages tab before you decide.{sentBackForPage && ` ${asset.reopenedReason!.replace(LIVE_PAGE_REASON, "Reason given: ")}`}</p>}
         {version.changeNote && underReview && <p className="mt-3 rounded-md bg-accent-soft px-4 py-2.5 text-sm"><strong>What changed:</strong> {version.changeNote}</p>}
         {canAnswer && lastRequest?.note && (
           <details className="mt-3 rounded-md border border-line bg-surface px-4 py-2.5 text-sm">
