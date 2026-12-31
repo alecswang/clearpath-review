@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import postgres from "postgres";
 import { as, fillWhenReady, finding, precheckDone, submitAd } from "./helpers";
 
 test("an ad goes from draft to approval over two versions", async ({ browser }) => {
@@ -110,4 +111,30 @@ test("uploads are checked by content, and the words can be typed in without Clau
   await input.setInputFiles("src/db/sample/spring-card-banner.png");
   await expect(maya.getByText("spring-card-banner.png")).toBeVisible();
   await expect(maya.getByText("Claude isn't connected, so type the ad's words below.")).toBeVisible();
+});
+
+test("a reviewer can filter to clean ads and approve them together, but not ads with problems", async ({ browser }) => {
+  const dana = await as(browser, "Dana Brooks");
+  const approve = dana.getByRole("button", { name: /^Approve \d/ });
+  await dana.getByLabel("Select Debt consolidation email").check();
+  await expect(dana.getByRole("button", { name: "Run pre-check" })).toBeVisible();
+  await expect(approve).toBeHidden();
+  await dana.getByRole("button", { name: "Clear" }).click();
+
+  await dana.getByLabel("Findings").selectOption("No problems found");
+  await expect(dana.getByLabel("Select Debt consolidation email")).toBeHidden();
+  if (!process.env.E2E_BASE_URL) {
+    // Claude is off in this database, so no ad counts as clean until its check is current and says Claude read it.
+    await expect(dana.getByText("No assets match")).toBeVisible();
+    const sql = postgres("postgres://clearpath:clearpath@127.0.0.1:54329/clearpath_test");
+    await sql`update prechecks set mode = 'full', rulebook_version = (select rulebook_version from settings), rate_sheet_version = (select rate_sheet_version from settings) where version_id in (select v.id from versions v join assets a on a.id = v.asset_id where a.title in ('Paperless statements post', 'Autopay setup email'))`;
+    await sql.end();
+    await dana.reload();
+    await dana.getByLabel("Findings").selectOption("No problems found");
+  }
+  await dana.getByLabel("Select Paperless statements post").check();
+  await dana.getByLabel("Select Autopay setup email").check();
+  await approve.click();
+  await expect(dana.getByText("Approved 2 assets")).toBeVisible();
+  await expect(dana.getByLabel("Select Autopay setup email")).toBeHidden();
 });

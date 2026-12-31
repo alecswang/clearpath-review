@@ -3,7 +3,7 @@
 import { CircleAlert, LoaderCircle, MessageSquare, RotateCcw, Search } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { toast } from "sonner";
 import { AutoRefresh } from "@/components/auto-refresh";
 import { Badge, StatusBadge } from "@/components/ui/badge";
@@ -42,7 +42,7 @@ export interface QueueRow {
   overdue: boolean;
 }
 
-type Tab = "review" | "fast" | "decided";
+type Tab = "review" | "decided";
 
 export function QueueBoard({ waiting, decided, defaultExpiry }: { waiting: QueueRow[]; decided: QueueRow[]; defaultExpiry: string }) {
   const router = useRouter();
@@ -51,19 +51,21 @@ export function QueueBoard({ waiting, decided, defaultExpiry }: { waiting: Queue
   const [search, setSearch] = useState("");
   const [product, setProduct] = useState("");
   const [owner, setOwner] = useState("");
+  const [clean, setClean] = useState(false);
   const [picked, setPicked] = useState<Set<string>>(new Set());
 
-  const fast = useMemo(() => waiting.filter((r) => r.fastLane), [waiting]);
-  const source = tab === "decided" ? decided : tab === "fast" ? fast : waiting;
+  const source = tab === "decided" ? decided : waiting;
   const rows = source.filter(
     (r) =>
+      (!clean || tab === "decided" || r.fastLane) &&
       (!product || r.product === product) &&
       (!owner || (owner === "mine" ? r.mine : r.reviewer === null)) &&
       `${r.title} ${r.id} ${r.submitter} ${r.affiliate ?? ""}`.toLowerCase().includes(search.trim().toLowerCase()),
   );
   const selected = rows.filter((r) => picked.has(r.id));
   const canPick = tab !== "decided";
-  const filtered = Boolean(search || product || owner);
+  const canApprove = selected.every((r) => r.fastLane);
+  const filtered = Boolean(search || product || owner || (clean && canPick));
 
   const change = (next: Tab) => {
     setTab(next);
@@ -85,7 +87,6 @@ export function QueueBoard({ waiting, decided, defaultExpiry }: { waiting: Queue
 
   const tabs: { id: Tab; label: string; count: number }[] = [
     { id: "review", label: "To review", count: waiting.length },
-    { id: "fast", label: "Ready to approve", count: fast.length },
     { id: "decided", label: "Decided", count: decided.length },
   ];
 
@@ -105,6 +106,12 @@ export function QueueBoard({ waiting, decided, defaultExpiry }: { waiting: Queue
             <Search aria-hidden className="absolute top-3 left-2.5 size-4 text-muted" />
             <Input aria-label="Search assets" placeholder="Search" value={search} onChange={(e) => setSearch(e.target.value)} className="pl-8" />
           </div>
+          {canPick && (
+            <Select aria-label="Findings" value={clean ? "none" : ""} onChange={(e) => setClean(e.target.value === "none")} className="w-auto flex-1">
+              <option value="">Any findings</option>
+              <option value="none">No problems found</option>
+            </Select>
+          )}
           <Select aria-label="Product" value={product} onChange={(e) => setProduct(e.target.value)} className="w-auto flex-1">
             <option value="">All products</option>
             <option value="loan">Personal loan</option>
@@ -122,20 +129,15 @@ export function QueueBoard({ waiting, decided, defaultExpiry }: { waiting: Queue
       {selected.length > 0 && (
         <div className="sticky top-14 z-10 flex flex-wrap items-center gap-3 border-b border-line bg-accent-soft px-4 py-2.5 text-sm">
           <span className="font-semibold">{selected.length} selected</span>
-          {tab === "fast" ? (
-            <Button look="primary" size="small" busy={busy} onClick={approve}>Approve {plural(selected.length, "asset")}</Button>
-          ) : (
-            <Button size="small" busy={busy} onClick={recheck}><RotateCcw className="size-3.5" aria-hidden /> Run pre-check</Button>
-          )}
+          {canApprove && <Button look="primary" size="small" busy={busy} onClick={approve}>Approve {plural(selected.length, "asset")}</Button>}
+          <Button size="small" busy={busy} onClick={recheck}><RotateCcw className="size-3.5" aria-hidden /> Run pre-check</Button>
           <Button look="quiet" size="small" onClick={() => setPicked(new Set())}>Clear</Button>
         </div>
       )}
 
       {rows.length === 0 ? (
         filtered ? (
-          <EmptyState title="No assets match"><Button look="quiet" size="small" onClick={() => { setSearch(""); setProduct(""); setOwner(""); }}>Clear the filters</Button></EmptyState>
-        ) : tab === "fast" ? (
-          <EmptyState title="Nothing is ready to approve">Low-risk ads show up here when the checks find no problems.</EmptyState>
+          <EmptyState title="No assets match"><Button look="quiet" size="small" onClick={() => { setSearch(""); setProduct(""); setOwner(""); setClean(false); }}>Clear the filters</Button></EmptyState>
         ) : (
           <EmptyState title={tab === "review" ? "The queue is empty" : "No decisions yet"}>{tab === "review" && "New submissions show up here."}</EmptyState>
         )
