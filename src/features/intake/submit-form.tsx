@@ -148,7 +148,7 @@ export function SubmitForm({ userId, start, minDate, reviewDays, isAffiliate, wo
           <div className="mt-6 flex flex-wrap items-center gap-3">
             <Button look={draftCheck.result && !stale ? "secondary" : "primary"} busy={draftCheck.busy} disabled={reading} onClick={check} data-tour="check">{draftCheck.result ? "Check again" : "Check it now"}</Button>
             <Button type="submit" look={draftCheck.result && !stale ? "primary" : "secondary"} busy={sending.busy} disabled={draftCheck.busy || reading} data-tour="submit">Submit for review</Button>
-            {!copy.body && !details.title && <Button look="quiet" className="max-sm:px-0" onClick={fillExample} data-tour="example">Fill in an example</Button>}
+            {!copy.body && !copy.uploadId && !details.title && <Button look="quiet" className="max-sm:px-0" onClick={fillExample} data-tour="example">Fill in an example</Button>}
             {highLeft > 0 && <p className="text-sm text-high">{highLeft === 1 ? "1 high-severity finding" : `${highLeft} high-severity findings`} to fix. The reviewer will likely send it back.</p>}
           </div>
         </form>

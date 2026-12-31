@@ -38,11 +38,11 @@ export function CopySource({ value, onChange, onBusy, error }: { value: CopyValu
   const undoable = useUndo(value.body);
   const latest = useRef(value);
   useEffect(() => { latest.current = value; }, [value]);
-  const offerUndo = (message: string, next: CopyValue) => {
-    if (value.body.trim()) undoable(message, next.body, () => {
+  const offerUndo = (message: string, before: CopyValue, next: CopyValue) => {
+    if (before.body.trim()) undoable(message, next.body, () => {
       // A file attached since then isn't part of what's being undone.
       const { uploadId, fileName } = latest.current;
-      onChange(uploadId === next.uploadId ? value : { ...value, sourceUrl: null, uploadId, fileName });
+      onChange(uploadId === next.uploadId ? before : { ...before, sourceUrl: null, uploadId, fileName });
       setNote(null);
     });
   };
@@ -52,16 +52,19 @@ export function CopySource({ value, onChange, onBusy, error }: { value: CopyValu
     const form = new FormData();
     form.set("file", file);
     run(() => uploadFile(form), (result) => {
-      const next = { body: result.text || value.body, sourceUrl: null, uploadId: result.uploadId, fileName: result.fileName };
-      if (result.text) offerUndo("Your file's words replaced the text.", next);
+      // Approved wording can be added while the file is being read.
+      const before = latest.current;
+      const next = { body: result.text || before.body, sourceUrl: null, uploadId: result.uploadId, fileName: result.fileName };
+      if (result.text) offerUndo("Your file's words replaced the text.", before, next);
       onChange(next);
       setNote(result.problem ?? "Claude read these words from your file. Check them against the ad and fix any mistakes.");
     });
   };
   const read = () =>
     run(() => readWebPage(address), (text) => {
-      const next = { body: text, sourceUrl: address.trim(), uploadId: null, fileName: null };
-      offerUndo("The page's words replaced the text.", next);
+      const before = latest.current;
+      const next = { ...before, body: text, sourceUrl: address.trim() };
+      offerUndo("The page's words replaced the text.", before, next);
       onChange(next);
       setNote("This is all the text on the page. Delete the menus and footers so only the ad is left.");
     });

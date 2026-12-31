@@ -86,6 +86,31 @@ describe("promises and payments", () => {
   });
 });
 
+describe("tables and lists", () => {
+  const card = { product: "card" as const };
+  const mortgage = { product: "mortgage" as const };
+  it("reads complete tables", () => {
+    for (const ad of ["| Intro APR | 0% for 15 months |\n| Regular APR | 19.99% \u2013 29.99% variable |\n| Annual fee | $0 |", "Intro APR\t0% for 15 months\nRegular APR\t19.99% to 29.99% variable\nAnnual fee\t$0", "- Introductory APR: 0% on purchases for the first 15 months\n- After the intro period: 19.99% to 29.99% variable APR\n- Annual fee: $0"]) expect(ids(ad, card), ad).toEqual([]);
+    expect(ids(`Interest rate: 6.500%\nAPR: 6.612%${MTG_ID}`, mortgage)).toEqual([]);
+    expect(ids(`Interest rate: 6.500%\nAPR: 6.612%\n\nExample: a $350,000 loan, 30-year term, 360 monthly payments of $2,212.24 at the 6.500% interest rate.${MTG_ID}`, mortgage)).toEqual([]);
+    expect(ids(`| Loan type | Interest rate | APR |\n|---|---|---|\n| Fixed rate | 6.500% | 6.612% |\n${MTG_ID}`, mortgage)).toEqual([]);
+    expect(ids("Origination fee: from 1% to 6%. Our origination fee ranges from 1% to 6%.")).toEqual([]);
+    expect(ids("**Am I guaranteed approval?**\nNo. We review every application.")).toEqual([]);
+    expect(ids("Disclosure: ClearPath compensates us for referrals.", { isAffiliate: true })).toEqual([]);
+  });
+  it("finds problems inside them, and quotes the ad as it was written", () => {
+    expect(ids("| Loan | Monthly payment |\n|---|---|\n| $5,000 | $150 |")).toEqual(["LOAN-TRIGGER-TERMS"]);
+    expect(check("| Loan amount | Term | Monthly payment | APR |\n|---|---|---|---|\n| $10,000 | 36 months | $99 | 14.99% |").map((f) => f.quote)).toEqual(["$99"]);
+    expect(ids("| Loan amount | $1,000 \u2013 $75,000 |")).toEqual(["ALL-RATE-SHEET"]);
+    const ad = "| Regular APR | 14.99% variable |\n| **Annual fee** | $95 |";
+    const found = check(ad, card).filter((f) => f.ruleId === "ALL-RATE-SHEET");
+    expect(found.map((f) => f.quote)).toEqual(["14.99%", "Annual fee** | $95"]);
+    for (const f of found) expect(ad.slice(f.start!, f.end!)).toBe(f.quote);
+    expect(ids(`Your down payment can be as low as 3%.${MTG_ID}`, mortgage)).toEqual(["MTG-TRIGGER-TERMS"]);
+    expect(ids("Privacy | Terms | Contact")).toEqual([]);
+  });
+});
+
 describe("full-length ads", () => {
   const card = { product: "card" as const };
   const mortgage = { product: "mortgage" as const };

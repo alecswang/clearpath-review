@@ -6,7 +6,7 @@ import { applicableRules } from "./code-checks";
 import { locateQuote } from "./text";
 
 /** Change this when the prompt changes, so old cached answers aren't reused. */
-export const PROMPT_VERSION = 2;
+export const PROMPT_VERSION = 3;
 
 export interface PrecheckFile {
   data: Buffer;
@@ -21,7 +21,6 @@ Code has already checked trigger terms, rate accuracy, required notices and exac
 - When a file is attached, look at the image itself. Check for tiny, faint or distant fine print, and for claims or people shown in the picture that change the message.
 
 How to report:
-- Answer with an object whose "findings" list holds one entry per problem. Fill in every field of an entry.
 - Use only the rule IDs in the request.
 - Report a problem only if a careful compliance reviewer would act on it. An empty list is a good answer for a clean asset.
 - Report each problem once, under the rule that fits best. Don't repeat a code finding.

@@ -12,6 +12,7 @@ import {
   type RateMention,
 } from "./terms";
 import { dollarsAndCents, monthlyPayment } from "@/lib/loan-math";
+import { plainCopy } from "./layout";
 import { findPhrase, isNegated, paragraphAt, sentenceAt, sentences, type Span } from "./text";
 
 /** What a check reports. The runner adds the rule's severity and suggestion. */
@@ -85,7 +86,7 @@ const prescreenNotice: Check = ({ text }) => {
 };
 
 const AFFILIATE_DISCLOSURE =
-  /\b(?:earn|receive|get|paid|pays?)\b[^.!?\n]{0,40}\b(?:commissions?|compensation|fee)\b|\bcompensat(?:ed|ion)\b|\bpays?\s+(?:us|me)\b|\b(?:we|i)(?:['\u2019](?:re|m)|\s+(?:may|can|might|get|are|am|be))+\s+paid\b(?!\s+(?:off|back|down))|\bpaid (?:partner(?:ship)?|promotion|advertisement)\b|\bsponsored\b|\badvertiser disclosure\b|(?:^|\s)#(?:ad|sponsored)\b|\baffiliate (?:links?|partner|commission)\b/i;
+  /\b(?:earn|receive|get|paid|pays?)\b[^.!?\n]{0,40}\b(?:commissions?|compensation|fee)\b|\bcompensat(?:ed|es?|ion)\b|\bpays?\s+(?:us|me)\b|\b(?:we|i)(?:['\u2019](?:re|m)|\s+(?:may|can|might|get|are|am|be))+\s+paid\b(?!\s+(?:off|back|down))|\bpaid (?:partner(?:ship)?|promotion|advertisement)\b|\bsponsored\b|\badvertiser disclosure\b|(?:^|\s)#(?:ad|sponsored)\b|\baffiliate (?:links?|partner|commission)\b/i;
 
 const affiliateDisclosure: Check = ({ text }) =>
   AFFILIATE_DISCLOSURE.test(text)
@@ -341,13 +342,14 @@ export function applicableRules(rules: Rule[], context: AssetContext): Rule[] {
   );
 }
 
-export function runCodeChecks(text: string, context: AssetContext, rules: Rule[], rates: RateSheetTerms): FindingDraft[] {
+export function runCodeChecks(copy: string, context: AssetContext, rules: Rule[], rates: RateSheetTerms): FindingDraft[] {
+  const { text, original } = plainCopy(copy);
   return applicableRules(rules, context)
     .filter((rule) => rule.kind === "code")
     .flatMap((rule) => {
       const check = CHECKS[rule.checkName ?? ""];
       if (!check) throw new Error(`Rule ${rule.id} names an unknown check: ${rule.checkName}`);
-      return check({ text, context, rates, rule }).map((hit) => ({
+      return check({ text, context, rates, rule }).map((hit) => ({ ...hit, span: hit.span && original(hit.span) })).map((hit) => ({
         ruleId: rule.id,
         source: "code" as const,
         severity: rule.severity,

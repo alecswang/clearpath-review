@@ -400,3 +400,35 @@ test("undoing approved wording keeps a file added since", async ({ browser }) =>
   await expect(maya.getByLabel("Words in the ad")).toHaveValue("Meet the ClearPath card.");
   await expect(maya.getByText("spring-card-banner.png").first()).toBeVisible();
 });
+
+test("a file and wording added at the same time both stay", async ({ browser }) => {
+  const maya = await as(browser, "Maya Chen");
+  await maya.goto("/submit");
+  await maya.getByLabel("Product").selectOption("loan");
+  const pick = () => maya.locator('input[type="file"][accept*="image"]').setInputFiles("src/db/sample/spring-card-banner.png");
+  await maya.getByRole("button", { name: "Upload", exact: true }).click();
+  await pick();
+  await expect(maya.getByText("spring-card-banner.png").first()).toBeVisible();
+  await expect(maya.getByRole("button", { name: "Fill in an example" })).toHaveCount(0);
+
+  // Reading a page changes the words, not the file.
+  await maya.getByRole("button", { name: "Web page" }).click();
+  await maya.getByLabel("Web address").fill("/sites/loanscout-guide");
+  await maya.getByRole("button", { name: "Read page" }).click();
+  await expect(maya.getByLabel("Words in the ad")).toHaveValue(/LoanScout/);
+  await expect(maya.getByText("spring-card-banner.png").first()).toBeVisible();
+
+  // Wording added during a slow upload is still there when it finishes.
+  await maya.getByLabel("Words in the ad").fill("My typed ad text.");
+  await maya.getByRole("button", { name: "Upload", exact: true }).click();
+  await maya.route("**/submit", async (route) => {
+    if (route.request().method() === "POST") await new Promise((done) => setTimeout(done, 1500));
+    await route.continue();
+  });
+  await maya.getByText("Approved wording").click();
+  await pick();
+  await maya.getByRole("listitem").filter({ hasText: "Approval limits" }).getByRole("button", { name: "Add to copy" }).click();
+  await expect(maya.getByRole("button", { name: "Submit for review" })).toBeDisabled();
+  await expect(maya.getByRole("button", { name: "Submit for review" })).toBeEnabled({ timeout: 10_000 });
+  await expect(maya.getByLabel("Words in the ad")).toHaveValue(/^My typed ad text\.\s+\S/);
+});

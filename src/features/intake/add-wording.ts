@@ -1,3 +1,4 @@
+import { plainCopy } from "@/features/precheck/layout";
 import { annualFees, rateMentions } from "@/features/precheck/terms";
 import { paragraphAt, sentenceAt, sentences } from "@/features/precheck/text";
 
@@ -71,7 +72,7 @@ function completeIntroRate(original: string, body: string): { copy: string; upda
   }
   let next = text;
   for (const { at, until, add } of edits.sort((a, b) => b.at - a.at)) next = next.slice(0, at) + add + next.slice(until);
-  return { copy: annualFees(next).length ? next : `${next}\n\n${fee}`, updated: text !== original };
+  return { copy: annualFees(plainCopy(next).text).length ? next : `${next}\n\n${fee}`, updated: text !== original };
 }
 
 /** Puts approved wording where it belongs in the ad, and says what it did. The marketer's other words stay as they are. */
@@ -97,7 +98,7 @@ export function addWording(copy: string, { id, body }: { id: string; body: strin
     .filter((sentence) => !squash(text).includes(squash(sentence)))
     .filter((sentence) => !said.some((s) => shape(s) === shape(sentence) && isOwnExample(s, sentence)))
     // "No annual fee" says the same as "$0 annual fee."
-    .filter((sentence) => !/^\$\S+ annual fee\.$/.test(sentence) || annualFees(text).length === 0)
+    .filter((sentence) => !/^\$\S+ annual fee\.$/.test(sentence) || annualFees(plainCopy(text).text).length === 0)
     .join(" ");
   if (!missing) return updated ? done(text, "") : already;
   // Readers have to see who pays for the ad before they read it.
