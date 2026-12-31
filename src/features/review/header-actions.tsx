@@ -16,7 +16,7 @@ import { assignAsset, sendBackToQueue, withdrawAsset } from "./actions";
 export function ReviewerPicker({ assetId, reviewerId, reviewers, userId }: { assetId: string; reviewerId: string | null; reviewers: { id: string; name: string; waiting: number }[]; userId: string }) {
   const { busy, run } = useAction();
   return (
-    <Select aria-label="Reviewer" value={reviewerId ?? ""} disabled={busy} onChange={(e) => { const next = e.target.value || null; run(() => assignAsset(assetId, next), () => toast.success(next ? "Reviewer changed." : "Reviewer removed.")); }} className="h-8 w-auto text-sm sm:text-sm">
+    <Select aria-label="Reviewer" value={reviewerId ?? ""} disabled={busy} onChange={(e) => { const next = e.target.value || null; run(() => assignAsset(assetId, next), () => toast.success(next ? "Reviewer changed." : "Reviewer removed.")); }} className="mt-1 h-8 w-auto text-sm sm:text-sm">
       <option value="">Unassigned</option>
       {reviewers.map((r) => <option key={r.id} value={r.id}>{r.id === userId ? "You" : r.name} ({r.waiting} waiting)</option>)}
     </Select>
@@ -28,7 +28,7 @@ export function Withdraw({ assetId, rev }: { assetId: string; rev: number }) {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <Button look="quiet" onClick={() => setOpen(true)}>Withdraw</Button>
+      <Button look="quiet" className="max-sm:-ml-4" onClick={() => setOpen(true)}>Withdraw</Button>
       <Dialog open={open} onOpenChange={setOpen} title="Withdraw this ad?" description="It leaves the review queue. You can't undo this, but you can submit it again as a new ad.">
         <div className="flex justify-end gap-2">
           <Button onClick={() => setOpen(false)}>Keep it</Button>

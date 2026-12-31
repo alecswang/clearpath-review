@@ -137,6 +137,8 @@ function repeatableRandom(seed: number) {
   };
 }
 
+const AFFILIATE_LINE = "We earn a commission when you apply through our links.";
+
 /** Finished work from the last eight weeks, so the dashboard has something to measure. */
 async function addHistory(tx: Transaction, now: Date): Promise<void> {
   const random = repeatableRandom(11);
@@ -150,7 +152,10 @@ async function addHistory(tx: Transaction, now: Date): Promise<void> {
     const id = `CP-${FIRST_NUMBER - HISTORY_COUNT + i}`;
     const product = pick(["loan", "loan", "card", "card", "mortgage"] as const);
     const channel = pick(["email", "email", "landing_page", "social", "display", "sms"] as const);
-    const submitter = pick(["maya", "theo"]);
+    const marketer = pick(["maya", "theo"]);
+    // Affiliates send in some of the loan and card ads.
+    const submitter = i % 5 !== 2 || product === "mortgage" ? marketer : product === "card" ? "omar" : "nina";
+    const affiliateId = PEOPLE.find((p) => p.id === submitter)?.affiliateId ?? null;
     const reviewer = pick(["dana", "luis", "dana", "luis", "priya"]);
     const copy = pick(HISTORY_COPY[product]);
     const needsTwo = random() < 0.42;
@@ -158,11 +163,12 @@ async function addHistory(tx: Transaction, now: Date): Promise<void> {
     let clock = now.getTime() - (3 + 55 * (1 - i / HISTORY_COUNT)) * 24 * HOUR;
     const submittedAt = new Date(clock);
     const title = `${topics[i % topics.length]} ${kinds[channel]}`;
-    const context = contextOf({ product, channel, audience: "general", affiliateId: null });
+    const context = contextOf({ product, channel, audience: "general", affiliateId });
 
     let roundStartedAt = submittedAt;
     let decidedAt = submittedAt;
-    for (const [index, body] of (needsTwo ? [copy.flawed, copy.clean] : [copy.clean]).entries()) {
+    const clean = affiliateId ? `${copy.clean} ${AFFILIATE_LINE}` : copy.clean;
+    for (const [index, body] of (needsTwo ? [copy.flawed, clean] : [clean]).entries()) {
       const number = index + 1;
       const approve = !needsTwo || number === 2;
       const fingerprint = createHash("sha256").update(JSON.stringify([body, ""])).digest("hex");
@@ -182,7 +188,7 @@ async function addHistory(tx: Transaction, now: Date): Promise<void> {
     }
     const last = needsTwo ? 2 : 1;
     rows.assets.push({
-      id, title, product, channel, audience: "general", submitterId: submitter, reviewerId: reviewer, status: "approved", launchDate: toDateString(addDays(submittedAt, 10)), duration: USUAL_DURATION[channel],
+      id, title, product, channel, audience: "general", submitterId: submitter, affiliateId, reviewerId: reviewer, status: "approved", launchDate: toDateString(addDays(submittedAt, 10)), duration: USUAL_DURATION[channel],
       submittedAt, roundStartedAt, dueAt: dueDate(roundStartedAt, null), decidedAt, currentVersion: last, approvedVersion: last, expiresAt: USUAL_DURATION[channel] === "ongoing" ? toDateString(addDays(decidedAt, 180)) : null, isSample: true, createdAt: submittedAt,
     });
   }

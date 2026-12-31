@@ -4,7 +4,7 @@ import { cn } from "@/lib/utils";
 const control = "w-full rounded-md border border-line-strong bg-surface px-3 text-base text-ink placeholder:text-muted/70 aria-invalid:border-high sm:text-[0.9375rem]";
 
 export const Input = ({ className, ...props }: ComponentProps<"input">) => <input className={cn(control, "h-10", className)} {...props} />;
-export const Textarea = ({ className, ...props }: ComponentProps<"textarea">) => <textarea className={cn(control, "py-2 leading-relaxed", className)} {...props} />;
+export const Textarea = ({ className, ...props }: ComponentProps<"textarea">) => <textarea className={cn(control, "block py-2 leading-relaxed", className)} {...props} />;
 export const Select = ({ className, ...props }: ComponentProps<"select">) => <select className={cn(control, "select-arrow h-10 pr-9", className)} {...props} />;
 
 /** A label, its control, and either a hint or an error below it. */
