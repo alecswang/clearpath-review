@@ -6,7 +6,7 @@ Next.js with server components and server actions, Postgres through Drizzle, and
 
 ```
 rulebook/          Starting rules, approved wording and rates, as JSON
-evals/             Labeled ads and the script that scores the pre-check
+evals/             Ads with known answers, and the script that scores how well the pre-check finds problems
 src/app/           Pages and routes. They load data and arrange components
 src/features/      One folder per area, with its own actions, queries, components and unit tests
   intake/          Submitting, uploads, CSV import

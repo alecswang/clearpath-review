@@ -36,9 +36,9 @@ The app can't stop someone from publishing an ad that was never submitted, and i
 ## Choices someone could disagree with
 
 - **High-severity findings block approval,** and so does any finding a reviewer has confirmed. Each one has to be fixed, or dismissed with a reason. It's slower on purpose.
-- **Nobody approves their own ad.** That includes the lead.
+- **The people who submit ads can't approve them.** Only marketers and affiliates submit, and only reviewers and the lead decide.
 - **Dismissing a finding needs a reason. Confirming one doesn't.** Dismissing is the riskier choice, and the reasons show which rules need work.
-- **Rejected is final.** A marketer can submit a new ad. "Request changes" is there for everything fixable.
+- **Rejecting closes that ad for good.** The submitter can start a new ad from it, and that one gets its own review. "Request changes" is there for everything fixable, and it keeps the same ad and its history.
 - **Reviews are due in three business days,** or the day before launch if that's sooner. An ad that lost its approval is due in one, because it may still be running. I picked those numbers, and the compliance lead can change them in the app.
 
 ## What I left out

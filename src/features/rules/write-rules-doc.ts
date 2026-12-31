@@ -37,6 +37,8 @@ The app starts with ${STARTING_RULES.length} rules. Code handles ${STARTING_RULE
 
 The rules summarize the regulations. They help a reviewer and aren't legal advice, and ClearPath's counsel should approve them before real use.
 
+Where the source says "ClearPath policy", I wrote the rule as an example of a company standard and didn't tie it to a specific law.
+
 ${groups.map((g) => `## ${g.title}\n\n${table(g.rules)}`).join("\n\n")}
 
 ## Two choices to confirm with counsel
