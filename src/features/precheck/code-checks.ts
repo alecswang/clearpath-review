@@ -12,7 +12,7 @@ import {
   type RateMention,
 } from "./terms";
 import { dollarsAndCents, monthlyPayment } from "@/lib/loan-math";
-import { findPhrase, isNegated, sentenceAt, sentences, type Span } from "./text";
+import { findPhrase, isNegated, paragraphAt, sentenceAt, sentences, type Span } from "./text";
 
 /** What a check reports. The runner adds the rule's severity and suggestion. */
 interface Hit {
@@ -35,12 +35,18 @@ const usd = (n: number) => `$${n.toLocaleString("en-US")}`;
 const list = (items: string[]) =>
   items.length < 2 ? items.join("") : `${items.slice(0, -1).join(", ")} and ${items.at(-1)}`;
 
+/** "Is approval guaranteed? No." An FAQ that says no isn't a promise. */
+function isAnsweredNo(text: string, start: number): boolean {
+  const sentence = sentenceAt(text, start);
+  return sentence.quote.endsWith("?") && /^\s*(?:A:\s*)?no\s*[.,!:;\u2013\u2014-]/i.test(text.slice(sentence.end));
+}
+
 const phraseForbidden: Check = ({ text, rule }) => {
   const spans: Span[] = [];
   // Longer phrases first, so "mortgage counselor" isn't also reported as "counselor".
   for (const phrase of [...(rule.params.phrases ?? [])].sort((a, b) => b.length - a.length)) {
     for (const span of findPhrase(text, phrase)) {
-      if (isNegated(text, span.start)) continue;
+      if (isNegated(text, span.start) || isAnsweredNo(text, span.start)) continue;
       if (spans.some((s) => span.start < s.end && span.end > s.start)) continue;
       spans.push(span);
     }
@@ -170,9 +176,8 @@ const introRate: Check = ({ text }) => {
     .flatMap((rate): Hit[] => {
       const sentence = sentenceAt(text, rate.start);
       const phrase = text.slice(Math.max(sentence.start, rate.start - 25), Math.min(sentence.end, rate.end + 25));
-      const lineStart = text.lastIndexOf("\n", rate.start) + 1;
-      const lineEnd = text.indexOf("\n", rate.end);
-      const paragraph = text.slice(lineStart, lineEnd === -1 ? text.length : lineEnd);
+      const { start, end } = paragraphAt(text, rate.start);
+      const paragraph = text.slice(start, end);
 
       const missing: string[] = [];
       if (!/\bintro(?:ductory)?\b/i.test(phrase)) missing.push('the word "intro" beside the rate');
@@ -180,7 +185,7 @@ const introRate: Check = ({ text }) => {
         missing.push("when the intro period ends");
       }
       const laterApr = rates.some(
-        (other) => !other.promotional && other.kind === "apr" && other.start >= lineStart && other.end <= lineStart + paragraph.length,
+        (other) => !other.promotional && other.kind === "apr" && other.start >= start && other.end <= end,
       );
       if (!laterApr) missing.push("the APR that applies afterward, in the same paragraph");
       return missing.length

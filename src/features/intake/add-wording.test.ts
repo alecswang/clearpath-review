@@ -54,6 +54,11 @@ const old = addWording("0% intro APR for 15 months. Then 19.99%-29.99% variable 
     expect(old.copy).toBe("0% intro APR for 12 months. Then 21.24% to 29.99% variable APR. No annual fee.");
     expect(ids(old.copy, "card", card)).toEqual([]);
   });
+  it("leaves the marketer's own example and fee alone", () => {
+    const own = "Example: a $20,000 loan with a 48-month term and a 12.99% APR has 48 monthly payments of $536.45.";
+    expect(addWording(own, wording("loan-example", "loan")).copy).toMatch(/^Example: a \$20,000 loan .* \$536\.45\.\n\nAPRs range from/);
+    expect(addWording("No annual fee.", wording("card-terms", "card")).copy).toBe("No annual fee.\n\n19.99% to 29.99% variable APR, based on your creditworthiness.");
+  });
   it("adds only the sentences that are missing", () => {
     expect(addWording("Check your rate. Not all applicants will be approved.", wording("approval", "loan")).copy).toBe("Check your rate. Not all applicants will be approved.\n\nTerms apply.");
   });

@@ -86,6 +86,27 @@ describe("promises and payments", () => {
   });
 });
 
+describe("full-length ads", () => {
+  const card = { product: "card" as const };
+  const mortgage = { product: "mortgage" as const };
+  it("keeps lines and tables apart", () => {
+    for (const ad of ["The ClearPath card\n\u2022 No foreign transaction fees\n\n19.99% to 29.99% variable APR, based on your creditworthiness. $0 annual fee.", "Purchase APR\n19.99% - 29.99% variable\nAnnual fee\n$0", "Purchase APR\n19.99% - 29.99%\nAnnual fee\n$0", "2%\ncash back on groceries\n\n19.99% to 29.99% variable APR. $0 annual fee.", "- 0% intro APR for 15 months\n- 19.99% to 29.99% variable APR after that\n- $0 annual fee"]) expect(ids(ad, card), ad).toEqual([]);
+    for (const ad of ["Personal loans with no late fees\n5.99% fixed APR on every loan", "APR\n4.99% - 35.99%\nTerm\n24 to 60 months"]) expect(ids(ad), ad).toContain("ALL-RATE-SHEET");
+  });
+  it("reads questions, comparisons and rates beside an APR", () => {
+    for (const ad of ["Is approval guaranteed?\nNo. We review every application.", "A 1% lower rate could save you $200 a month."]) expect(ids(ad), ad).toEqual([]);
+    expect(ids("Want guaranteed approval? No problem!")).toContain("ALL-GUARANTEE");
+    expect(ids(`Today's rate: 6.125% interest rate / 6.312% APR.${MTG_ID}`, mortgage)).toEqual([]);
+    expect(ids(`Today's rate: 6.125% interest rate.${MTG_ID}`, mortgage)).toContain("ALL-RATE-SHEET");
+  });
+  it("catches later fees, larger loans and payment counts", () => {
+    for (const ad of ["$0 annual fee the first year, then $95. 19.99% to 29.99% variable APR.", "Annual fee: $0 the first year, then $95. 19.99% to 29.99% variable APR.", "$0 intro annual fee for the first year, then $95. 19.99% to 29.99% variable APR."]) expect(check(ad, card).map((f) => f.explanation), ad).toContain("The annual fee is $0, not $95.");
+    expect(ids(`We lend up to $3 million.${MTG_ID}`, mortgage)).toEqual(["ALL-RATE-SHEET"]);
+    expect(ids("Spread your dental bill over 36 easy monthly payments.")).toEqual(["LOAN-TRIGGER-TERMS"]);
+    expect(ids("We never check your credit.")).toEqual(["ALL-NO-CREDIT-CHECK"]);
+  });
+});
+
 describe("harder phrasings", () => {
   const APR = " APR 8.99% to 29.99%.";
   it("reads origination fees and small loans", () => {

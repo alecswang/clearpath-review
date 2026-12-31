@@ -20,7 +20,7 @@ const RATE_PATTERN = new RegExp(
 );
 const APR_WORDS = /\bAPRs?\b|annual percentage rates?/i;
 const NOT_A_RATE_AFTER =
-  /^\s*(?:unlimited\s+)?(?:on\s+interest\b|would\b|say\b|cash\s?back|back\b|rewards?|off\b|of\b|down\b|loan.to.value|ltv|savings|bonus|more\b|less\b|approval|acceptance|satisfaction|free\b|(?:[\w-]+\s+){0,3}(?:discount|reduction)\b|(?:(?!APRs?\b|annual percentage|no\b|with\b|and\b|plus\b|or\b)\w+\s+){0,3}fees?\b)/i;
+  /^\s*(?:unlimited\s+)?(?:on\s+interest\b|would\b|say\b|lower\b|higher\b|cash\s?back|back\b|rewards?|off\b|of\b|down\b|loan.to.value|ltv|savings|bonus|more\b|less\b|approval|acceptance|satisfaction|free\b|(?:[\w-]+\s+){0,3}(?:discount|reduction)\b|(?:(?!APRs?\b|annual percentage|no\b|with\b|and\b|plus\b|or\b)\w+[^\S\n]+){0,3}fees?\b)/i;
 const APR_NEXT = /^\s*(?:APRs?\b|annual percentage)/i;
 const FEE_BEFORE = /\bfees?\s*(?:range\s+|ranging\s+)?(?:of|is|are|:|from|between|up to)?\s*$/i;
 const NOT_A_RATE_BEFORE = /(?:cash\s?back|savings?|save|discount|earn|down payments?)\s*(?:of|is|are|:|from|up to|as low as|as little as|starting at|start at)?\s*$|\bby\s+(?:up to\s+|as much as\s+)?$/i;
@@ -33,19 +33,26 @@ export function rateMentions(text: string): RateMention[] {
     const end = start + match[0].length;
     const after = text.slice(end, end + 45);
     const before = text.slice(Math.max(0, start - 45), start);
-    if (NOT_A_RATE_AFTER.test(after) || NOT_A_RATE_BEFORE.test(before) || (FEE_BEFORE.test(before) && !APR_NEXT.test(after))) continue;
+    // "No late fees" on the line above says nothing about this number.
+    const line = before.slice(before.lastIndexOf("\n") + 1);
+    // In a table the label often has its own line, above or below the number.
+    const ownLine = /^[^\S\n]*(?:(?:variable|fixed)[^\S\n]*)?(?:\n|$)/i.test(after) && line.trim() === "";
+    const inTable = ownLine && (/(?:^|\n)[^\n%]*\b(?:APRs?|annual percentage rates?)\b[^\n%.!?]{0,12}\n\s*$/i.test(before) || /^[^\n]*\n\s*(?:APRs?|annual percentage rates?)\b/i.test(after));
+    if (!inTable && (NOT_A_RATE_AFTER.test(after) || NOT_A_RATE_BEFORE.test(line) || (FEE_BEFORE.test(line) && !APR_NEXT.test(after)))) continue;
 
     const sentence = sentenceAt(text, start);
     const low = Number(match[1] ?? match[3]);
     const high = Number(match[2] ?? match[3]);
     const inSentenceBefore = before.slice(-Math.min(before.length, start - sentence.start) || before.length);
     const inSentenceAfter = after.slice(0, Math.max(0, sentence.end - end));
-    const labeled = APR_WORDS.test(inSentenceAfter) || (start > sentence.start && APR_WORDS.test(inSentenceBefore));
+    const labeled = inTable || APR_WORDS.test(inSentenceAfter) || (start > sentence.start && APR_WORDS.test(inSentenceBefore));
     const promotional =
       (match[1] === undefined && low === 0) ||
       /\bintro(?:ductory)?\b|\bpromotional\b/i.test(inSentenceBefore.slice(-24).split(/\b(?:then|after\w*)\b/i).at(-1)! + " " + inSentenceAfter.slice(0, 20));
     // "100% online" and "100% control" are never rates.
     if (!labeled && low === 100) continue;
+    // Lenders may show the interest rate beside the APR. The APR is the one that has to match.
+    if (/^\s*(?:fixed\s+|variable\s+)?interest rate\b/i.test(after) && /%\s*\)?\s*(?:APR|annual percentage)/i.test(sentence.quote)) continue;
     // "Paying over 25% interest on your cards?" is about the reader's other debt.
     if (!promotional && /\b(?:paying|tired of|sick of|fed up with|stuck (?:with|at|paying))\b/i.test(inSentenceBefore) && /\?["'\u201d\u2019]?$/.test(sentence.quote)) continue;
     // "97% financing" is the share of the price that's lent. "0% financing" is a rate.
@@ -140,7 +147,7 @@ export function repaymentPeriods(text: string): TermMention[] {
     const months = Number(m[1] ?? m[3] ?? m[5]) * (m[1] ? 1 : 12);
     found.push({ start, end, quote: m[0], lowMonths: months, highMonths: months });
   }
-  for (const m of text.matchAll(/(?<![$\d.,]|\$\s)\b(\d{1,3})\s+(?:equal\s+|fixed\s+|monthly\s+)*payments?\b/gi)) {
+  for (const m of text.matchAll(/(?<![$\d.,]|\$\s)\b(\d{1,3})\s+(?:(?:equal|fixed|monthly|easy|low|simple|small|affordable|manageable|convenient)\s+)*payments?\b/gi)) {
     const start = m.index;
     const end = start + m[0].length;
     if (!found.some((f) => start < f.end && end > f.start)) {
@@ -176,7 +183,7 @@ export function maxLoanAmounts(text: string): AmountMention[] {
   const ranges = [...text.matchAll(/\$\s?(\d[\d,]*)\s?(k\b)?\s?(?:to|-|\u2013)\s?\$\s?\d[\d,]*\s?(?:k\b|million\b)?\s+(?:[a-z]+\s+){0,2}(?:loans|mortgages)\b/gi)]
     .map((m) => ({ start: m.index, end: m.index + m[0].length, quote: m[0], value: dollars(m[1], m[2]), exact: true }));
   const named = [...text.matchAll(pattern)]
-    .filter((m) => /\b(?:loans?|borrow|funding|mortgages?|financing)\b/i.test(sentenceAt(text, m.index).quote))
+    .filter((m) => /\b(?:loans?|borrow|lend|funding|mortgages?|financing)\b/i.test(sentenceAt(text, m.index).quote))
     .filter((m) => !/^\s*(?:in\s+)?(?:cash\s?back|bonus|savings?|(?:a|per|each|every)\s+(?:month|mo\b|week)|\/\s?mo|monthly|fees?\b)/i.test(text.slice(m.index + m[0].length, m.index + m[0].length + 20)))
     .map((m) => ({
       start: m.index,
@@ -230,5 +237,9 @@ export function annualFees(text: string): FeeMention[] {
   const yearly = [...text.matchAll(/\$\s?(\d[\d,]*)\s+(?:a|per|each)\s+year\b/gi)]
     .filter((m) => { const { quote } = sentenceAt(text, m.index); return /\b(?:fees?|costs?|card|membership)\b/i.test(quote) && !/\b(?:save|savings|earn|get|back|rewards?|bonus)\b/i.test(quote); })
     .map((m) => ({ start: m.index, end: m.index + m[0].length, quote: m[0], value: Number(m[1].replace(/,/g, "")) }));
+  // "$0 annual fee the first year, then $95"
+  const later = [...text.matchAll(/\bannual\s+(?:membership\s+)?fee\b[^.!?\n]{0,60}?\b(?:then|after(?:ward|wards| that)?),?\s+(?:just\s+|only\s+)?\$\s?(\d[\d,]*)/gi)]
+    .map((m) => ({ start: m.index, end: m.index + m[0].length, quote: m[0], value: Number(m[1].replace(/,/g, "")) }));
+  named.push(...later);
   return [...named, ...yearly.filter((y) => !named.some((n) => y.start < n.end && y.end > n.start))].sort((a, b) => a.start - b.start);
 }

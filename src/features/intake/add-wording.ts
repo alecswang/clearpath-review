@@ -1,9 +1,11 @@
 import { annualFees, rateMentions } from "@/features/precheck/terms";
-import { sentenceAt, sentences } from "@/features/precheck/text";
+import { paragraphAt, sentenceAt, sentences } from "@/features/precheck/text";
 
 const squash = (text: string) => text.replace(/\s+/g, " ").toLowerCase();
 
 const NUMBER = /\d[\d,]*(?:\.\d+)?/g;
+/** A marketer's own example, with another amount or term. It counts as an example, and its numbers are theirs. */
+const isOwnExample = (sentence: string, current: string) => /^example\b/i.test(sentence) && String(sentence.match(NUMBER)?.slice(0, 2)) !== String(current.match(NUMBER)?.slice(0, 2));
 const shape = (sentence: string) => squash(sentence).replace(NUMBER, "#");
 
 /** Swaps sentences that only differ from today's wording in their numbers, such as an example from before a rate change. */
@@ -11,7 +13,7 @@ function updateNumbers(text: string, wording: string[]): string {
   let next = text;
   for (const old of sentences(text).reverse()) {
     const current = wording.find((sentence) => shape(sentence) === shape(old.quote));
-    if (current && squash(current) !== squash(old.quote)) next = next.slice(0, old.start) + current + next.slice(old.end);
+    if (current && squash(current) !== squash(old.quote) && !isOwnExample(old.quote, current)) next = next.slice(0, old.start) + current + next.slice(old.end);
   }
   return next;
 }
@@ -25,10 +27,9 @@ function updateOffer(text: string, months: string, laterApr: string): string {
     const sentence = sentenceAt(text, offer.start);
     const period = /\b\d{1,2}(?=[\s-]+months?\b)/i.exec(text.slice(offer.end, sentence.end));
     if (period) edits.set(offer.end + period.index, { until: offer.end + period.index + period[0].length, put: /\d+/.exec(months)![0] });
-    const lineStart = text.lastIndexOf("\n", offer.start - 1) + 1;
-    const lineEnd = text.indexOf("\n", offer.end);
+    const paragraph = paragraphAt(text, offer.start);
     for (const later of rates) {
-      if (!range || later.promotional || later.low === later.high || later.start < lineStart || (lineEnd !== -1 && later.end > lineEnd)) continue;
+      if (!range || later.promotional || later.low === later.high || later.start < paragraph.start || later.end > paragraph.end) continue;
       const [low, high] = range.split(" to ").map(parseFloat);
       if (later.low !== low || later.high !== high) edits.set(later.start, { until: later.end, put: range });
     }
@@ -47,10 +48,6 @@ function completeIntroRate(original: string, body: string): { copy: string; upda
   const rates = rateMentions(text);
   const offers = rates.filter((rate) => rate.promotional);
   if (offers.length === 0) return null;
-  const paragraphOf = (index: number) => {
-    const end = text.indexOf("\n", index);
-    return { start: text.lastIndexOf("\n", index - 1) + 1, end: end === -1 ? text.length : end };
-  };
 
   const edits: { at: number; until: number; add: string }[] = [];
   const done = new Set<number>();
@@ -63,7 +60,7 @@ function completeIntroRate(original: string, body: string): { copy: string; upda
       edits.push({ at: offer.end, until: offer.end + (interest?.[0].length ?? 0), add: label ? " intro" : " intro APR" });
     }
 
-    const paragraph = paragraphOf(offer.start);
+    const paragraph = paragraphAt(text, offer.start);
     if (done.has(paragraph.start)) continue;
     done.add(paragraph.start);
     const words = text.slice(paragraph.start, paragraph.end);
@@ -95,7 +92,13 @@ export function addWording(copy: string, { id, body }: { id: string; body: strin
     }
   }
   // Someone may have typed part of it already, such as "Not all applicants will be approved."
-  const missing = wording.filter((sentence) => !squash(text).includes(squash(sentence))).join(" ");
+  const said = sentences(text).map((s) => s.quote);
+  const missing = wording
+    .filter((sentence) => !squash(text).includes(squash(sentence)))
+    .filter((sentence) => !said.some((s) => shape(s) === shape(sentence) && isOwnExample(s, sentence)))
+    // "No annual fee" says the same as "$0 annual fee."
+    .filter((sentence) => !/^\$\S+ annual fee\.$/.test(sentence) || annualFees(text).length === 0)
+    .join(" ");
   if (!missing) return updated ? done(text, "") : already;
   // Readers have to see who pays for the ad before they read it.
   return id === "affiliate-disclosure"

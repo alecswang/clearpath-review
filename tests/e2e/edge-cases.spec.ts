@@ -385,4 +385,18 @@ test("undoing approved wording keeps a file added since", async ({ browser }) =>
   await maya.getByRole("button", { name: "Undo" }).click();
   await expect(maya.getByLabel("Words in the ad")).toHaveValue("Meet the ClearPath card.");
   await expect(maya.getByText("spring-card-banner.png").first()).toBeVisible();
+
+  await expect(maya.getByRole("button", { name: "Undo" })).toHaveCount(0);
+
+  // The same goes for undoing a page that was read before the file was added.
+  await maya.getByRole("button", { name: "Web page" }).click();
+  await maya.getByLabel("Web address").fill("/sites/loanscout-guide");
+  await maya.getByRole("button", { name: "Read page" }).click();
+  await expect(maya.getByLabel("Words in the ad")).toHaveValue(/LoanScout/);
+  await maya.getByRole("button", { name: "Upload", exact: true }).click();
+  await maya.locator('input[type="file"][accept*="image"]').setInputFiles("src/db/sample/spring-card-banner.png");
+  await expect(maya.getByText("spring-card-banner.png").first()).toBeVisible();
+  await maya.getByRole("button", { name: "Undo" }).click();
+  await expect(maya.getByLabel("Words in the ad")).toHaveValue("Meet the ClearPath card.");
+  await expect(maya.getByText("spring-card-banner.png").first()).toBeVisible();
 });

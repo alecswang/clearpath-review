@@ -77,3 +77,14 @@ export function isNegated(text: string, start: number): boolean {
   if (/\b(?:different from|not the same as|instead of|rather than)\s+(?:an?\s+)?$/.test(before)) return true;
   return /\b(?:no\s+|(?:not|never|no one|nobody|isn['\u2019]t|doesn['\u2019]t|don['\u2019]t|can(?:no|['\u2019])t)\s+(?:(?:is|a|an|the|any|to|of|be|offer|offers|promise|promises|mean|make|claim|provide|give|have|need|gets?|call|say|assume|think|imply|guarantee|guaranteed|that|can|could|will|should|saying|promising|mean|means)\s+){0,3})$/.test(before);
 }
+
+/** The paragraph around a position. A blank line ends one, so a short list counts as one paragraph. */
+export function paragraphAt(text: string, index: number): { start: number; end: number } {
+  const blank = /\n[^\S\n]*(?=\n)/g;
+  let start = 0;
+  for (const m of text.matchAll(blank)) {
+    if (m.index >= index) return { start, end: m.index };
+    start = m.index + m[0].length + 1;
+  }
+  return { start, end: text.length };
+}

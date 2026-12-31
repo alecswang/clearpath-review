@@ -160,7 +160,10 @@
         "skip the credit check",
         "credit history doesn't matter",
         "bad credit no problem",
-        "regardless of credit"
+        "regardless of credit",
+        "never check your credit",
+        "we don't check your credit",
+        "we don't check credit"
       ]
     },
     "severity": "high",
