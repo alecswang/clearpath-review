@@ -32,7 +32,7 @@ export default async function DashboardPage() {
         </Card>
         <Card className="min-w-0 p-5 pb-12">
           <h2 className="mb-4 font-bold">Decisions each week, last 8 weeks</h2>
-          <ColumnChart unit="decisions" data={weeks.map((w) => ({ label: shortDate(w.from), value: w.decisions }))} />
+          <ColumnChart data={weeks.map((w) => ({ label: shortDate(w.from), value: w.decisions }))} />
         </Card>
       </div>
 

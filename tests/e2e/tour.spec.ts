@@ -3,6 +3,9 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
 const card = (page: Page) => page.getByRole("complementary", { name: "Guided tour", includeHidden: true });
 const next = (page: Page, label: string) => card(page).getByRole("button", { name: label, includeHidden: true }).click();
 
+const submittedId = (page: Page) => page.evaluate(() => JSON.parse(sessionStorage.getItem("clearpath-tour")!).assetId as string);
+const submittedRow = (page: Page, id: string) => page.locator(`[data-tour-row="${id}"]`).getByRole("link");
+
 /** Clicks like a person would: only once the control is on screen with nothing over it, and without scrolling to it. */
 async function press(page: Page, control: Locator) {
   const middle = () =>
@@ -33,9 +36,8 @@ for (const [device, viewport] of Object.entries({ laptop: { width: 1280, height:
     await press(page, page.getByRole("button", { name: "Submit for review" }));
     await next(page, "Open the queue");
 
-    await expect(card(page)).toContainText("Find Maya's ad");
-    const id = await page.evaluate(() => JSON.parse(sessionStorage.getItem("clearpath-tour")!).assetId as string);
-    await press(page, page.locator(`[data-tour-row="${id}"]`).getByRole("link"));
+    await expect(card(page)).toContainText("Pick the next ad");
+    await press(page, submittedRow(page, await submittedId(page)));
     await expect(card(page)).toContainText("Answer a finding");
     await press(page, page.locator("[data-finding-card][data-status=open]").first().getByRole("button", { name: "Confirm" }));
     await expect(card(page)).toContainText("Send it back");
@@ -57,6 +59,8 @@ for (const [device, viewport] of Object.entries({ laptop: { width: 1280, height:
     await next(page, "Open the dashboard");
     await expect(card(page)).toContainText("Speed and quality together");
     await next(page, "Finish");
+    await expect(card(page)).toContainText("Nice work, you finished the tour!");
+    await next(page, "Explore the app");
     await expect(card(page)).toBeHidden();
     await expect(page.getByText("reach the server")).toHaveCount(0);
   });
@@ -68,11 +72,94 @@ test("the tour can be skipped ahead, reloaded and closed", async ({ page }) => {
   await next(page, "Skip this part");
   await expect(card(page)).toContainText("Now you're Dana");
   await next(page, "Open the queue");
-  await expect(card(page)).toContainText("Find Maya's ad");
+  await expect(card(page)).toContainText("Pick the next ad");
   await page.reload();
   await expect(card(page)).toContainText("Now you're Dana");
   await page.keyboard.press("Escape");
   await expect(card(page)).toBeHidden();
+});
+
+/** The card, the page and the demo role should always agree. */
+async function expectAt(page: Page, title: string, path: RegExp, person?: string) {
+  await expect(card(page)).toContainText(title);
+  await expect(page).toHaveURL(path);
+  if (person) await expect(page.locator("header").first()).toContainText(person);
+}
+
+test("the browser's Back button takes the tour back a step, on the right page and role", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Take the 3-minute tour" }).click();
+  await next(page, "Start as Maya, a marketer");
+  await expectAt(page, "Start with an ad", /\/submit$/, "Maya");
+  await page.goBack();
+  await expectAt(page, "Follow one ad", /\/submit$/);
+  await next(page, "Start as Maya, a marketer");
+  await press(page, page.getByRole("button", { name: "Fill in an example" }));
+  await press(page, page.getByRole("button", { name: "Check it now" }));
+  await next(page, "Next");
+  await expectAt(page, "Send it to compliance", /\/submit$/);
+  await page.goBack();
+  await expectAt(page, "See the problems first", /\/submit$/);
+  await next(page, "Next");
+  await press(page, page.getByRole("button", { name: "Submit for review" }));
+  await next(page, "Open the queue");
+  await expectAt(page, "Pick the next ad", /\/queue$/, "Dana");
+  await press(page, submittedRow(page, await submittedId(page)));
+  await expectAt(page, "Answer a finding", /\/assets\/CP-/);
+
+  await page.goBack();
+  await expectAt(page, "Pick the next ad", /\/queue$/, "Dana");
+  await page.goBack();
+  await expectAt(page, "Now you're Dana", /\/queue$/);
+  // Two quick presses land on a step that works.
+  await page.goBack();
+  await page.goBack();
+  await expect(card(page)).toBeHidden();
+  await expect(page.getByRole("button", { name: "Take the tour" })).toBeEnabled();
+});
+
+test("the tour survives closed dialogs, double clicks and stray clicks", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Take the 3-minute tour" }).click();
+  for (const start of ["Now you're Dana", "Catch changes after approval", "Now you're Priya"]) {
+    await next(page, "Skip this part");
+    await expect(card(page)).toContainText(start);
+  }
+  await card(page).getByRole("button", { name: "Open the rate sheet" }).dblclick();
+  await expectAt(page, "Try a rate change", /tab=rates$/, "Priya");
+  await page.mouse.click(5, 5);
+  await page.locator("[data-tour=rates-loan]").getByLabel(/Lowest APR/).fill("9.77");
+  await press(page, page.locator("[data-tour=rates-loan]").getByRole("button", { name: "Preview the change" }));
+  await expectAt(page, "See which ads it affects", /tab=rates$/);
+  await card(page).getByRole("button", { name: "Back", includeHidden: true }).click();
+  await expectAt(page, "Try a rate change", /tab=rates$/);
+  await expect(page.getByRole("dialog")).toBeHidden();
+  await press(page, page.locator("[data-tour=rates-loan]").getByRole("button", { name: "Preview the change" }));
+  await expectAt(page, "See which ads it affects", /tab=rates$/);
+  await page.keyboard.press("Escape");
+  await expect(card(page)).toContainText("Last stop");
+  await page.reload();
+  await expect(card(page)).toContainText("Last stop");
+  await next(page, "Open the dashboard");
+  await expectAt(page, "Speed and quality together", /\/dashboard$/, "Priya");
+  await card(page).getByRole("button", { name: "End the tour", includeHidden: true }).click();
+  await expect(card(page)).toBeHidden();
+  await expect(page).toHaveURL(/\/dashboard$/);
+});
+
+test("closing the message without sending returns to the step before", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Take the 3-minute tour" }).click();
+  await next(page, "Skip this part");
+  await next(page, "Open the queue");
+  await press(page, page.locator("[data-tour-row] a").first());
+  await press(page, page.locator("[data-finding-card][data-status=open]").first().getByRole("button", { name: "Confirm" }));
+  await press(page, page.getByRole("button", { name: "Request changes" }));
+  await expect(card(page)).toContainText("The message is already written");
+  await page.getByRole("dialog").getByRole("button", { name: "Cancel" }).click();
+  await expect(card(page)).toContainText("Send it back");
+  await press(page, page.getByRole("button", { name: "Request changes" }));
+  await expect(card(page)).toContainText("The message is already written");
 });
 
 test("a page opened before a new release asks for a reload, and the tour then works", async ({ page }) => {
