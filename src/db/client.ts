@@ -12,9 +12,10 @@ export function databaseUrl(): string {
 
 export function openConnection(max: number) {
   // Supabase's transaction pooler doesn't support prepared statements.
+  // It also stalls when a connection is sent several queries at once, so each one waits for the last.
   // The password can be kept apart from the address, so special characters need no escaping.
   const password = process.env.DATABASE_URL ? process.env.DATABASE_PASSWORD : undefined;
-  return postgres(databaseUrl(), { prepare: false, max, idle_timeout: 20, onnotice: () => {}, ...(password ? { password } : {}) });
+  return postgres(databaseUrl(), { prepare: false, max_pipeline: 1, max, idle_timeout: 20, onnotice: () => {}, ...(password ? { password } : {}) });
 }
 
 function connect() {
